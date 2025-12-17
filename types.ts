@@ -1,0 +1,518 @@
+
+export interface Vector2 {
+  x: number;
+  y: number;
+}
+
+export enum GameMode {
+  ROGUE = 'ROGUE',
+  STORY = 'STORY'
+}
+
+export enum CharacterClass {
+  SAMURAI = 'SAMURAI',
+  GUNNER = 'GUNNER',
+  MAGE = 'MAGE'
+}
+
+export enum WeatherType {
+  SUNNY = 'SUNNY',
+  RAIN = 'RAIN',
+  NEON_NIGHT = 'NEON_NIGHT',
+  BLOOD_MOON = 'BLOOD_MOON'
+}
+
+export enum MapType {
+  GRASSLAND = 'GRASSLAND',
+  ICE_WORLD = 'ICE_WORLD'
+}
+
+export enum TileType {
+  GRASS = 'GRASS',
+  WATER = 'WATER',
+  MOUNTAIN = 'MOUNTAIN',
+  SNOW = 'SNOW',
+  ICE = 'ICE',
+  SAND = 'SAND',
+  // New Tiles for Structure
+  DIRT_PATH = 'DIRT_PATH',
+  STONE_FLOOR = 'STONE_FLOOR',
+  WOOD_FLOOR = 'WOOD_FLOOR'
+}
+
+export enum ItemType {
+  HEALTH_POTION = 'HEALTH_POTION',
+  XP_CRYSTAL = 'XP_CRYSTAL',
+  COOLDOWN_ORB = 'COOLDOWN_ORB'
+}
+
+export enum DecorationType {
+    FLOWER_RED = 'FLOWER_RED',
+    FLOWER_YELLOW = 'FLOWER_YELLOW',
+    PEBBLE = 'PEBBLE',
+    ROCK = 'ROCK',
+    GRASS_TUFT = 'GRASS_TUFT',
+    BOSS_ALTAR = 'BOSS_ALTAR', 
+    DOCK = 'DOCK',
+    ICE_CRYSTAL = 'ICE_CRYSTAL',
+    RUIN_PILLAR = 'RUIN_PILLAR',
+    DEAD_TREE = 'DEAD_TREE',
+    // New Building Decorations
+    BUILDING = 'BUILDING',
+    LANTERN_POLE = 'LANTERN_POLE',
+    FENCE = 'FENCE',
+    // Special Interactive Props
+    SPIRIT_CONSOLE = 'SPIRIT_CONSOLE'
+}
+
+export enum TreeType {
+    OAK = 'OAK',     // Standard round tree
+    PINE = 'PINE',   // Pointy, darker
+    WILLOW = 'WILLOW' // Drooping, near water
+}
+
+export enum BuildingType {
+    TAVERN = 'TAVERN',
+    SMITHY = 'SMITHY',
+    ELDER_HALL = 'ELDER_HALL',
+    MARKET_STALL = 'MARKET_STALL',
+    GATE = 'GATE',
+    GRAND_DOCK = 'GRAND_DOCK',
+    GRAND_PLAZA = 'GRAND_PLAZA',
+    LIBRARY = 'LIBRARY'
+}
+
+export enum ShrineType {
+    BLOOD = 'BLOOD',   
+    HEAL = 'HEAL',     
+    GAMBLE = 'GAMBLE', 
+    COOLDOWN = 'COOLDOWN',
+    LEGENDARY = 'LEGENDARY'
+}
+
+export enum PropType {
+    BARREL = 'BARREL', 
+    CHEST = 'CHEST'    
+}
+
+export enum BossState {
+    INTRO = 'INTRO',
+    PHASE_1 = 'PHASE_1',
+    PHASE_2 = 'PHASE_2',
+    DYING = 'DYING'
+}
+
+export enum BossType {
+    SHOGUN = 'SHOGUN',
+    CONSTRUCT = 'CONSTRUCT',
+    NONE = 'NONE'
+}
+
+export enum GameEventType {
+    BLOOD_MOON_RISING = 'BLOOD_MOON_RISING',
+    MONSTER_AMBUSH = 'MONSTER_AMBUSH',
+    GOLDEN_RAIN = 'GOLDEN_RAIN'
+}
+
+export interface ActiveGameEvent {
+    type: GameEventType;
+    name: string;
+    description: string;
+    timeLeft: number;
+    totalDuration: number;
+    color: string;
+}
+
+export type ElementalType = 'METAL' | 'WOOD' | 'WATER' | 'FIRE' | 'EARTH';
+
+// --- NEW INTERACTION & SIMULATION TYPES ---
+
+export type EntityTag = 'FLAMMABLE' | 'CONDUCTIVE' | 'HEAVY' | 'OWNED' | 'KEY_ITEM';
+
+export interface WorldTime {
+    day: number;
+    hour: number; // 0-23
+    minute: number; // 0-59
+}
+
+export enum NPCActivity {
+    IDLE = 'IDLE',
+    WORK = 'WORK',
+    SLEEP = 'SLEEP',
+    WANDER = 'WANDER',
+    TALK = 'TALK',
+    COMBAT = 'COMBAT'
+}
+
+export interface ScheduleItem {
+    startHour: number;
+    activity: NPCActivity;
+    targetPos?: Vector2; // If null, stay where they are or wander
+    dialogueKey?: string; // Optional: specific dialogue for this time
+}
+
+export interface InteractionOption {
+    label: string;
+    action: string; // 'TALK', 'STEAL', 'PICKUP', 'EXAMINE'
+    risk?: 'NONE' | 'LOW' | 'HIGH';
+    condition?: (player: Entity) => boolean;
+}
+
+export interface InteractionMenuState {
+    isOpen: boolean;
+    targetId: string | null;
+    options: InteractionOption[];
+    selectedIndex: number;
+}
+
+// ------------------------------------------
+
+export interface Decoration {
+    type: DecorationType;
+    x: number;
+    y: number;
+    scale: number;
+    active?: boolean;
+    // For Buildings
+    buildingType?: BuildingType;
+    width?: number; // In tiles
+    height?: number; // In tiles
+    rotation?: number;
+}
+
+export interface Skill {
+  id: string;
+  name: string;
+  description: string;
+  cooldown: number;
+  unlockLevel: number;
+  icon: string;
+}
+
+export interface PlayerStats {
+  maxHp: number;
+  speed: number;
+  damage: number;
+  fireRate: number;
+  range: number;
+  cooldown: number;
+  skillName: string;
+  description: string;
+  color: string;
+  skills: Skill[];
+}
+
+export interface PlayerModifiers {
+    damageMult: number;
+    fireRateMult: number;
+    speedMult: number;
+    rangeMult: number;
+    maxHpMult: number;
+    extraProjectiles: number;
+    blockChance?: number;
+    executionThreshold?: number;
+    funnelCount?: number;
+    funnelFireRateMult?: number;
+    funnelElectricChance?: number;
+    funnelBurnChance?: number;
+    knockbackMult?: number;
+    ricochetCount?: number;
+    iaidoMultiplier?: number;
+    explosiveShots?: boolean;
+    fanFire?: boolean;
+    lassoShock?: boolean;
+    hasSweetSpot?: boolean;
+    hasBladeWave?: boolean;
+    iaidoCyclone?: boolean;
+    bladeDance?: boolean;
+    windEndures?: boolean;
+    inkTrail?: boolean;
+    dragonFury?: boolean;
+}
+
+export interface Upgrade {
+  id: string;
+  name: string;
+  description: string;
+  rarity: 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
+  icon: string;
+  apply: (modifiers: any) => void;
+  classSpecific?: CharacterClass;
+  prerequisite?: string;
+  maxStacks?: number;
+  stat?: string;
+}
+
+export interface FloatingText {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  velocity: Vector2;
+  size?: number;
+}
+
+export interface GameState {
+    isPlaying: boolean;
+    isPaused: boolean;
+    isGameOver: boolean;
+    score: number;
+    wave: number;
+    enemiesKilled: number;
+    timeElapsed: number;
+    level: number;
+    xp: number;
+    xpToNextLevel: number;
+    weather: WeatherType;
+    playerHp: number;
+    playerMaxHp: number;
+    activeCooldowns: Record<number, number>;
+    currentDamage: number;
+    currentMapType: MapType;
+    bossHp: number;
+    bossMaxHp: number;
+    bossName?: string;
+    bossElement?: string;
+    dashCooldownPct: number;
+    activeEvent?: ActiveGameEvent | null;
+}
+
+export type SwordState = 'ORBIT' | 'ATTACKING' | 'RETURNING';
+
+export interface Entity {
+  id: string;
+  type: 'player' | 'enemy' | 'projectile' | 'particle' | 'item' | 'tree' | 'boat' | 'portal' | 'shrine' | 'prop' | 'npc'; 
+  
+  pos: Vector2;
+  velocity: Vector2;
+  radius: number;
+  color: string;
+  hp: number;
+  maxHp: number;
+
+  // New Simulation Props
+  tags?: EntityTag[];
+  ownerId?: string; // ID of NPC who owns this item
+  inventory?: string[]; // Item IDs
+  currentActivity?: NPCActivity;
+  schedule?: ScheduleItem[];
+  path?: Vector2[]; // For navigation
+
+  enemyType?: 'CHASER' | 'SHOOTER' | 'TANK' | 'BOSS_GRASS' | 'BOSS_ICE' | 'ICE_SLIME' | 'YETI'; 
+  bossType?: BossType; 
+  bossState?: BossState;
+  
+  subtype?: DecorationType; 
+  // For building entities
+  buildingType?: BuildingType;
+  width?: number;
+  height?: number;
+  treeType?: TreeType; // NEW
+  renderPass?: 'FLOOR' | 'OBJECTS' | 'ROOF'; // NEW: For multi-pass rendering
+  sortY?: number; // NEW: For forced Y-sorting override
+  
+  // Interactive Props
+  swordArrayActive?: boolean; // Control state for Grand Plaza and Spirit Console
+
+  owner?: 'player' | 'enemy';
+  shrineType?: ShrineType;
+  shrineUsed?: boolean;
+  
+  propType?: PropType;
+  propActive?: boolean;
+
+  npcName?: string;
+  npcDialogueId?: string;
+  isQuestObjective?: boolean;
+  visualType?: 'BASIC' | 'SHOOTER' | 'TANK' | 'BOSS';
+
+  isElite?: boolean;
+  eliteAffix?: 'SPEED' | 'TANK' | 'EXPLOSIVE';
+  
+  duration?: number;
+  maxDuration?: number;
+  rotation?: number;
+  rotationSpeed?: number;
+  alpha?: number;
+  facing?: number;
+  animFrame?: number;
+  attackAnim?: number;
+  maxAttackAnim?: number;
+  
+  chargeTimer?: number;
+  cooldowns?: Record<string, number>;
+  modifiers?: PlayerModifiers;
+  upgradeCounts?: Record<string, number>;
+  ammo?: number;
+  maxAmmo?: number;
+  reloading?: boolean;
+  reloadTimer?: number;
+  quickReloadBuffTimer?: number;
+  quickDrawStacks?: number;
+  comboStage?: number;
+  comboHitCount?: number;
+  buffs?: Record<string, number>;
+  vampiricCharges?: number;
+  funnelCooldowns?: number[];
+  isSkill2Charging?: boolean;
+  isIaidoCharged?: boolean;
+  windEnduresCounter?: number;
+  dashTimer?: number;
+  dashCooldownTimer?: number;
+  maxDashTimer?: number;
+  dashDir?: Vector2;
+  footstepTimer?: number;
+  stationaryTimer?: number;
+  
+  omnislash?: {
+      active: boolean;
+      count: number;
+      timer: number;
+      originalPos?: Vector2;
+  };
+
+  swordAttackTimer?: number;
+  attackSpeedMult?: number;
+  isCharging?: boolean;
+  element?: ElementalType;
+  projectileType?: string;
+  particleType?: string;
+  leafType?: string;
+  trail?: Vector2[];
+  orbitAngle?: number;
+  orbitRadius?: number;
+  orbitSpeed?: number;
+  scale?: number;
+  hitList?: string[]; 
+  
+  ricochetsLeft?: number;
+  piercing?: boolean;
+  teslaDetonation?: boolean;
+  isFunnelShot?: boolean;
+  isInferno?: boolean;
+  
+  swordState?: SwordState;
+  targetEntityId?: string;
+  piercePhase?: number;
+  swordAttackDuration?: number;
+
+  z?: number;
+  zVelocity?: number;
+  itemType?: ItemType;
+  
+  onBoat?: boolean;
+  isSpecial?: boolean; 
+  onRealmBoat?: boolean; 
+  hitFlash?: number;
+  pullTimer?: number;
+  stunTimer?: number;
+  stunType?: string;
+  burnTimer?: number;
+  burnTickTimer?: number;
+  specialAttackTimer?: number;
+  damage?: number;
+  deathTimer?: number;
+  markedForDeath?: boolean; 
+  
+  // NPC Interaction Props (Runtime)
+  attitude?: 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE';
+}
+
+// --- STORY MODE TYPES ---
+
+export interface StoryRegion {
+    id: string;
+    name: string;
+    description: string;
+    factionInfluence: string; 
+    environment: string; 
+    type?: MapType; 
+}
+
+export interface StoryNPC extends Omit<Entity, 'id' | 'type' | 'pos' | 'velocity' | 'radius' | 'hp' | 'maxHp' | 'color'> {
+    id: string; // Add explicit ID back
+    name: string;
+    title: string;
+    description: string;
+    faction: string;
+    attitude: 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE';
+    factionQuests?: string[]; 
+    visualType?: 'BASIC' | 'SHOOTER' | 'TANK' | 'BOSS'; 
+    defaultPos?: Vector2; 
+    color?: string; 
+    schedule?: ScheduleItem[]; // Added Schedule
+}
+
+export interface DialogueLine {
+    speaker: string; 
+    text: string;
+    emotion?: 'neutral' | 'angry' | 'happy' | 'combat';
+}
+
+export interface StoryLogEntry {
+    id: string;
+    speaker: string; 
+    text: string;
+    timestamp: number;
+    type: 'NARRATIVE' | 'DIALOGUE' | 'ACTION';
+}
+
+export interface PlayerProfile {
+    faction: string; 
+    rank: string; 
+    reputation: Record<string, number>; 
+    skills: string[]; 
+}
+
+export interface StoryState {
+    currentRegion: StoryRegion;
+    visibleNPCs: StoryNPC[];
+    activeScript: DialogueLine[]; 
+    scriptIndex: number; 
+    narrativeLog: StoryLogEntry[];
+    playerStatus: string; 
+    playerProfile: PlayerProfile; 
+    turn: number;
+    isGenerating: boolean;
+    // New: World State for Story
+    worldTime: WorldTime;
+}
+
+export interface QuestObjective {
+    type: 'TALK' | 'KILL' | 'GOTO';
+    targetId: string; 
+    targetName?: string;
+    count?: number;
+    current?: number;
+    location?: Vector2; 
+}
+
+export interface QuestStep {
+    id: string;
+    title: string;
+    description: string;
+    objective: QuestObjective;
+    startDialogue?: DialogueLine[]; 
+    endDialogue?: DialogueLine[];   
+    nextStepId?: string | null;
+}
+
+export interface CampaignState {
+    currentStepId: string;
+    isDialogueActive: boolean;
+    completedSteps: string[];
+}
+
+export interface StorySaveData {
+    currentStepId: string | null;
+    npcStates: Record<string, {
+        attitude: 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE';
+        hp: number;
+        dead: boolean;
+    }>;
+    playerReputation: Record<string, number>;
+    timestamp: number;
+}
