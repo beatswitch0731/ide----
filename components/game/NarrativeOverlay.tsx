@@ -47,56 +47,72 @@ const NarrativeOverlay: React.FC<NarrativeOverlayProps> = ({ event }) => {
     return (
         <div style={{
             position: 'absolute',
-            bottom: '15%',
+            bottom: '12%',
             left: '50%',
             transform: 'translateX(-50%)',
-            width: '800px',
-            minHeight: '120px',
-            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+            width: 'min(90vw, 900px)',
+            minHeight: '140px',
+            backgroundColor: 'rgba(5, 5, 10, 0.9)',
             border: `2px solid ${borderColor}`,
-            borderRadius: '8px',
-            boxShadow: `0 0 20px ${borderColor}40`, // 40 is hex opacity
-            padding: '24px',
+            borderRadius: '12px',
+            boxShadow: `0 10px 40px -10px rgba(0,0,0,0.8), 0 0 20px ${borderColor}30`,
+            padding: '32px 48px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            transition: 'opacity 0.3s ease-in-out',
+            transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
             opacity: opacity,
             pointerEvents: 'none',
             zIndex: 1000,
-            backdropFilter: 'blur(4px)'
+            backdropFilter: 'blur(12px)',
         }}>
             {/* Speaker Name Label */}
             <div style={{
                 position: 'absolute',
-                top: '-16px',
-                left: isPlayer ? '24px' : 'auto',
-                right: isPlayer ? 'auto' : '24px',
+                top: '-18px',
+                left: isPlayer ? '40px' : 'auto',
+                right: isPlayer ? 'auto' : '40px',
                 backgroundColor: borderColor,
-                color: '#000',
-                padding: '4px 12px',
-                borderRadius: '4px',
-                fontWeight: 'bold',
-                fontSize: '14px',
+                color: isPlayer ? '#000' : '#fff',
+                padding: '6px 20px',
+                borderRadius: '6px',
+                fontWeight: '900',
+                fontSize: '15px',
                 textTransform: 'uppercase',
-                letterSpacing: '1px'
+                letterSpacing: '2px',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                zIndex: 10
             }}>
                 {event?.speakerName}
             </div>
 
+            {/* Decoration Accents */}
+            <div style={{ position: 'absolute', top: '12px', left: '12px', width: '20px', height: '20px', borderLeft: `1px solid ${borderColor}`, borderTop: `1px solid ${borderColor}`, opacity: 0.5 }}></div>
+            <div style={{ position: 'absolute', bottom: '12px', right: '12px', width: '20px', height: '20px', borderRight: `1px solid ${borderColor}`, borderBottom: `1px solid ${borderColor}`, opacity: 0.5 }}></div>
+
             {/* Text Content */}
             <div style={{
-                color: '#fff',
-                fontSize: '24px',
-                fontFamily: '"SimSun", "Songti SC", serif', // Use serif for epic feel
-                textShadow: '0 0 5px rgba(0,0,0,0.5)',
+                color: '#f8fafc',
+                fontSize: '22px', // Slightly smaller but more standard for high-res
+                fontFamily: '"Noto Serif SC", serif',
+                textShadow: '0 2px 4px rgba(0,0,0,0.5)',
                 textAlign: 'center',
-                lineHeight: '1.5',
-                width: '100%'
+                lineHeight: '1.8',
+                width: '100%',
+                fontWeight: '500',
+                letterSpacing: '0.05em'
             }}>
                 {displayedText}
-                <span className="cursor-blink" style={{ marginLeft: '4px', opacity: 0.7 }}>|</span>
+                <span className="cursor-blink" style={{
+                    marginLeft: '6px',
+                    display: 'inline-block',
+                    width: '3px',
+                    height: '24px',
+                    backgroundColor: borderColor,
+                    verticalAlign: 'middle',
+                    boxShadow: `0 0 8px ${borderColor}`
+                }}></span>
             </div>
 
             <style>{`

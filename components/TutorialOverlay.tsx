@@ -192,24 +192,24 @@ const styles: { [key: string]: React.CSSProperties } = {
         marginBottom: '16px',
     },
     bookIcon: {
-        fontSize: '24px',
+        fontSize: '32px',
     },
     title: {
-        fontSize: '24px',
+        fontSize: '28px',
         fontWeight: 'bold',
         color: '#f8fafc',
     },
     pageIndicator: {
-        fontSize: '14px',
+        fontSize: '16px',
         color: '#94a3b8',
     },
     pageTitle: {
-        fontSize: '18px',
+        fontSize: '22px',
         fontWeight: 'bold',
         color: '#4ade80',
         textAlign: 'center',
-        marginBottom: '20px',
-        padding: '8px',
+        marginBottom: '24px',
+        padding: '12px',
         backgroundColor: 'rgba(74, 222, 128, 0.1)',
         borderRadius: '8px',
     },
@@ -228,12 +228,12 @@ const styles: { [key: string]: React.CSSProperties } = {
         borderLeft: '3px solid #4ade80',
     },
     tipIcon: {
-        fontSize: '20px',
-        width: '30px',
+        fontSize: '32px',
+        width: '40px',
         textAlign: 'center',
     },
     tipText: {
-        fontSize: '16px',
+        fontSize: '20px',
         color: '#e2e8f0',
     },
     navigation: {

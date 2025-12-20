@@ -15,6 +15,7 @@ import * as CombatSystem from '../systems/combatSystem';
 import { handleWindEndures } from '../systems/combatSystem';
 import UIOverlay from './UIOverlay';
 import TutorialOverlay from './TutorialOverlay';
+import ProTipDanmaku from './game/ProTipDanmaku';
 
 // New Systems
 import { useGameInput } from '../hooks/useGameInput';
@@ -104,6 +105,15 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         }
         return true;
     });
+
+    // Pro-Tips Danmaku - show for the first 15 seconds of gameplay
+    const [showProTips, setShowProTips] = useState<boolean>(true);
+    useEffect(() => {
+        if (showProTips) {
+            const timer = setTimeout(() => setShowProTips(false), 18000); // 18 seconds
+            return () => clearTimeout(timer);
+        }
+    }, [showProTips]);
 
     // Transition State
     const [transition, setTransition] = useState<{ active: boolean, opacity: number, text: string }>({ active: false, opacity: 0, text: '' });
@@ -2430,6 +2440,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             {showTutorial && (
                 <TutorialOverlay onClose={() => setShowTutorial(false)} />
             )}
+
+            {/* Pro-Tips Danmaku - shown for ~15 seconds at game start */}
+            <ProTipDanmaku characterClass={characterClass} isActive={showProTips && !showTutorial} />
         </div>
     );
 };

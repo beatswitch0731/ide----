@@ -197,9 +197,9 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                 <div className="w-16 h-16 bg-[#78350f] text-[#eaddcf] flex items-center justify-center rounded-full mb-6 shadow-lg">
                   <Sword size={32} />
                 </div>
-                <h3 className="text-2xl font-black text-slate-900 mb-4 tracking-widest">极致杀伐</h3>
-                <p className="text-slate-600 text-sm leading-relaxed font-serif">
-                  三大流派 <b>剑宗、神机、玄门</b> 各具特色。<br />
+                <h3 className="text-3xl font-black text-slate-900 mb-6 tracking-widest">极致杀伐</h3>
+                <p className="text-slate-700 text-lg leading-[1.8] font-serif">
+                  三大流派 <b className="text-red-800">剑宗、神机、玄门</b> 各具特色。<br />
                   体验满屏弹幕的 Roguelike 割草快感。<br />
                   无限构筑，百种词条，决战巨型 Boss。
                 </p>
@@ -215,10 +215,10 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                 <div className="w-16 h-16 bg-indigo-900 text-[#eaddcf] flex items-center justify-center rounded-full mb-6 shadow-lg">
                   <Wind size={32} />
                 </div>
-                <h3 className="text-2xl font-black text-slate-900 mb-4 tracking-widest">动态江湖</h3>
-                <p className="text-slate-600 text-sm leading-relaxed font-serif">
-                  独创 <b>2.5D 伪透视</b> 渲染引擎。<br />
-                  沉浸于 <b>血月、霓虹夜、迷雾</b> 等动态天气。<br />
+                <h3 className="text-3xl font-black text-slate-900 mb-6 tracking-widest">动态江湖</h3>
+                <p className="text-slate-700 text-lg leading-[1.8] font-serif">
+                  独创 <b className="text-indigo-900">2.5D 伪透视</b> 渲染引擎。<br />
+                  沉浸于 <b className="text-indigo-900">血月、霓虹夜、迷雾</b> 等动态天气。<br />
                   AI 生成的任务简报，每次皆是新故事。
                 </p>
               </div>
@@ -233,10 +233,10 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                 <div className="w-16 h-16 bg-emerald-900 text-[#eaddcf] flex items-center justify-center rounded-full mb-6 shadow-lg">
                   <Scroll size={32} />
                 </div>
-                <h3 className="text-2xl font-black text-slate-900 mb-4 tracking-widest">听觉盛宴</h3>
-                <p className="text-slate-600 text-sm leading-relaxed font-serif">
-                  <b>五声调式</b> 程序化生成背景音乐。<br />
-                  支持 <b>导入本地 MP3</b>，打造专属 BGM 列表。<br />
+                <h3 className="text-3xl font-black text-slate-900 mb-6 tracking-widest">听觉盛宴</h3>
+                <p className="text-slate-700 text-lg leading-[1.8] font-serif">
+                  <b className="text-emerald-900">五声调式</b> 程序化生成背景音乐。<br />
+                  支持 <b className="text-emerald-900">导入本地 MP3</b>，打造专属 BGM 列表。<br />
                   ASMR 级环境音效，风吹草动皆真实。
                 </p>
               </div>
