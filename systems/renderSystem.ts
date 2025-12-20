@@ -787,19 +787,188 @@ export const drawCliff = (ctx: CanvasRenderingContext2D, x: number, y: number, s
 
 
 
-const drawBossAltar = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number, active: boolean) => {
+
+export const drawBossAltar = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number, active: boolean, broken: boolean) => {
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(0, 15, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#334155'; ctx.fillRect(-20, -10, 40, 20);
-    ctx.fillStyle = '#475569'; ctx.fillRect(-20, -30, 8, 30); ctx.fillRect(12, -30, 8, 30);
-    const hover = Math.sin(time * 0.05) * 4; ctx.translate(0, hover - 25);
-    if (active) {
-        const pulse = 1 + Math.sin(time * 0.1) * 0.2; ctx.shadowBlur = 15; ctx.shadowColor = '#ef4444'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 12 * pulse, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 4); ctx.lineTo(-6, 4); ctx.fill();
-    } else {
-        ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(-5, 5, 5, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(5, -5, 4, 0, Math.PI * 2); ctx.fill();
+
+    // Scaling
+    const scale = 1.0;
+    ctx.scale(scale, scale);
+
+    const shake = broken ? (Math.random() - 0.5) * 2 : 0;
+    ctx.translate(shake, shake);
+
+    // 1. Stone Base (Raised Platform)
+    // Shadow
+    ctx.fillStyle = broken ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(0, 30, 60, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Steps (3 layers)
+    for (let i = 0; i < 3; i++) {
+        const w = 70 - i * 10;
+        const h = 40 - i * 6;
+        const yOff = 20 - i * 12;
+
+        // Face
+        ctx.fillStyle = i % 2 === 0 ? (broken ? '#334155' : '#475569') : (broken ? '#1e293b' : '#334155');
+        ctx.beginPath();
+        ctx.ellipse(0, yOff, w, h / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Side (Thickness)
+        ctx.fillStyle = broken ? '#0f172a' : '#1e293b';
+        ctx.fillRect(-w + 5, yOff - 5, (w - 5) * 2, 10);
     }
+
+    // Top Platform
+    ctx.fillStyle = broken ? '#94a3b8' : '#cbd5e1'; // Darker if broken
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 40, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (broken) {
+        // Cracks on floor
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-10, 0); ctx.lineTo(10, 5); ctx.lineTo(20, -5);
+        ctx.stroke();
+    }
+
+    // 2. Pillars (Red Torii Style)
+    const drawPillar = (px: number, py: number, isBroken: boolean) => {
+        if (isBroken && Math.random() > 0.8) return; // Flickering/missing parts if super broken?
+
+        ctx.fillStyle = broken ? '#7f1d1d' : '#b91c1c'; // Darker red
+        const h = broken ? 30 : 60; // Snapped off
+        ctx.fillRect(px - 4, py - h, 8, h);
+
+        // Gold bands (tarnished)
+        ctx.fillStyle = broken ? '#713f12' : '#facc15';
+        if (!broken) {
+            ctx.fillRect(px - 5, py - 50, 10, 4);
+            ctx.fillRect(px - 5, py - 10, 10, 4);
+        } else {
+            ctx.fillRect(px - 5, py - 10, 10, 4); // Only bottom band remains
+        }
+
+        // Base
+        ctx.fillStyle = '#171717';
+        ctx.beginPath(); ctx.ellipse(px, py, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+    };
+
+    drawPillar(-25, 5, false);
+    drawPillar(25, 5, false);
+    drawPillar(-25, -20, true); // Back ones might be broken
+    drawPillar(25, -20, true);
+
+    // 3. Roof / Lintel (Simplified Torii top)
+    if (!broken) {
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        // Curved roof shape
+        ctx.moveTo(-40, -60);
+        ctx.quadraticCurveTo(0, -70, 40, -60); // Top curve
+        ctx.lineTo(45, -50);
+        ctx.quadraticCurveTo(0, -60, -45, -50);
+        ctx.closePath();
+        ctx.fill();
+        // Gold tips
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-42, -62, 4, 14);
+        ctx.fillRect(38, -62, 4, 14);
+    } else {
+        // Collapsed Roof Debris
+        ctx.fillStyle = '#7f1d1d';
+        ctx.save();
+        ctx.translate(10, 10);
+        ctx.rotate(0.5);
+        ctx.fillRect(-20, -5, 40, 10);
+        ctx.restore();
+    }
+
+    // 4. Center Artifact (Floating Seal)
+    const hover = broken ? 0 : Math.sin(time * 0.003) * 5;
+    ctx.translate(0, -30 + hover);
+
+    if (broken) {
+        // SHATTERED STATE
+        // Dark Void
+        ctx.fillStyle = '#000';
+        ctx.beginPath(); ctx.ellipse(0, 10, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Smoke
+        const smokeCount = 5;
+        for (let i = 0; i < smokeCount; i++) {
+            const a = time * 0.002 + i;
+            const r = 10 + Math.sin(time * 0.005 + i) * 5;
+            ctx.fillStyle = 'rgba(100, 116, 139, 0.4)';
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * r, Math.sin(a) * r - 10 - i * 5, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+    } else if (active) {
+        // VULNERABLE STATE: Glowing Red Seal
+        const glow = Math.sin(time * 0.01) * 10 + 20;
+        ctx.shadowBlur = glow;
+        ctx.shadowColor = '#ef4444';
+
+        // Spinning Talismans
+        const numTalismans = 4;
+        for (let i = 0; i < numTalismans; i++) {
+            const angle = time * 0.001 + (i * Math.PI * 2 / numTalismans);
+            const r = 35;
+            const tx = Math.cos(angle) * r;
+            const ty = Math.sin(angle) * (r * 0.3); // Isometric tilt
+
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.fillStyle = '#fef2f2'; // Paper
+            ctx.fillRect(-4, -6, 8, 12);
+            ctx.fillStyle = '#ef4444'; // Ink
+            ctx.fillRect(-2, -4, 4, 8);
+            ctx.restore();
+        }
+
+        // Core Orb
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+    } else {
+        // LOCKED STATE: Stone/Grey Seal
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Chains
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-20, 20); ctx.lineTo(20, -20);
+        ctx.moveTo(20, 20); ctx.lineTo(-20, -20);
+        ctx.stroke();
+
+        // Locked Text hint overhead
+        if (Math.sin(time * 0.005) > 0) {
+            ctx.shadowBlur = 5; ctx.shadowColor = '#fff';
+            ctx.fillStyle = '#fff';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText("🔒", 0, -20);
+        }
+    }
+
+    // Reset shadow
+    ctx.shadowBlur = 0;
     ctx.restore();
 };
 
@@ -1071,7 +1240,7 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
             if (decoration && decoration.type && renderDecor) {
                 const dx = px + decoration.x; const dy = py + decoration.y;
                 if (decoration.type === DecorationType.BOSS_ALTAR) {
-                    drawBossAltar(ctx, dx, dy, time, !!decoration.active);
+                    drawBossAltar(ctx, dx, dy, time, !!decoration.active, false);
                 } else if (decoration.type === DecorationType.DOCK) {
                     drawDock(ctx, dx, dy);
                 } else if (decoration.type === DecorationType.GRASS_TUFT) {
@@ -1226,7 +1395,7 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
             if (decoration && decoration.type) {
                 const dx = px + decoration.x; const dy = py + decoration.y;
                 if (decoration.type === DecorationType.BOSS_ALTAR) {
-                    drawBossAltar(ctx, dx, dy, time, !!decoration.active);
+                    drawBossAltar(ctx, dx, dy, time, !!decoration.active, false);
                 }
                 else if (decoration.type === DecorationType.DOCK) {
                     drawDock(ctx, dx, dy);

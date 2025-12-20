@@ -406,7 +406,7 @@ class AudioManager {
         this.bgmInterval = window.setInterval(() => {
             if (this.isMuted) return;
             this.playTianYaStep(this.bgmStep);
-            this.bgmStep = (this.bgmStep + 1) % 64; // 4 bar loop (16 steps per bar * 4)
+            this.bgmStep = (this.bgmStep + 1) % 256; // 16 bar loop (16 steps per bar * 16)
         }, stepTime);
     }
 
@@ -420,41 +420,114 @@ class AudioManager {
         const D4 = 293.66, E4 = 329.63, F4 = 349.23, G4 = 392.00, A4 = 440.00, Bb4 = 466.16, C5 = 523.25, D5 = 587.33;
         // Lower for harmony
         const D3 = 146.83, F3 = 174.61, G3 = 196.00, A3 = 220.00, Bb3 = 233.08, C4 = 261.63;
+        const D2 = 73.42, A2 = 110.00, Bb2 = 116.54, C3 = 130.81;
 
-        // --- 1. MELODY (ERHU / DIZI HYBRID) ---
-        // Chorus Motif: "Qin sheng miao miao..."
-        // Approx: 6 1 2 3 (Bb D E F) or simple pentatonic 1 2 3 5 6
-        // Let's use a D Minor pentatonic feel: D F G A C D 
+        const s = step % 256; // 16 Bars total
+        const bar = Math.floor(s / 16); // 0-15
 
+        // Structure:
+        // Bars 0-3: Intro (Simple Melody, Sparse Harmony)
+        // Bars 4-7: Build-up (Add Atmosphere, Percussion enters)
+        // Bars 8-11: Climax (High Melody, Full Percussion, Active Arpeggios)
+        // Bars 12-15: Outro/Resolve (Atmosphere, fading Melody)
+
+        // --- 1. ATMOSPHERE (Deep Cello/Pad - "Chen Zhong") ---
+        // Adds depth and "Ceng Ci Gan". Plays long sustained notes.
+        // Dm - Bb - C - Dm progression (roughly)
+        if (step % 16 === 0) {
+            let padNote = D2;
+            let playPad = false;
+
+            // Intro: No pad (keep it clean) or very subtle drone
+            if (bar >= 4) playPad = true; // Enter at bar 5
+
+            // Progression
+            if (bar === 4 || bar === 8 || bar === 12 || bar === 15) padNote = D2; // Dmin
+            if (bar === 5 || bar === 9 || bar === 13) padNote = Bb2; // Bb
+            if (bar === 6 || bar === 10 || bar === 14) padNote = C3; // C
+            if (bar === 7 || bar === 11) padNote = A2; // Am
+
+            if (playPad) {
+                const osc = this.context.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(padNote, t);
+
+                // Lowpass filter for "dark" distance sound
+                const filter = this.context.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(180, t);
+
+                const gain = this.context.createGain();
+                gain.gain.setValueAtTime(0, t);
+                gain.gain.linearRampToValueAtTime(0.15, t + 2.0); // Slow swell
+                gain.gain.setValueAtTime(0.15, t + 3.0);
+                gain.gain.linearRampToValueAtTime(0, t + 4.0); // Fade out
+
+                // Subtle modulation
+                const lfo = this.context.createOscillator();
+                lfo.frequency.value = 0.5;
+                const lfoGain = this.context.createGain();
+                lfoGain.gain.value = 50;
+                lfo.connect(lfoGain); lfoGain.connect(filter.frequency);
+                lfo.start(t);
+
+                osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
+                osc.start(t); osc.stop(t + 4.0);
+            }
+        }
+
+        // --- 2. MELODY (ERHU / DIZI HYBRID) ---
         let note = 0;
         let noteLen = 0.3;
-        const s = step % 64; // 4 Bars
 
-        // Bar 1: Intro motif
-        if (s === 0) { note = A4; noteLen = 0.4; }
-        if (s === 2) { note = G4; noteLen = 0.4; }
-        if (s === 4) { note = F4; noteLen = 0.4; }
-        if (s === 6) { note = D4; noteLen = 0.8; }
-        if (s === 12) { note = C5; noteLen = 0.4; }
+        // Pentatonic Motif Generator
+        // Basic Pool: D F G A C D
 
-        // Bar 2: Response
-        if (s === 16) { note = A4; noteLen = 0.4; }
-        if (s === 18) { note = G4; noteLen = 0.4; }
-        if (s === 20) { note = F4; noteLen = 0.4; }
-        if (s === 22) { note = G4; noteLen = 0.4; }
-        if (s === 24) { note = A4; noteLen = 1.0; }
+        // Phrase 1 (Intro)
+        if (bar === 0 || bar === 4) {
+            if (s % 16 === 0) { note = A4; noteLen = 0.6; }
+            if (s % 16 === 3) note = G4;
+            if (s % 16 === 4) note = F4;
+            if (s % 16 === 12) { note = D4; noteLen = 0.8; } // Resolve
+        }
+        // Phrase 2 (Response)
+        if (bar === 1 || bar === 5) {
+            if (s % 16 === 0) note = F4;
+            if (s % 16 === 2) note = G4;
+            if (s % 16 === 4) { note = A4; noteLen = 0.5; }
+            if (s % 16 === 8) note = C5;
+            if (s % 16 === 12) { note = A4; noteLen = 0.8; }
+        }
+        // Phrase 3 (Rising/Tension)
+        if (bar === 2 || bar === 6 || bar === 10) {
+            if (s % 16 === 0) { note = D5; noteLen = 0.4; } // High D
+            if (s % 16 === 3) note = C5;
+            if (s % 16 === 6) note = A4;
+            if (s % 16 === 8) note = G4;
+            if (s % 16 === 12) { note = F4; noteLen = 0.6; }
+        }
+        // Phrase 4 (Resolution)
+        if (bar === 3 || bar === 7 || bar === 11) {
+            if (s % 16 === 0) note = G4;
+            if (s % 16 === 2) note = F4;
+            if (s % 16 === 4) { note = D4; noteLen = 1.2; } // Long resolve
+        }
 
-        // Bar 3: High point
-        if (s === 32) { note = D5; noteLen = 0.4; }
-        if (s === 34) { note = C5; noteLen = 0.4; }
-        if (s === 36) { note = A4; noteLen = 0.4; }
-        if (s === 38) { note = G4; noteLen = 0.4; }
-        if (s === 40) { note = F4; noteLen = 0.8; }
+        // Climax Variations (Bars 8-9 specifically) - Higher intensity
+        if (bar === 8) {
+            if (s % 16 === 0) { note = D5; noteLen = 0.5; }
+            if (s % 16 === 4) { note = F4; noteLen = 0.3; } // Octave jump down
+            if (s % 16 === 8) { note = G4; noteLen = 0.3; }
+            if (s % 16 === 12) { note = A4; noteLen = 0.5; }
+        }
 
-        // Bar 4: Resolve
-        if (s === 48) { note = G4; noteLen = 0.4; }
-        if (s === 50) { note = F4; noteLen = 0.4; }
-        if (s === 52) { note = D4; noteLen = 1.5; }
+        // Outro (Bars 12-15) - Fragmented, echoing
+        if (bar >= 12) {
+            if (bar === 12 && s % 16 === 0) { note = D4; noteLen = 0.8; }
+            if (bar === 13 && s % 16 === 4) { note = A3; noteLen = 0.8; } // Lower octave
+            if (bar === 14 && s % 16 === 0) { note = D4; noteLen = 0.8; }
+            if (bar === 15 && s % 16 === 0) { note = D3; noteLen = 2.0; } // Final low root
+        }
 
         if (note > 0) {
             const osc = this.context.createOscillator();
@@ -463,90 +536,114 @@ class AudioManager {
 
             // Vibrato (Essential for Erhu)
             const vib = this.context.createOscillator();
-            vib.frequency.value = 6;
+            vib.frequency.value = 5.5;
             const vibGain = this.context.createGain();
-            vibGain.gain.value = 5;
+            vibGain.gain.value = 4;
             vib.connect(vibGain);
             vibGain.connect(osc.frequency);
             vib.start(t); vib.stop(t + noteLen);
 
-            // Filter
+            // Filter (Formant-like)
             const filter = this.context.createBiquadFilter();
             filter.type = 'bandpass';
-            filter.Q.value = 2; // Resonant
-            filter.frequency.setValueAtTime(1000, t);
+            filter.Q.value = 2.5;
+            filter.frequency.setValueAtTime(1100, t);
 
             const gain = this.context.createGain();
             gain.gain.setValueAtTime(0, t);
-            gain.gain.linearRampToValueAtTime(0.2, t + 0.1); // Swell attack
+            gain.gain.linearRampToValueAtTime(0.18, t + 0.1); // Swell
             gain.gain.exponentialRampToValueAtTime(0.01, t + noteLen);
 
             osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
             osc.start(t); osc.stop(t + noteLen + 0.2);
         }
 
-        // --- 2. HARMONY (GUZHENG ARPEGGIOS) ---
-        // Dm - Bb - C - Dm progression
-        if (step % 4 === 0) {
+        // --- 3. HARMONY (GUZHENG ARPEGGIOS) ---
+        // More active during build-up and climax
+        let playArp = false;
+        if (bar >= 4 && bar < 12) playArp = true; // Middle section
+        if (bar < 4 && step % 4 === 0) playArp = true; // Sparse intro
+
+        if (playArp && (step % 4 === 0 || (bar >= 8 && step % 2 === 0))) { // Speed up in climax
             let chord: number[] = [];
-            const bar = Math.floor(s / 16);
-            if (bar === 0) chord = [D3, F3, A3]; // Dm
-            else if (bar === 1) chord = [Bb3, D3, F3]; // Bb
-            else if (bar === 2) chord = [C4, E4, G4]; // C
-            else chord = [D3, F3, A3]; // Dm
 
-            const arpNote = chord[(step / 4) % 3];
+            // Progression Map
+            // Dm | Bb | C | Am (or Dm)
+            const prog = [0, 1, 2, 0]; // default
+            if (bar >= 4) {
+                // Bars 4-7: Dm Bb C Am
+                if (bar % 4 === 0) chord = [D3, F3, A3];
+                if (bar % 4 === 1) chord = [Bb3, D3, F3];
+                if (bar % 4 === 2) chord = [C4, E4, G4];
+                if (bar % 4 === 3) chord = [A3, C4, E4];
+            } else {
+                // Intro: Just Dm / F
+                if (bar % 2 === 0) chord = [D3, F3, A3];
+                else chord = [F3, A3, C4];
+            }
 
-            const osc = this.context.createOscillator();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(arpNote, t);
+            if (chord.length > 0) {
+                const arpIndex = (step / 2) % 3; // Cycle through chord notes
+                const arpNote = chord[Math.floor(arpIndex)];
 
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0, t);
-            gain.gain.linearRampToValueAtTime(0.1, t + 0.01); // Sharp pluck
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 1.0); // Ring out
+                const osc = this.context.createOscillator();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(arpNote, t);
 
-            osc.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 1.0);
+                const gain = this.context.createGain();
+                gain.gain.setValueAtTime(0, t);
+                gain.gain.linearRampToValueAtTime(0.08, t + 0.01); // Sharp pluck
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+
+                osc.connect(gain); gain.connect(this.bgmGainNode);
+                osc.start(t); osc.stop(t + 0.8);
+            }
         }
 
-        // --- 3. PERCUSSION (Visualizing small China Drum/Ban) ---
-        // Downbeat drum
-        if (step % 16 === 0) {
+        // --- 4. PERCUSSION ---
+        // Intro: Sparse / None
+        // Build (4-7): Light Clapper
+        // Climax (8-11): Full Drum + Clapper
+        // Outro: None
+
+        // Chinese Drum (Low)
+        if (bar >= 8 && bar < 12 && step % 8 === 0) {
             const osc = this.context.createOscillator();
             osc.type = 'square';
-            osc.frequency.setValueAtTime(80, t);
+            osc.frequency.setValueAtTime(70, t);
             const filter = this.context.createBiquadFilter();
-            filter.type = 'lowpass'; filter.frequency.value = 150;
+            filter.type = 'lowpass'; filter.frequency.value = 120;
             const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0.3, t);
+            gain.gain.setValueAtTime(0.4, t);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
             osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
             osc.start(t); osc.stop(t + 0.3);
         }
 
-        // "Ban" (Clapper) on weak beats (Beat 2 & 4) - energetic feel
-        if (step % 16 === 4 || step % 16 === 12) {
-            const osc = this.context.createOscillator();
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(1200, t);
-            const filter = this.context.createBiquadFilter();
-            filter.type = 'highpass'; filter.frequency.value = 2000;
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0.1, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-            osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 0.05);
+        // Clapper (Ban)
+        if (bar >= 4 && bar < 12) {
+            if (step % 16 === 4 || step % 16 === 12) { // Backbeat
+                const osc = this.context.createOscillator();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(1200, t);
+                const filter = this.context.createBiquadFilter();
+                filter.type = 'highpass'; filter.frequency.value = 2500;
+                const gain = this.context.createGain();
+                gain.gain.setValueAtTime(0.08, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+                osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
+                osc.start(t); osc.stop(t + 0.05);
+            }
         }
 
-        // Additional Shaker/Hats 16th notes
-        if (Math.random() > 0.3) {
+        // Shaker / High details
+        if (bar >= 8 && bar < 12 && Math.random() > 0.4) {
             const noise = this.createNoiseNode();
             if (noise) {
                 const f = this.context.createBiquadFilter();
-                f.type = 'highpass'; f.frequency.value = 4000;
+                f.type = 'highpass'; f.frequency.value = 5000;
                 const g = this.context.createGain();
-                g.gain.setValueAtTime(0.03, t);
+                g.gain.setValueAtTime(0.02, t);
                 g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
                 noise.connect(f); f.connect(g); g.connect(this.bgmGainNode);
                 noise.start(t); noise.stop(t + 0.03);

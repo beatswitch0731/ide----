@@ -146,6 +146,36 @@ export const generateRogueGrassland = (weather: WeatherType) => {
         groundDetails.push(detailRow);
     }
 
+    // --- BOSS ALTAR SPAWN ---
+    // Place altar near center but slightly offset to avoid player spawn conflict
+    const altarX = Math.floor(MAP_WIDTH / 2);
+    const altarY = Math.floor(MAP_HEIGHT / 2) - 5; // 5 tiles above center
+
+    props.push({
+        id: 'BOSS_ALTAR_MAIN',
+        type: 'prop',
+        subtype: DecorationType.BOSS_ALTAR, // Maps to DecorationType.BOSS_ALTAR
+        pos: { x: altarX * TILE_SIZE + TILE_SIZE / 2, y: altarY * TILE_SIZE + TILE_SIZE / 2 },
+        velocity: { x: 0, y: 0 },
+        radius: 60,
+        color: '#ef4444',
+        hp: 1000,
+        maxHp: 1000,
+        propType: PropType.ALTAR, // Dedicated Altar type
+        propActive: true, // Always active as an entity
+        bossTriggerState: BossTriggerState.IDLE
+    });
+    // Ensure ground below is valid
+    if (map[altarY] && map[altarY][altarX]) {
+        map[altarY][altarX] = TileType.STONE_FLOOR;
+        // Add 3x3 stone floor area
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                if (map[altarY + dy]?.[altarX + dx]) map[altarY + dy][altarX + dx] = TileType.STONE_FLOOR;
+            }
+        }
+    }
+
     // Force Heart Fallback - REMOVED: Boss now triggers via E-key system
 
     // Clear Center (Spawn Point)

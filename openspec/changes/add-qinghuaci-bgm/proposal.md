@@ -1,17 +1,18 @@
-# Change: Add Qing Hua Ci BGM
+# Change: Add Comfortable BGM
 
 ## Why
 
-The user requested to optimize the built-in BGM by implementing a Chinese-style BGM with "Xianxia" characteristics, specifically inspired by Jay Chou's "Blue and White Porcelain" (Qing Hua Ci). The current procedural BGM ("Tian Ya Guo Ke" style) is good but the user specifically requested this new melody.
+The user requested a "Comfortable & Lively" BGM that is energetic but relaxed, with a "Royal Road" chord progression and layered arrangement. This replaces the previous "Tian Ya Guo Ke" and "Qing Hua Ci" experiments.
 
 ## What Changes
 
-- Implement a new procedural audio generation method `startQingHuaCiBGM` in `AudioManager.ts`.
-- The BGM will feature:
-  - Melody: Based on the chorus of "Qing Hua Ci" (Blue and White Porcelain), corrected for timing and notes.
-  - Instruments: Piano (for main melody) and Guzheng (for harmony/arpeggios).
-  - Key: D Major (pentatonic scale).
-- Replace the default startup BGM call from `startTianYaBGM` to `startQingHuaCiBGM`.
+- Implement procedural audio generation `startComfortableBGM` in `AudioManager.ts`.
+- **Features**:
+  - **Style**: Comfortable, lively, atmospheric (88 BPM).
+  - **Key/Chords**: C Major, focusing on F-G-Em-Am ("Royal Road").
+  - **Structure**: Extended 32-bar loop with distinct phases (Intro, Warmth, Lively, Reflection).
+  - **Instrumentation**: Kalimba/EP (Melody), Warm Pad (Harmony), Cello/Low Strings (Atmosphere), Sub Bass, Percussion.
+- Update `GameCanvas.tsx` and `RogueCanvas.tsx` to use this new BGM.
 
 ## Impact
 

@@ -101,7 +101,8 @@ export enum ShrineType {
 
 export enum PropType {
     BARREL = 'BARREL',
-    CHEST = 'CHEST'
+    CHEST = 'CHEST',
+    ALTAR = 'ALTAR'
 }
 
 export enum BossState {

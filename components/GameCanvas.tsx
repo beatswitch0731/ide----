@@ -725,16 +725,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 // 1. Check if prop should be activated (50 kills)
                 checkPropActivation(bossState, statsRef.current.enemiesKilled);
 
-                // 2. E key interaction to trigger boss (when prop activated and not yet spawned)
-                if (bossState.propActivated && !bossState.bossSpawned && !bossState.introActive) {
-                    // FIX: keysRef is a Set<string>, use .has() with e.code format 'KeyE'
-                    if (keysRef.current.has('KeyE')) {
-                        // Start boss intro animation
-                        startBossIntro(bossState, BossType.TOXIC_TITAN, now);
-                        keysRef.current.delete('KeyE'); // Clear key press
-                        addFloatingText("BOSS 战开始!", playerRef.current.pos.x, playerRef.current.pos.y - 80, '#ef4444', 2.5);
-                    }
-                }
+                // 2. E key interaction REMOVED - Triggered by destroying Altar instead
+
 
                 // 3. Update intro animation if active
                 if (bossState.introActive) {
@@ -1074,6 +1066,51 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (p.damage && p.damage > 0 && p.owner !== 'enemy') {
                     for (let k = propsRef.current.length - 1; k >= 0; k--) {
                         const prop = propsRef.current[k];
+
+                        if (prop.subtype === DecorationType.BOSS_ALTAR) {
+                            // FIXED: Add collision check first!
+                            const dist = Math.hypot(p.pos.x - prop.pos.x, p.pos.y - prop.pos.y);
+                            if (dist < prop.radius + p.radius) {
+                                const bossState = bossManagerStateRef.current;
+                                if (bossState.propActivated && !bossState.bossSpawned && !bossState.introActive) {
+                                    // Vulnerable
+                                    prop.hp -= p.damage || 10;
+                                    // Visual feedback
+                                    spawnParticle(prop.pos, '#ef4444', 3, 3);
+                                    addFloatingText(`${(p.damage || 10).toFixed(0)}`, prop.pos.x, prop.pos.y - 40, '#ffffff', 1.0);
+                                    triggerShake(2, 2);
+
+                                    if (prop.hp <= 0) {
+                                        // Trigger Boss
+                                        startBossIntro(bossState, BossType.TOXIC_TITAN, Date.now());
+
+                                        projectilesRef.current.push({
+                                            id: nextId(), type: 'projectile', projectileType: 'EXPLOSIVE',
+                                            pos: { ...prop.pos }, velocity: { x: 0, y: 0 }, radius: 150, color: '#ef4444',
+                                            hp: 1, maxHp: 1, damage: 0, duration: 40
+                                        });
+                                        addFloatingText("封印解除!", prop.pos.x, prop.pos.y - 80, '#ef4444', 3.0);
+                                        audioManager.playExplosion();
+                                        triggerShake(40, 40);
+                                    }
+                                } else {
+                                    // Invulnerable feedback
+                                    if (Math.random() > 0.8) {
+                                        addFloatingText("需献祭更多灵魂...", prop.pos.x, prop.pos.y - 50, '#9ca3af', 1.0);
+                                        audioManager.playImpact();
+                                    }
+                                }
+
+                                // Absorb projectile only on hit
+                                if (!p.piercing) {
+                                    p.hp = 0;
+                                    projectilesRef.current.splice(i, 1);
+                                }
+                                break;
+                            }
+                            // If not hitting altar, continue to check other props
+                        }
+
                         if (prop.propType === PropType.BARREL && prop.propActive && Math.hypot(p.pos.x - prop.pos.x, p.pos.y - prop.pos.y) < prop.radius + p.radius) {
                             prop.propActive = false;
 
@@ -2223,6 +2260,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     } else {
                         RenderSystem.drawVoidPresence(ctx, player, timeRef.current);
                     }
+                }
+                else if (e.subtype === DecorationType.BOSS_ALTAR) {
+                    const bossState = bossManagerStateRef.current;
+                    // Active = Vulnerable (Unlocked + Not Boss Spawned + No Intro)
+                    const isVulnerable = bossState.propActivated && !bossState.bossSpawned && !bossState.introActive;
+                    const isBroken = bossState.bossSpawned || e.hp <= 0;
+                    RenderSystem.drawBossAltar(ctx, e.pos.x, e.pos.y, timeRef.current, isVulnerable, isBroken);
                 }
                 else RenderSystem.drawPixelSprite(ctx, e, currentPalette, timeRef.current, characterClass);
             });
