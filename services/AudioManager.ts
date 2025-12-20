@@ -754,6 +754,109 @@ class AudioManager {
     }
 
     // =====================================================================
+    // PROCEDURAL BGM: SUNFLOWER (G MAJOR - POP STYLE)
+    // =====================================================================
+    public startSunflowerBGM() {
+        if (this.bgmInterval) return;
+        if (!this.context) this.init();
+
+        this.bgmTempo = 104; // Bright and active
+        const stepTime = (60 / this.bgmTempo) / 4 * 1000;
+        this.bgmStep = 0;
+
+        this.bgmInterval = window.setInterval(() => {
+            if (this.isMuted) return;
+            this.playSunflowerStep(this.bgmStep);
+            this.bgmStep = (this.bgmStep + 1) % 128; // 8 Bar Loop
+        }, stepTime);
+    }
+
+    private playSunflowerStep(step: number) {
+        if (!this.context || !this.bgmGainNode) return;
+        const t = this.context.currentTime;
+
+        // Key: G Major (Bright, Sunny)
+        const G2 = 98.00, D3 = 146.83, E3 = 164.81, C3 = 130.81;
+        const G3 = 196.00, B3 = 246.94, D4 = 293.66, E4 = 329.63, Fs4 = 369.99, G4 = 392.00, A4 = 440.00, B4 = 493.88, C5 = 523.25, D5 = 587.33, E5 = 659.25, Fs5 = 739.99, G5 = 783.99, A5 = 880.00, B5 = 987.77, C6 = 1046.50, D6 = 1174.66, E6 = 1318.51;
+
+        const s = step % 16;
+        const bar = Math.floor((step % 128) / 16); // 0-7
+
+        // Chord Progression: G - D - Em - C (Classic pop/bright progression)
+        let root = G2;
+        let chord = [G3, B3, D4, G4];
+        if (bar % 4 === 1) { root = D3; chord = [Fs4, A4, D5]; }
+        if (bar % 4 === 2) { root = E3; chord = [G3, B3, E4]; }
+        if (bar % 4 === 3) { root = C3; chord = [G3, C4, E4]; }
+
+        // 1. BASS (Groovy)
+        if (s === 0 || s === 6 || s === 10 || s === 14) {
+            const osc = this.context.createOscillator();
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(root, t);
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.2, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+            const f = this.context.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400;
+            osc.connect(f); f.connect(g); g.connect(this.bgmGainNode);
+            osc.start(t); osc.stop(t + 0.45);
+        }
+
+        // 2. PAD
+        if (step % 16 === 0) {
+            chord.forEach((n, i) => {
+                const osc = this.context.createOscillator();
+                osc.type = 'sine'; osc.frequency.setValueAtTime(n, t);
+                const g = this.context.createGain();
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(0.04, t + 1.0);
+                g.gain.linearRampToValueAtTime(0.04, t + 3.0);
+                g.gain.linearRampToValueAtTime(0, t + 3.8);
+                const f = this.context.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 800;
+                osc.connect(f); f.connect(g); g.connect(this.bgmGainNode);
+                osc.start(t); osc.stop(t + 4.0);
+            });
+        }
+
+        // 3. ARPEGGIO (Sunny Sparkles)
+        if (step % 2 === 0 && Math.random() > 0.6) {
+            const notes = [G5, A5, B5, D6, E6];
+            const n = notes[Math.floor(Math.random() * notes.length)];
+            const osc = this.context.createOscillator();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(n, t);
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.02, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+            osc.connect(g); g.connect(this.bgmGainNode);
+            osc.start(t); osc.stop(t + 0.65);
+        }
+
+        // 4. PERCUSSION
+        const noise = (vol: number, decay: number) => {
+            const n = this.createNoiseNode(); if (!n) return;
+            const g = this.context!.createGain();
+            g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + decay);
+            n.connect(g); g.connect(this.bgmGainNode!);
+            n.start(t); n.stop(t + decay);
+        };
+
+        // Kick
+        if (s % 8 === 0) {
+            const osc = this.context.createOscillator();
+            osc.frequency.setValueAtTime(120, t); osc.frequency.exponentialRampToValueAtTime(40, t + 0.15);
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+            osc.connect(g); g.connect(this.bgmGainNode);
+            osc.start(t); osc.stop(t + 0.2);
+        }
+        // Snare
+        if (s === 4 || s === 12) noise(0.03, 0.1);
+        // Hi-hat
+        if (s % 2 === 0) noise(0.01, 0.03);
+    }
+
+    // =====================================================================
     // EXTERNAL BGM SYSTEM - FILE-BASED PLAYBACK
     // =====================================================================
 
