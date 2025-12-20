@@ -184,12 +184,12 @@ const App: React.FC = () => {
                                     </div>
 
                                     {/* Title (Vertical) */}
-                                    <h2 className="text-5xl font-black text-slate-900 tracking-widest writing-vertical-rl mb-10 border-l px-4 border-slate-900/20">
+                                    <h2 className="text-3xl font-black text-slate-900 tracking-widest mb-4">
                                         {gameMode === GameMode.STORY ? "江湖卷宗" : "任务简报"}
                                     </h2>
 
                                     {/* Divider */}
-                                    <div className="w-full h-px bg-slate-900/20 mb-10 scale-x-75"></div>
+                                    <div className="w-full h-px bg-slate-900/20 mb-6 scale-x-75"></div>
 
                                     {/* Lore Text */}
                                     <div className="flex-1 w-full overflow-y-auto pr-2 custom-scrollbar">
