@@ -185,7 +185,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         if (bgmSource === 'INTERNAL') {
             NewAudioManager.stopExternalBGM();
             NewAudioManager.setOnTrackChange(null);
-            NewAudioManager.startSunflowerBGM();
+            NewAudioManager.startTianYaBGM();
         } else {
             // EXTERNAL mode: fetch track list and start playback
             NewAudioManager.stopBGM();

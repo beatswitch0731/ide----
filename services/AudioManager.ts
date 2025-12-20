@@ -199,18 +199,21 @@ class AudioManager {
     }
 
 
-    // --- PROCEDURAL BGM: CHINESE PENTATONIC (GUQIN STYLE) ---
-    public startSunflowerBGM() {
+    // --- PROCEDURAL BGM: TIAN YA GUO KE STYLE (D MAJOR PENTATONIC) ---
+    public startTianYaBGM() {
         if (this.bgmInterval) return;
         if (!this.context) this.init();
 
-        // Slower tempo for Wuxia ambiance
-        const stepTime = (60 / this.bgmTempo) / 4 * 1000;
+        // Slightly faster, more energetic tempo (Andante/Moderato)
+        this.bgmTempo = 85;
+        const stepTime = (60 / this.bgmTempo) / 4 * 1000; // 16th notes
+
+        this.bgmStep = 0;
 
         this.bgmInterval = window.setInterval(() => {
             if (this.isMuted) return;
-            this.playPentatonicBGMStep(this.bgmStep);
-            this.bgmStep = (this.bgmStep + 1) % 64; // 4 bar loop
+            this.playTianYaStep(this.bgmStep);
+            this.bgmStep = (this.bgmStep + 1) % 64; // 4 bar loop (16 steps per bar * 4)
         }, stepTime);
     }
 
@@ -221,6 +224,156 @@ class AudioManager {
         }
         // Also stop external BGM if playing
         this.stopExternalBGM();
+    }
+
+    private playTianYaStep(step: number) {
+        if (!this.context || !this.bgmGainNode) return;
+        const t = this.context.currentTime;
+
+        // Key: D Major (D, E, F#, G, A, B, C#)
+        // Pentatonic: D, E, F#, A, B
+        const D3 = 146.83, E3 = 164.81, Fs3 = 185.00, A3 = 220.00, B3 = 246.94;
+        const D4 = 293.66, E4 = 329.63, Fs4 = 369.99, G4 = 392.00, A4 = 440.00, B4 = 493.88, Cs5 = 554.37, D5 = 587.33, E5 = 659.25;
+
+        // MEASURE 1: "Qin sheng he chu zhao" (5 6 1 2 3) -> A B D E F#
+        // MEASURE 2: "Xun ren ru ci ba jiao" (3 2 1 6 1 2) -> F# E D B D E
+        // MEASURE 3: "Yue xia men ke..." (1 2 3 5 3 2 1) -> D E F# A F# E D
+        // MEASURE 4: "Da rao" (2 3 2 1 6) -> E F# E D B
+
+        // --- 1. MELODY (DIZI - Bamboo Flute) ---
+        // Defined as (step % 64) -> Frequency or 0/null
+        let note = 0;
+        let noteLen = 0.2; // Default short
+
+        const s = step % 64;
+
+        // Bar 1
+        if (s === 0) { note = A3; noteLen = 0.4; } // "Qin"
+        if (s === 2) { note = B3; noteLen = 0.4; } // "Sheng"
+        if (s === 4) { note = D4; noteLen = 0.4; } // "He"
+        if (s === 6) { note = E4; noteLen = 0.4; } // "Chu"
+        if (s === 8) { note = Fs4; noteLen = 1.8; } // "Zhao---"
+
+        // Bar 2
+        if (s === 16) { note = Fs4; noteLen = 0.4; } // "Xun"
+        if (s === 18) { note = E4; noteLen = 0.4; } // "Ren"
+        if (s === 20) { note = D4; noteLen = 0.4; } // "Ru"
+        if (s === 22) { note = B3; noteLen = 0.4; } // "Ci"
+        if (s === 24) { note = D4; noteLen = 0.8; } // "Ba"
+        if (s === 28) { note = E4; noteLen = 0.8; } // "Jiao"
+
+        // Bar 3
+        if (s === 32) { note = D4; noteLen = 0.4; } // "Yue"
+        if (s === 34) { note = E4; noteLen = 0.4; } // "Xia"
+        if (s === 36) { note = Fs4; noteLen = 0.4; } // "Men"
+        if (s === 38) { note = A4; noteLen = 0.4; } // "Ke"
+        if (s === 40) { note = Fs4; noteLen = 0.4; }
+        if (s === 42) { note = E4; noteLen = 0.4; }
+        if (s === 44) { note = D4; noteLen = 0.4; } // "De"
+
+        // Bar 4
+        if (s === 48) { note = E4; noteLen = 0.4; } // "Da"
+        if (s === 50) { note = Fs4; noteLen = 0.4; } // "Rao"
+        if (s === 52) { note = E4; noteLen = 0.4; }
+        if (s === 54) { note = D4; noteLen = 0.4; }
+        if (s === 56) { note = B3; noteLen = 1.8; } // End phrase
+
+        if (note > 0 && Math.random() > 0.05) { // 95% chance to play (humanize)
+            const osc = this.context.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(note, t);
+
+            // Vibrato
+            const vib = this.context.createOscillator();
+            vib.frequency.value = 4 + Math.random();
+            const vibGain = this.context.createGain();
+            vibGain.gain.value = 6;
+            vib.connect(vibGain);
+            vibGain.connect(osc.frequency);
+            vib.start(t); vib.stop(t + noteLen);
+
+            const gain = this.context.createGain();
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(0.25, t + 0.05); // Faster attack for energy
+            gain.gain.setValueAtTime(0.25, t + noteLen - 0.05);
+            gain.gain.linearRampToValueAtTime(0, t + noteLen);
+
+            osc.connect(gain); gain.connect(this.bgmGainNode);
+            osc.start(t); osc.stop(t + noteLen);
+        }
+
+        // --- 2. HARMONY (GUQIN - Plucked Zither) ---
+        // Arpeggios every half beat (every 2 steps)
+        if (step % 2 === 0) {
+            let chord: number[] = [];
+            // Simple progression: Bm -> G -> D -> A
+            if (s < 16) chord = [B3, D4, Fs4]; // Bm
+            else if (s < 32) chord = [G4 / 2, B3, D4]; // G (G4/2 is G3 roughly)
+            else if (s < 48) chord = [D3, Fs3, A3]; // D
+            else chord = [A3 / 2, Cs5 / 2, E4]; // A
+
+            // Randomly pick a note from chord
+            const arpNote = chord[step % 3]; // ascending pattern roughly
+
+            const osc = this.context.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(arpNote, t);
+
+            const gain = this.context.createGain();
+            // Strumming envelope
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(0.15, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+
+            // Filter for "wooden" sound
+            const filter = this.context.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(600 + Math.random() * 200, t); // Dynamic brightness
+
+            osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
+            osc.start(t); osc.stop(t + 0.8);
+        }
+
+        // --- 3. PERCUSSION (Chinese Drum & Clapper) ---
+        // Kick (Big Drum) on Beat 1 of every bar
+        if (step % 16 === 0) {
+            const osc = this.context.createOscillator();
+            osc.frequency.setValueAtTime(60, t);
+            osc.frequency.exponentialRampToValueAtTime(20, t + 0.4);
+            const gain = this.context.createGain();
+            gain.gain.setValueAtTime(0.7, t); // Strong beat
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+            osc.connect(gain); gain.connect(this.bgmGainNode);
+            osc.start(t); osc.stop(t + 0.4);
+        }
+
+        // "Ban" (Clapper) on weak beats (Beat 2 & 4) - energetic feel
+        if (step % 16 === 4 || step % 16 === 12) {
+            const osc = this.context.createOscillator();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(1200, t);
+            const filter = this.context.createBiquadFilter();
+            filter.type = 'highpass'; filter.frequency.value = 2000;
+            const gain = this.context.createGain();
+            gain.gain.setValueAtTime(0.1, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+            osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
+            osc.start(t); osc.stop(t + 0.05);
+        }
+
+        // Additional Shaker/Hats 16th notes
+        if (Math.random() > 0.3) {
+            const noise = this.createNoiseNode();
+            if (noise) {
+                const f = this.context.createBiquadFilter();
+                f.type = 'highpass'; f.frequency.value = 4000;
+                const g = this.context.createGain();
+                g.gain.setValueAtTime(0.03, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+                noise.connect(f); f.connect(g); g.connect(this.bgmGainNode);
+                noise.start(t); noise.stop(t + 0.03);
+            }
+        }
     }
 
     // =====================================================================
@@ -630,124 +783,6 @@ class AudioManager {
             console.error('[AudioManager] Failed to load playback state:', error);
         }
         return null;
-    }
-
-
-    private playPentatonicBGMStep(step: number) {
-        if (!this.context || !this.bgmGainNode) return;
-        const t = this.context.currentTime;
-
-        // Pentatonic Scale (Gong, Shang, Jue, Zhi, Yu) - C, D, E, G, A
-        // We'll use D Minor Pentatonic roughly for a slightly melancholic hero feel: D, F, G, A, C
-        const scale = [146.83, 174.61, 196.00, 220.00, 261.63, 293.66, 349.23, 392.00, 440.00, 523.25];
-
-        // 1. GUQIN (Plucked Zither) - Bass/Root
-        // Plays on Beat 1 of each bar (every 16 steps)
-        if (step % 16 === 0) {
-            const rootIdx = Math.floor(Math.random() * 3); // Low notes
-            const freq = scale[rootIdx];
-
-            const osc = this.context.createOscillator();
-            osc.type = 'triangle'; // Richer than sine, softer than saw
-            osc.frequency.setValueAtTime(freq, t);
-
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0, t);
-            gain.gain.linearRampToValueAtTime(0.4, t + 0.05); // Pluck attack
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 3.0); // Long decay
-
-            // Lowpass to simulate wood resonance
-            const filter = this.context.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(800, t);
-            filter.frequency.exponentialRampToValueAtTime(400, t + 0.5);
-
-            osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 3.0);
-        }
-
-        // 2. DIZI (Bamboo Flute) - Melody
-        // Plays sparsely
-        if (step % 8 === 0 && Math.random() > 0.4) {
-            const noteIdx = 4 + Math.floor(Math.random() * 5); // Mid-High notes
-            const freq = scale[noteIdx];
-
-            const osc = this.context.createOscillator();
-            osc.type = 'sine'; // Flute is mostly sine
-            osc.frequency.setValueAtTime(freq, t);
-
-            // Add slight vibrato
-            const vib = this.context.createOscillator();
-            vib.frequency.value = 5;
-            const vibGain = this.context.createGain();
-            vibGain.gain.value = 5;
-            vib.connect(vibGain);
-            vibGain.connect(osc.frequency);
-            vib.start(t);
-
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0, t);
-            gain.gain.linearRampToValueAtTime(0.2, t + 0.2); // Soft breathy attack
-            gain.gain.linearRampToValueAtTime(0.15, t + 0.5); // Sustain
-            gain.gain.linearRampToValueAtTime(0, t + 1.5); // Fade
-
-            osc.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 1.5);
-            vib.stop(t + 1.5);
-        }
-
-        // 3. PERCUSSION (Woodblock / Taiko)
-        // Deep drum on beat 1, Woodblock random
-        if (step % 16 === 0) {
-            // Big Drum
-            const osc = this.context.createOscillator();
-            osc.frequency.setValueAtTime(80, t);
-            osc.frequency.exponentialRampToValueAtTime(30, t + 0.2);
-
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0.6, t);
-            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
-
-            osc.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 0.3);
-        } else if (step % 4 === 0 && Math.random() > 0.7) {
-            // Woodblock
-            const osc = this.context.createOscillator();
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(800, t);
-
-            const filter = this.context.createBiquadFilter();
-            filter.type = 'bandpass';
-            filter.Q.value = 5;
-            filter.frequency.value = 1200;
-
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0.1, t);
-            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.05); // Short click
-
-            osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 0.05);
-        }
-
-        // 4. ATMOSPHERE (Wind/Chimes)
-        if (step === 0 && Math.random() > 0.5) {
-            // Wind sweep
-            const noise = this.createNoiseNode();
-            if (noise) {
-                const filter = this.context.createBiquadFilter();
-                filter.type = 'bandpass';
-                filter.frequency.setValueAtTime(400, t);
-                filter.frequency.linearRampToValueAtTime(800, t + 2.0);
-
-                const gain = this.context.createGain();
-                gain.gain.setValueAtTime(0, t);
-                gain.gain.linearRampToValueAtTime(0.1, t + 1.0);
-                gain.gain.linearRampToValueAtTime(0, t + 4.0);
-
-                noise.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
-                noise.start(t); noise.stop(t + 4.0);
-            }
-        }
     }
 
     private generateHeavyMagnumSound() {
