@@ -266,6 +266,7 @@ export interface PlayerModifiers {
     talismanStorm?: boolean;
     eventHorizon?: boolean;
     yinYangBalance?: boolean;
+    essenceGrasp?: boolean;
 }
 
 export interface Upgrade {
@@ -326,6 +327,9 @@ export interface SkillState {
     state: 'IDLE' | 'CHARGING' | 'AIMING' | 'CASTING';
     chargeStartTime?: number;
     targetPos?: Vector2;
+    s2TargetPos?: Vector2;
+    s3TargetPos?: Vector2;
+    hasImpacted?: boolean; // For Chibaku Tensei impact trigger
     lastFireTime?: number; // For S1 interval firing
 }
 
@@ -388,6 +392,7 @@ export interface Entity {
     facing?: number;
     animFrame?: number;
     attackAnim?: number;
+    castingTimer?: number;
     maxAttackAnim?: number;
 
     chargeTimer?: number;
@@ -478,6 +483,7 @@ export interface Entity {
     markedByXuanmen?: boolean; // S1: Soul-Fixing Mark
     talismanStacks?: number; // S1: Stack count for damage scaling
     s2TargetPos?: Vector2; // S2: Aiming reticle position
+    s3TargetPos?: Vector2; // S3: Aiming reticle position
 
     // Boss Trigger Props
     bossTriggerState?: BossTriggerState;

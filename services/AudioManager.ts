@@ -221,14 +221,14 @@ class AudioManager {
         if (this.bgmInterval) return;
         if (!this.context) this.init();
 
-        this.bgmTempo = 88; // Slower, more relaxed
+        this.bgmTempo = 84;
         const stepTime = (60 / this.bgmTempo) / 4 * 1000;
         this.bgmStep = 0;
 
         this.bgmInterval = window.setInterval(() => {
             if (this.isMuted) return;
             this.playComfortableStep(this.bgmStep);
-            this.bgmStep = (this.bgmStep + 1) % 128;
+            this.bgmStep = (this.bgmStep + 1) % 512; // 32 Bar Loop
         }, stepTime);
     }
 
@@ -236,160 +236,262 @@ class AudioManager {
         if (!this.context || !this.bgmGainNode) return;
         const t = this.context.currentTime;
 
-        const C3 = 130.81, E3 = 164.81, F3 = 174.61, G3 = 196.00, A3 = 220.00, B3 = 246.94;
+        // Scale: C Major
+        const C3 = 130.81, D3 = 146.83, E3 = 164.81, F3 = 174.61, G3 = 196.00, A3 = 220.00, B3 = 246.94;
         const C4 = 261.63, D4 = 293.66, E4 = 329.63, F4 = 349.23, G4 = 392.00, A4 = 440.00, B4 = 493.88;
-        const C5 = 523.25, D5 = 587.33, E5 = 659.25, G5 = 783.99, A5 = 880.00;
+        const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99, A5 = 880.00, B5 = 987.77, C6 = 1046.50;
+        // Fix Missing Notes for Wind Chimes (Scale C Major / A Minor up to 6th octave)
+        const E6 = 1318.51, G6 = 1567.98, A6 = 1760.00;
+        const C7 = 2093.00, D7 = 2349.32, E7 = 2637.02, G7 = 3135.96, A7 = 3520.00;
 
-        const s = step % 64;
-        const bar = Math.floor(s / 16);
+        const s = step % 64; // 4 Bar Phrase
+        const globalBar = Math.floor(step / 16); // 0-31
+        const phraseBar = Math.floor(s / 16); // 0-3 within phrase
 
-        // --- 1. HARMONY (WARM PAD) ---
-        if (step % 8 === 0) {
-            let chord: number[] = [];
-            if (bar === 0) chord = [F3, A3, C4, E4];
-            if (bar === 1) chord = [G3, B3, D4, F4];
-            if (bar === 2) chord = [E3, G3, B3, D4];
-            if (bar === 3) chord = [A3, C4, E4, G4];
+        // STRUCTURE (32 Bars)
+        // Part A (0-15): Active Day
+        const isPartA = globalBar < 16;
+        // Part B (16-31): Reflective Night (Breakdown)
+        const isPartB = globalBar >= 16;
 
-            chord.forEach((note) => {
+        let padCutoff = 400;
+        let arpVol = 0;
+        let drumVol = 0;
+        let celloVol = 0;
+        let chimeChance = 0;
+
+        // Dynamic Mix
+        if (globalBar < 4) { // Intro
+            padCutoff = 400; arpVol = 0; drumVol = 0.2;
+        } else if (globalBar < 8) { // Build
+            padCutoff = 800; arpVol = 0.8; drumVol = 0.5;
+        } else if (globalBar < 16) { // Full
+            padCutoff = 1200; arpVol = 1.0; drumVol = 1.0;
+        } else if (globalBar < 24) { // Breakdown (Part B start)
+            padCutoff = 600; arpVol = 0.5; drumVol = 0; // No drums
+            celloVol = 0.8; chimeChance = 0.3;
+        } else { // Warmth
+            padCutoff = 900; arpVol = 0.7; drumVol = 0.1; // Minimal
+            celloVol = 0.6; chimeChance = 0.1;
+        }
+
+        // --- 1. RHYTHMIC BASS ---
+        const playBass = (note: number, len: number) => {
+            const osc = this.context!.createOscillator();
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(note, t);
+            const gain = this.context!.createGain();
+            gain.gain.setValueAtTime(0, t);
+            if (isPartB) {
+                gain.gain.linearRampToValueAtTime(0.3, t + 0.1); // Slow swell
+                gain.gain.linearRampToValueAtTime(0, t + len);
+            } else {
+                gain.gain.linearRampToValueAtTime(0.4, t + 0.02); // Punchy
+                gain.gain.exponentialRampToValueAtTime(0.2, t + 0.1);
+                gain.gain.linearRampToValueAtTime(0, t + len);
+            }
+            const f = this.context!.createBiquadFilter();
+            f.type = 'lowpass'; f.frequency.setValueAtTime(isPartB ? 200 : 300, t);
+            osc.connect(f); f.connect(gain); gain.connect(this.bgmGainNode!);
+            osc.start(t); osc.stop(t + len + 0.1);
+        };
+
+        let root = F3 / 2;
+        if (phraseBar === 1) root = G3 / 2;
+        if (phraseBar === 2) root = E3 / 2;
+        if (phraseBar === 3) root = A3 / 2;
+
+        if (isPartB) {
+            // Simple sustained bass
+            if (s % 16 === 0) playBass(root, 1.5);
+            if (s % 16 === 8) playBass(root, 1.5);
+        } else {
+            // Funky
+            if (s % 16 === 0) playBass(root, 0.4);
+            if (s % 16 === 3) playBass(root * 1.01, 0.2);
+            if (s % 16 === 6) playBass(root, 0.3);
+            if (s % 16 === 10) playBass(root, 0.2);
+            if (s % 16 === 14) playBass(root, 0.6);
+        }
+
+        // --- 2. PAD ---
+        if (step % 16 === 0) {
+            let chord = [F3, A3, C4, E4];
+            if (phraseBar === 1) chord = [G3, B3, D4, F4];
+            if (phraseBar === 2) chord = [E3, G3, B3, D4];
+            if (phraseBar === 3) chord = [A3, C4, E4, G4];
+            chord.forEach((n, i) => {
                 const osc = this.context!.createOscillator();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(note, t);
-                const filter = this.context!.createBiquadFilter();
-                filter.type = 'lowpass'; filter.frequency.setValueAtTime(320, t); // Darker
-                const gain = this.context!.createGain();
-                gain.gain.setValueAtTime(0, t);
-                gain.gain.linearRampToValueAtTime(0.06, t + 0.5);
-                gain.gain.exponentialRampToValueAtTime(0.001, t + 2.0);
-                osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode!);
-                osc.start(t); osc.stop(t + 2.0);
+                osc.type = 'sine'; osc.frequency.setValueAtTime(n, t);
+                const detune = (i % 2 === 0 ? 1 : -1) * 4; osc.detune.value = detune;
+                const f = this.context!.createBiquadFilter();
+                f.type = 'lowpass'; f.frequency.setValueAtTime(padCutoff, t);
+                const lfo = this.context!.createOscillator(); lfo.frequency.value = 0.5;
+                const lfoG = this.context!.createGain(); lfoG.gain.value = 100;
+                lfo.connect(lfoG); lfoG.connect(f.frequency); lfo.start(t);
+                const g = this.context!.createGain();
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(0.06, t + 0.8);
+                g.gain.setValueAtTime(0.05, t + 3.0);
+                g.gain.linearRampToValueAtTime(0, t + 3.8);
+                osc.connect(f); f.connect(g); g.connect(this.bgmGainNode!);
+                osc.start(t); osc.stop(t + 4.0);
             });
         }
 
-        // --- NEW: ATMOSPHERE (CELLO / LOW STRINGS) ---
-        // Plays root or 5th sustained for "body"
-        if (step % 16 === 0) { // Every bar
-            let celloNote = F3 / 2;
-            if (bar === 1) celloNote = G3 / 2;
-            if (bar === 2) celloNote = E3 / 2;
-            if (bar === 3) celloNote = A3 / 2;
+        // --- 3. CELLO (New Layer) ---
+        // User reported it wasn't audible. Boosted volume and filter.
+        if (celloVol > 0 && step % 32 === 0) {
+            const osc = this.context!.createOscillator();
+            osc.type = 'triangle'; // Richer than sine
+            // Play Octave up (root * 2) to be more "Cello" and less "Bass"
+            // Was root * 1.5 (Fifth), potentially muddy.
+            osc.frequency.setValueAtTime(root * 2, t);
 
-            const osc = this.context.createOscillator();
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(celloNote, t);
+            const f = this.context!.createBiquadFilter();
+            f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); // Opened up from 250Hz for visibility
 
-            const filter = this.context.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(250, t); // Very low, muddy/warm
+            const vib = this.context!.createOscillator(); vib.frequency.value = 4.5;
+            const vibG = this.context!.createGain(); vibG.gain.value = 3.0;
+            vib.connect(vibG); vibG.connect(osc.frequency); vib.start(t);
 
-            // Add subtle vibrato
-            const vib = this.context.createOscillator();
-            vib.frequency.value = 3; // Slow
-            const vibGain = this.context.createGain();
-            vibGain.gain.value = 2;
-            vib.connect(vibGain); vibGain.connect(osc.frequency);
-            vib.start(t); vib.stop(t + 4.0);
+            const g = this.context!.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.35 * celloVol, t + 1.5); // Louder (was 0.15), Faster swell
+            g.gain.linearRampToValueAtTime(0, t + 7.8); // Sustain till end
 
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0, t);
-            gain.gain.linearRampToValueAtTime(0.08, t + 1.0); // Slow swell
-            gain.gain.setValueAtTime(0.08, t + 3.0);
-            gain.gain.linearRampToValueAtTime(0, t + 4.0); // Fade out
-
-            osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 4.0);
+            osc.connect(f); f.connect(g); g.connect(this.bgmGainNode!);
+            osc.start(t); osc.stop(t + 8.0);
         }
 
-        // --- 2. MELODY (KALIMBA - ENRICHED) ---
-        // More notes, flowing feeling
-        let note = 0;
-        // Bar 1 (F)
-        if (bar === 0) {
-            if (s % 16 === 0) note = A4;
-            if (s % 16 === 3) note = G4; // passing
-            if (s % 16 === 4) note = C5;
-            if (s % 16 === 8) note = E5;
-            if (s % 16 === 10) note = D5; // passing
-            if (s % 16 === 12) note = C5;
-        }
-        // Bar 2 (G)
-        else if (bar === 1) {
-            if (s % 16 === 0) note = B4;
-            if (s % 16 === 4) note = D5;
-            if (s % 16 === 6) note = E5; // passing
-            if (s % 16 === 8) note = F4;
-            if (s % 16 === 12) note = G5;
-        }
-        // Bar 3 (Em)
-        else if (bar === 2) {
-            if (s % 16 === 0) note = G4;
-            if (s % 16 === 2) note = A4; // passing
-            if (s % 16 === 4) note = B4;
-            if (s % 16 === 8) note = D5;
-            if (s % 16 === 12) note = B4;
-            if (s % 16 === 14) note = G4; // return
-        }
-        // Bar 4 (Am)
-        else if (bar === 3) {
-            if (s % 16 === 0) note = C5;
-            if (s % 16 === 3) note = B4; // passing
-            if (s % 16 === 4) note = E5;
-            if (s % 16 === 8) note = G5;
-            if (s % 16 === 10) note = A5; // peak
-            if (s % 16 === 12) note = E5;
+        // --- 4. WIND CHIMES (New Layer) ---
+        // User reported: Too dense, too high.
+        // Fix: Lower octave (C6), reduced chance (0.3 -> 0.08)
+        if (isPartB && Math.random() < 0.08 && step % 4 === 0) { // Very rare (8% chance on beats)
+            // Lowered from C7 range to C6 range
+            const notes = [C6, E6, G6, A6, C7];
+            const n = notes[Math.floor(Math.random() * notes.length)];
+
+            const osc = this.context!.createOscillator();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(n, t);
+
+            const g = this.context!.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.04, t + 0.05); // Delicate volume
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 4.0); // Longer majestic tail
+
+            osc.connect(g); g.connect(this.bgmGainNode!);
+            osc.start(t); osc.stop(t + 4.1);
         }
 
-        // Occasional lower echo
-        if (s % 16 === 7 && Math.random() > 0.5) note = C4;
+        // --- 5. ARPEGGIO ---
+        // Breathing LFO logic
+        const arpBreath = (Math.sin(t * 0.2) * 0.5 + 0.5);
+        const effArpVol = arpVol * (0.3 + 0.7 * arpBreath);
+        if (effArpVol > 0.1 && step % 4 === 0 && Math.random() > 0.4) {
+            let chord = [C5, E5, F5, A5];
+            if (phraseBar === 1) chord = [B4, D5, G5, B5];
+            if (phraseBar === 2) chord = [B4, E5, G5, B5];
+            if (phraseBar === 3) chord = [C5, E5, A5, C6];
+            const pattern = [0, 1, 2, 3];
+            const note = chord[pattern[(step / 4) % 4]];
 
-        if (note > 0) {
-            const osc = this.context.createOscillator();
+            const osc = this.context!.createOscillator();
             osc.type = 'sine'; osc.frequency.setValueAtTime(note, t);
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(0.12, t + 0.02); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.6);
-
-            // "Wood" transient
-            const osc2 = this.context.createOscillator();
-            osc2.type = 'triangle'; osc2.frequency.setValueAtTime(note, t);
-            const gain2 = this.context.createGain();
-            gain2.gain.setValueAtTime(0.08, t); gain2.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-
-            osc.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 0.6);
-            osc2.connect(gain2); gain2.connect(this.bgmGainNode);
-            osc2.start(t); osc2.stop(t + 0.05);
+            osc.frequency.exponentialRampToValueAtTime(note * 0.98, t + 0.2);
+            const f = this.context!.createBiquadFilter();
+            f.type = 'lowpass'; f.frequency.setValueAtTime(1500, t);
+            const g = this.context!.createGain();
+            let vel = (0.03 + Math.random() * 0.03) * effArpVol;
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(vel, t + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+            osc.connect(f); f.connect(g); g.connect(this.bgmGainNode!);
+            osc.start(t); osc.stop(t + 0.55);
         }
 
-        // --- 3. BASS (SUB SINE) ---
-        if (step % 16 === 0 || step % 16 === 10) {
-            let root = F3; if (bar === 1) root = G3; if (bar === 2) root = E3; if (bar === 3) root = A3;
-            const osc = this.context.createOscillator();
-            osc.type = 'sine'; osc.frequency.setValueAtTime(root / 2, t);
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0.25, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
-            osc.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 0.5);
-        }
-
-        // --- 4. PERCUSSION ---
-        if (step % 4 === 2) {
-            const noise = this.createNoiseNode();
-            if (noise) {
-                const f = this.context.createBiquadFilter();
-                f.type = 'highpass'; f.frequency.value = 6000;
-                const g = this.context.createGain();
-                g.gain.setValueAtTime(0.03, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-                noise.connect(f); f.connect(g); g.connect(this.bgmGainNode);
-                noise.start(t); noise.stop(t + 0.05);
+        // --- 6. MELODY ---
+        if (globalBar < 16) { // Melody mainly in Part A
+            let mel = 0; let len = 0.4;
+            if (phraseBar === 0) {
+                if (s % 16 === 0) mel = A4; if (s % 16 === 3) mel = C5; if (s % 16 === 6) mel = G4;
+                if (s % 16 === 10) mel = A4; if (s % 16 === 14) mel = C5;
+            } else if (phraseBar === 1) {
+                if (s % 16 === 0) { mel = D5; len = 0.6; } if (s % 16 === 4) mel = B4; if (s % 16 === 7) mel = G4;
+                if (s % 16 === 10) mel = A4; if (s % 16 === 12) mel = B4;
+            } else if (phraseBar === 2) {
+                if (s % 16 === 0) { mel = E5; len = 0.8; } if (s % 16 === 3) mel = G5; if (s % 16 === 6) mel = D5;
+                if (s % 16 === 9) mel = B4; if (s % 16 === 12) mel = G4;
+            } else if (phraseBar === 3) {
+                if (s % 16 === 0) mel = C5; if (s % 16 === 3) mel = B4; if (s % 16 === 6) mel = A4;
+                if (s % 16 === 8) mel = E4; if (s % 16 === 10) mel = G4; if (s % 16 === 14) mel = E4;
+            }
+            if (mel > 0) {
+                const osc = this.context!.createOscillator();
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(mel, t);
+                const sub = this.context!.createOscillator();
+                sub.type = 'sine'; sub.frequency.setValueAtTime(mel, t);
+                const g = this.context!.createGain();
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(0.1, t + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.01, t + len);
+                osc.connect(g); sub.connect(g); g.connect(this.bgmGainNode!);
+                osc.start(t); osc.stop(t + len + 0.1); sub.start(t); sub.stop(t + len + 0.1);
             }
         }
-        if (s % 16 === 12) {
-            const osc = this.context.createOscillator();
-            osc.type = 'sine'; osc.frequency.setValueAtTime(800, t);
-            const gain = this.context.createGain();
-            gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-            osc.connect(gain); gain.connect(this.bgmGainNode);
-            osc.start(t); osc.stop(t + 0.05);
+
+        // --- 7. PERCUSSION ---
+        if (drumVol > 0) {
+            const noise = (vol: number, decay: number, cut: number) => {
+                const n = this.createNoiseNode(); if (!n) return;
+                const f = this.context!.createBiquadFilter();
+                f.type = 'lowpass'; f.frequency.value = cut;
+                const g = this.context!.createGain();
+                g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + decay);
+                n.connect(f); f.connect(g); g.connect(this.bgmGainNode!);
+                n.start(t); n.stop(t + decay);
+            };
+            // Texture
+            if (step % 64 === 0) {
+                const n = this.createNoiseNode();
+                if (n) {
+                    const f = this.context!.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300;
+                    const g = this.context!.createGain();
+                    g.gain.setValueAtTime(0, t);
+                    g.gain.linearRampToValueAtTime(0.02, t + 1);
+                    g.gain.linearRampToValueAtTime(0.02, t + 7);
+                    g.gain.linearRampToValueAtTime(0, t + 8);
+                    n.connect(f); f.connect(g); g.connect(this.bgmGainNode!);
+                    n.start(t); n.stop(t + 8);
+                }
+            }
+            // Shaker
+            if (s % 2 === 0) noise((s % 4 === 2 ? 0.03 : 0.015) * drumVol, 0.04, 4000);
+            // Kick/Snare
+            if (drumVol > 0.4) {
+                if (s % 16 === 0) {
+                    const osc = this.context!.createOscillator();
+                    osc.frequency.setValueAtTime(100, t); osc.frequency.exponentialRampToValueAtTime(50, t + 0.15);
+                    const g = this.context!.createGain();
+                    g.gain.setValueAtTime(0.4 * drumVol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+                    osc.connect(g); g.connect(this.bgmGainNode!); osc.start(t); osc.stop(t + 0.2);
+                }
+                if (s % 16 === 8) noise(0.06 * drumVol, 0.15, 4000);
+            }
+        } else if (isPartB) {
+            // Part B Texture only
+            if (step % 64 === 0) {
+                const n = this.createNoiseNode();
+                if (n) {
+                    const f = this.context!.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300;
+                    const g = this.context!.createGain();
+                    g.gain.setValueAtTime(0, t);
+                    g.gain.linearRampToValueAtTime(0.02, t + 1);
+                    g.gain.linearRampToValueAtTime(0.02, t + 7);
+                    g.gain.linearRampToValueAtTime(0, t + 8);
+                    n.connect(f); f.connect(g); g.connect(this.bgmGainNode!);
+                    n.start(t); n.stop(t + 8);
+                }
+            }
         }
     }
 
@@ -398,7 +500,7 @@ class AudioManager {
         if (!this.context) this.init();
 
         // Slightly faster, more energetic tempo (Andante/Moderato)
-        this.bgmTempo = 85;
+        this.bgmTempo = 81; // +1 BPMAdjusted BPM
         const stepTime = (60 / this.bgmTempo) / 4 * 1000; // 16th notes
 
         this.bgmStep = 0;

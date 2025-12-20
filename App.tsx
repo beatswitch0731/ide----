@@ -58,8 +58,8 @@ const App: React.FC = () => {
     });
 
     useEffect(() => {
-        initCollisionMask('/galmaps/map_story_01_mask.png');
-        loadStoryBackground('/galmaps/map_story_01.jpg');
+        // initCollisionMask('/galmaps/map_story_01_mask.png');
+        // loadStoryBackground('/galmaps/map_story_01.jpg');
     }, []);
 
     useEffect(() => {
@@ -215,7 +215,7 @@ const App: React.FC = () => {
                         </div>
                     </div>
 
-                    <style jsx global>{`
+                    <style>{`
                         .writing-vertical-rl {
                             writing-mode: vertical-rl;
                         }

@@ -782,6 +782,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             CombatSystem.updateFunnels(combatCtx, now, characterClass);
             CombatSystem.updateElementalSwords(combatCtx, now);
             CombatSystem.updateXuanmenCharging(combatCtx, now, characterClass);
+            CombatSystem.updateStarfallVoidSeal(combatCtx, now);
 
             // --- SAMURAI SKILL 4: OMNISLASH UPDATE ---
             CombatSystem.updateOmnislash(combatCtx, timeScale);
@@ -1251,12 +1252,24 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     continue;
                 }
 
-                // S4: CHIBAKU TENSEI (Global Pull + Explosion)
+                // S4: CHIBAKU TENSEI (Cinematic Drop: 2s Drop + 1s Aftermath)
                 if (p.projectileType === 'CHIBAKU_CORE') {
                     p.duration! -= timeScale;
 
+                    // 1. GLOBAL SLOWDOWN (Cinematic Time Dilation)
+                    // While active, force enemies to move at 30% speed.
+
+                    // A. Apply Heavy Drag (Simulated Time Slow)
+                    enemiesRef.current.forEach(e => {
+                        if (e.deathTimer) return;
+                        // Reduce velocity to 30% per frame aggressively
+                        e.velocity.x *= 0.7;
+                        e.velocity.y *= 0.7;
+                    });
+
+
                     // Phase 1: Global Pull (The "Pull" state)
-                    const pullStrength = 3.0 * timeScale; // Massive pull
+                    const pullStrength = 1.0 * timeScale;
                     enemiesRef.current.forEach(e => {
                         if (e.deathTimer) return;
                         const dx = p.pos.x - e.pos.x;
@@ -1268,30 +1281,65 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         }
                     });
 
-                    // Phase 2: Explosion (On Expiration)
-                    if (p.duration <= 0) {
-                        // Trigger massive nova
-                        projectilesRef.current.push({
-                            id: nextId(), type: 'projectile', projectileType: 'CHIBAKU_SHOCKWAVE', // Use separate render type
-                            pos: { ...p.pos }, velocity: { x: 0, y: 0 },
-                            radius: 600, color: '#ffffff',
-                            hp: 1, maxHp: 1,
-                            damage: 50000,
-                            duration: 20
-                        });
+                    // 2. IMPACT TRIGGER (At 2.0s mark -> Duration 180 total, so at 60 remaining)
+                    // Using a flag to ensure it happens exactly once.
+                    const impactFrame = 60; // 120 frames passed (2s)
+                    if (!p.hasImpacted && p.duration <= impactFrame) {
+                        p.hasImpacted = true; // Mark as exploded
 
-                        // Deal damage immediately
-                        const blastR = 600;
+                        // A. Massive Screen Shake
+                        triggerShake(60, 60);
+
+                        // B. 580% Damage + Burn
+                        const burstDmg = statsRef.current.currentDamage * 5.8;
+                        const blastR = 1200; // Full screen-ish
+
                         enemiesRef.current.forEach(e => {
-                            if (Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y) < blastR) {
-                                e.hp -= 99999; // Instakill most
-                                e.deathTimer = 1;
-                                addFloatingText("99999", e.pos.x, e.pos.y, '#ffffff', 4.0);
-                                triggerShake(50, 50);
+                            if (e.deathTimer) return;
+                            const dist = Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y);
+
+                            // Hit everything on screen
+                            if (dist < blastR) {
+                                e.hp -= burstDmg;
+                                e.hitFlash = 40;
+                                addFloatingText(burstDmg.toFixed(0), e.pos.x, e.pos.y, '#ef4444', 4.0);
+
+                                // Apply "BURN" (Magma Scorch)
+                                spawnParticle(e.pos, '#f97316', 30, 8); // Fire burst
+
+                                // Knockback (Away from center)
+                                const pushAngle = Math.atan2(e.pos.y - p.pos.y, e.pos.x - p.pos.x);
+                                e.velocity.x += Math.cos(pushAngle) * 40; // Violent push
+                                e.velocity.y += Math.sin(pushAngle) * 40;
+
+                                // Execution Check
+                                if (e.hp <= 0) {
+                                    addFloatingText("灰飞烟灭", e.pos.x, e.pos.y - 60, '#7f1d1d', 3.0);
+                                }
                             }
                         });
 
+                        // C. Audio
                         audioManager.playExplosion();
+
+                        // D. Visual Shockwave Entity (for clean rendering separation)
+                        projectilesRef.current.push({
+                            id: nextId(), type: 'projectile', projectileType: 'CHIBAKU_SHOCKWAVE',
+                            pos: { ...p.pos }, velocity: { x: 0, y: 0 },
+                            radius: 10, // Expands in renderer
+                            color: '#ffffff',
+                            hp: 1, maxHp: 1,
+                            damage: 0, // Damage already dealt
+                            duration: 60,
+                            maxDuration: 60 // Shockwave lives for 1s
+                        });
+
+                        // END CORE IMMEDIATELY (No visual aftermath crater anymore)
+                        p.duration = 0;
+                    }
+
+                    // Remove when done (Aftermath ended)
+                    if (p.duration <= 0) {
                         projectilesRef.current.splice(i, 1);
                     }
                     continue;

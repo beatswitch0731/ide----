@@ -84,6 +84,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
     const particlesRef = useRef<Entity[]>([]);
     const textsRef = useRef<FloatingText[]>([]);
     const mapRef = useRef<TileType[][]>([]);
+    const mapSeedsRef = useRef<number[][]>([]);
     const decorationsRef = useRef<Entity[]>([]);
     const puddlesRef = useRef<any[]>([]);
     const groundDetailsRef = useRef<any[]>([]);
@@ -123,17 +124,13 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
 
     // --- INIT WORLD ---
     useEffect(() => {
-        const cached = RenderSystem.getStoryBackground();
-        if (cached) {
-            bgImageRef.current = cached;
-        } else {
-            const img = new Image();
-            img.src = '/galmaps/map_story_01.jpg';
-            img.onload = () => { bgImageRef.current = img; };
-        }
+        // REMOVED BACKGROUND IMAGE LOADING TO FORCE PROCEDURAL MAP
+        bgImageRef.current = null;
+
 
         const data = generateMapData(MapType.GRASSLAND, WeatherType.SUNNY, GameMode.STORY);
         mapRef.current = data.map;
+        mapSeedsRef.current = data.seeds;
         decorationsRef.current = data.trees;
         puddlesRef.current = data.puddles;
         groundDetailsRef.current = data.groundDetails;
@@ -398,6 +395,15 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             const shakeX = (Math.random() - 0.5) * shakeRef.current;
             const shakeY = (Math.random() - 0.5) * shakeRef.current;
 
+            // ★ SIMPLE FIX: Only decrement attackAnim - this controls attack pose
+            {
+                const p = playerRef.current;
+                if (p.attackAnim && p.attackAnim > 0) {
+                    p.attackAnim -= timeScale;
+                    if (p.attackAnim < 0) p.attackAnim = 0;
+                }
+            }
+
             if (!questState.isDialogueOpen && !interactionMenu.isOpen) {
                 timeRef.current += timeScale;
                 saveTimerRef.current += delta;
@@ -533,9 +539,9 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                 );
             }
 
-            if (bgImageRef.current) {
-                RenderSystem.drawBackgroundImage(ctx, bgImageRef.current, MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE);
-            }
+            // if (bgImageRef.current) {
+            //     RenderSystem.drawBackgroundImage(ctx, bgImageRef.current, MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE);
+            // }
 
             // Culling bounds need to be adjusted for zoom
             // The visible world area is roughly camera.x to camera.x + width/zoom
@@ -549,7 +555,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                     // Skip drawing tiles if in the sea area (handled by drawEastSea)
                     if (x >= SEA_START_TILE_X) continue;
 
-                    RenderSystem.drawTileDetail(ctx, x, y, mapRef.current[y][x], 0.5, groundDetailsRef.current[y][x], palette, timeRef.current, [], statsRef.current.weather, !bgImageRef.current);
+                    RenderSystem.drawTileDetail(ctx, x, y, mapRef.current[y][x], mapSeedsRef.current[y][x], groundDetailsRef.current[y][x], palette, timeRef.current, [], statsRef.current.weather, true);
                 }
             }
 

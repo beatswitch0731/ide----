@@ -281,6 +281,12 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
             NewAudioManager.playChargeReady();
         } else if (characterClass === CharacterClass.SAMURAI && slotIndex === 1) {
             NewAudioManager.playSwordUnsheathe();
+        } else if (characterClass === CharacterClass.MAGE && slotIndex === 2) {
+            // S3: Starfall Void Seal - Start Aiming
+            player.skillState = { skillId: 'x3', state: 'AIMING' };
+            player.s3TargetPos = { x: worldMouseX, y: worldMouseY }; // Initialize target
+            // Audio hint
+            NewAudioManager.playChargeReady();
         } else {
             audioManager.playSkill(slotIndex);
         }
@@ -490,16 +496,17 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
         const rangeMult = mods.rangeMult || 1.0;
         const damageMult = (1 + (stats.level * 0.1)) * (mods.damageMult || 1);
 
-        if (slotIndex === 0) { // X1: Soul-Fixing Curse (玄天·定魂咒) - NEW: Charge/Mark/Detonate
+        if (slotIndex === 0) { // X1: Soul-Fixing Curse (玄天·定魂咒) - REDESIGNED
             // On KeyDown: Start Charging State
             if (player.skillState?.skillId === 'x1' && player.skillState.state === 'CHARGING') {
                 return; // Already charging, do nothing on repeat press
             }
             player.skillState = { skillId: 'x1', state: 'CHARGING', chargeStartTime: now, lastFireTime: 0 };
-            addFloatingText("蓄力...", player.pos.x, player.pos.y - 50, '#fbbf24', 1.5);
-            audioManager.playSkill(0); // Placeholder sound for charging
+            player.attackAnim = 60; player.maxAttackAnim = 60; // Visual casting pose (refreshed by updateXuanmenCharging)
+            // REMOVED: addFloatingText("蓄力...", ...)
+            audioManager.playSkill(0);
             // Don't set cooldown here, set it on Release
-            delete player.cooldowns![skill.id]; // Clear the cooldown we just set
+            delete player.cooldowns![skill.id];
 
         } else if (slotIndex === 1) { // X2: Heavenly Subjugation (神罗天征) - NEW: Aim/Vortex
             // On KeyDown: Start Aiming State
@@ -530,6 +537,8 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 duration: 300, // 5 seconds total
                 maxDuration: 300 // For phase calculation
             });
+            player.attackAnim = 40; // Visual Trigger
+            player.attackAnim = 40; // Visual Trigger
 
         } else if (slotIndex === 3) { // X4: Chibaku Tensei (Ultimate)
             addFloatingText("地爆天星!!", player.pos.x, player.pos.y - 100, '#000000', 3.0);
@@ -549,9 +558,11 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 radius: 50, color: '#000000',
                 hp: 1, maxHp: 1,
                 damage: 0,
-                duration: 120, // 2 seconds (Faster release)
+                duration: 180, // 3 seconds (Extended)
                 chibakuState: 'PULL' // Initial state
             });
+            player.attackAnim = 60; // Visual Trigger
+            player.attackAnim = 60; // Visual Trigger
         }
     }
 };
@@ -616,10 +627,11 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
             addFloatingText("...", player.pos.x, player.pos.y - 50, '#9ca3af', 1.0);
             audioManager.playShoot('GUN'); // Soft click/fail sound
         }
-        // Set cooldown
+        // Set 6 second cooldown for early release
         const skill = baseStats.skills[slotIndex];
         if (!player.cooldowns) player.cooldowns = {};
-        player.cooldowns[skill.id] = now + skill.cooldown;
+        player.cooldowns[skill.id] = now + 6000; // 6 seconds CD for early release
+        player.attackAnim = 30; player.maxAttackAnim = 30; // Visual Trigger
 
     } else if (slotIndex === 1 && player.skillState.skillId === 'x2') { // Release S2: Spawn Vortex
         // Safeguard: specific target or fallback to player current mouse
@@ -642,8 +654,10 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
                 id: Math.random().toString(), type: 'projectile', projectileType: 'GRAVITY_VORTEX',
                 pos: { x: targetPos.x, y: targetPos.y }, velocity: { x: 0, y: 0 },
                 radius: 150 * rangeMult, color: '#a855f7',
-                hp: 999, maxHp: 999, damage: baseStats.damage * 2.0 * damageMult, duration: 90 // 1.5 seconds
+                hp: 999, maxHp: 999, damage: baseStats.damage * 2.0 * damageMult,
+                duration: 180, maxDuration: 180 // Extended to 3s for Gathering > Burst > Aftermath phases
             });
+            player.attackAnim = 30; // Visual Trigger
 
             // Anti-Gravity & Knockback Logic
             enemies.forEach(e => {
@@ -671,6 +685,31 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
         const skill = baseStats.skills[slotIndex];
         if (!player.cooldowns) player.cooldowns = {};
         player.cooldowns[skill.id] = now + skill.cooldown;
+    } else if (slotIndex === 2 && player.skillState.skillId === 'x3') { // Release S3: Starfall Void Seal
+        const targetPos = player.skillState.targetPos || player.s3TargetPos;
+        player.skillState = undefined; // Clear state
+
+        if (targetPos) {
+            addFloatingText("星落虚空印!", player.pos.x, player.pos.y - 80, '#818cf8', 3.0);
+            triggerShake(30, 60);
+            audioManager.playShoot('MAGIC');
+
+            // Spawn VOID_RIFT Projectile
+            const baseMult = player.modifiers?.essenceGrasp ? 5.6 : 5.0;
+            projectiles.push({
+                id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_RIFT',
+                pos: { x: targetPos.x, y: targetPos.y }, velocity: { x: 0, y: 0 },
+                radius: 180 * rangeMult, color: '#4c1d95',
+                hp: 999, maxHp: 999, damage: baseStats.damage * baseMult * damageMult,
+                duration: 240, maxDuration: 240 // 4 Seconds
+            });
+            player.attackAnim = 45; // Cast pose
+
+            // Set CD: 15 seconds
+            const skill = baseStats.skills[slotIndex];
+            if (!player.cooldowns) player.cooldowns = {};
+            player.cooldowns[skill.id] = now + 15000;
+        }
     }
 };
 
@@ -690,19 +729,24 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
     const worldMouseY = (mouse.y / zoom) + camera.y;
 
     if (player.skillState.skillId === 'x1' && player.skillState.state === 'CHARGING') {
-        // S1: Fire talismans every 100ms
+        // S1: Fire talismans every 100ms during charge
         const fireInterval = 100;
         const lastFire = player.skillState.lastFireTime || 0;
         const chargeDuration = now - (player.skillState.chargeStartTime || now);
 
-        // Safety Valve: If charging for > 5 seconds, auto-release to deal damage
-        if (chargeDuration > 5000) {
-            // Force release logic by mocking the call or just resetting and dealing damage?
-            // Safer to call releaseXuanmenSkill logic indirectly or just let the user release.
-            // But requirement says "Unified calculation after 5 seconds".
+        // Keep attack pose alive during charging
+        player.attackAnim = 60; player.maxAttackAnim = 60;
 
-            // We manually invoke the release logic here since we have access to context items
+        // Auto-detonate after 5 seconds (5000ms) - Full CD = 8 seconds
+        if (chargeDuration > 5000) {
             player.skillState = undefined;
+            player.attackAnim = 30; player.maxAttackAnim = 30; // Brief attack pose after
+
+            // Set 8 second cooldown for max charge
+            const skill = baseStats.skills[0];
+            if (!player.cooldowns) player.cooldowns = {};
+            player.cooldowns[skill.id] = now + 8000; // 8 seconds CD
+
             const markedEnemies = enemies.filter(e => (e.talismanStacks || 0) > 0 && !e.deathTimer);
             if (markedEnemies.length > 0) {
                 markedEnemies.forEach(e => {
@@ -721,13 +765,14 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
                     });
                     spawnParticle(particles, e.pos, '#000000', 10, 5);
                 });
-                addFloatingText("雷光符", player.pos.x, player.pos.y - 50, '#fbbf24', 2.0);
+                addFloatingText("雷光符·满蓄", player.pos.x, player.pos.y - 50, '#fbbf24', 2.0);
             } else {
                 addFloatingText("释放", player.pos.x, player.pos.y - 50, '#9ca3af', 1.0);
             }
             return;
         }
 
+        // Fire talismans during charging
         if (now - lastFire > fireInterval) {
             player.skillState.lastFireTime = now;
             const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
@@ -737,7 +782,7 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
                 velocity: { x: Math.cos(angle) * 15, y: Math.sin(angle) * 15 },
                 radius: 12, color: '#fbbf24',
                 hp: 1, maxHp: 1,
-                damage: 5, // Now deals minimal damage
+                damage: 5,
                 duration: 60 * rangeMult, homing: true
             });
             audioManager.playShoot('MAGIC');
@@ -746,6 +791,12 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
         // S2: Update aiming reticle position
         player.s2TargetPos = { x: worldMouseX, y: worldMouseY };
         player.skillState.targetPos = player.s2TargetPos;
+        player.attackAnim = 60; player.maxAttackAnim = 60;
+    } else if (player.skillState.skillId === 'x3' && player.skillState.state === 'AIMING') {
+        // S3: Starfall Void Seal Aiming
+        player.s3TargetPos = { x: worldMouseX, y: worldMouseY };
+        player.skillState.targetPos = player.s3TargetPos;
+        player.attackAnim = 60;
     }
 };
 
@@ -1016,34 +1067,60 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
         const muzzleY = player.pos.y + Math.sin(angle) * 30;
         if (characterClass === CharacterClass.MAGE) {
             const talismanCount = 1 + mods.extraProjectiles;
-            // const spreadTotal = 0.5; // Wider spread for flick
-            (audioManager as any).playPaperThrow?.();
+
+            // Set facing based on attack direction (left/right flip)
+            player.facing = worldMouseX > player.pos.x ? 1 : -1;
+
+            // Magic Circle position: Offset to the raised hand side (FRONT HAND)
+            // In drawCultivatorAttack (v7+), the magic circle is now on the Front Arm.
+            // Translate is (40, -55) relative to center.
+            // When facing Right (dir=1), Front is +40.
+            // When facing Left (dir=-1), internal drawing is flipped, so Front is +40 local = +40 world relative to flipped center?
+            // Actually: ctx.scale(-1, 1) means:
+            //   Point (40, -55) becomes (-40, -55) in World Space relative to center.
+            //   So if Facing Left, Front Hand is visually on the Left side (-40).
+            //   If Facing Right, Front Hand is visually on the Right side (+40).
+            // So offset is simply player.facing * 40.
+
+            const handOffsetX = player.facing * 40;
+            const handOffsetY = -55; // Raised high
+            const magicCircleX = player.pos.x + handOffsetX;
+            const magicCircleY = player.pos.y + handOffsetY;
+
+            // Audio: Try specific paper sound, fallback to magic
+            if ((audioManager as any).playPaperThrow) {
+                (audioManager as any).playPaperThrow();
+            } else {
+                audioManager.playShoot('MAGIC');
+            }
 
             for (let i = 0; i < talismanCount; i++) {
-                const offset = (talismanCount > 1) ? (i / (talismanCount - 1) - 0.5) * 0.3 : 0;
-                const finalAngle = angle + offset;
+                // Tighter spread for precision feel
+                const offset = (talismanCount > 1) ? (i / (talismanCount - 1) - 0.5) * 0.2 : 0;
+                const finalAngle = angle + offset + (Math.random() - 0.5) * 0.05; // Slight jitter
 
-                // Randomize speed slightly for "living" feel
-                const speed = 14 + Math.random() * 4;
+                // Faster, snappier speed
+                const speed = 16 + Math.random() * 3;
 
                 projectiles.push({
                     id: Math.random().toString(),
                     type: 'projectile',
-                    projectileType: 'SPIRIT_TALISMAN', // Use specific renderer
-                    pos: { x: muzzleX, y: muzzleY },
+                    projectileType: 'SPIRIT_TALISMAN',
+                    pos: { x: magicCircleX, y: magicCircleY }, // Spawn from magic circle
                     velocity: { x: Math.cos(finalAngle) * speed, y: Math.sin(finalAngle) * speed },
                     radius: 12,
-                    color: '#facc15', // Golden
+                    color: '#facc15', // Gold
                     hp: 1, maxHp: 1,
                     damage: baseStats.damage * damageMult,
-                    duration: 80 * rangeMult,
-                    homing: true, // Enable homing/weaving in update logic
-                    swayPhase: Math.random() * Math.PI * 2, // Random starting sway
-                    turnRate: 0.08 // Steering strength
+                    duration: 90 * rangeMult, // Longer range
+                    homing: true,
+                    swayPhase: Math.random() * Math.PI * 2,
+                    turnRate: 0.12 // Snappier turning (was 0.08)
                 });
             }
-            // Add "Flick" particles
-            spawnParticle(particles, { x: muzzleX, y: muzzleY }, '#fef3c7', 3, 2);
+            // Add "Flick" particles (Gold/White) from magic circle
+            spawnParticle(particles, { x: magicCircleX, y: magicCircleY }, '#fef3c7', 4, 3);
+            spawnParticle(particles, { x: magicCircleX, y: magicCircleY }, '#fbbf24', 2, 4);
         } else {
             audioManager.playShoot('MAGIC');
             // Default logic for others (if any)
@@ -1061,4 +1138,52 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
             }
         }
     }
+};
+
+// NEW: Update S3 Starfall Void Seal (for Essence Grasp upgrade)
+export const updateStarfallVoidSeal = (ctx: CombatContext, now: number) => {
+    const { player, enemies, projectiles } = ctx;
+
+    // Check if player has the upgrade
+    if (!player.modifiers || !player.modifiers.essenceGrasp) return;
+
+    projectiles.forEach(p => {
+        if (p.projectileType !== 'VOID_RIFT') return;
+
+        const maxDur = p.maxDuration || 240;
+        const elapsed = maxDur - (p.duration || 0);
+        const lifeT = elapsed / maxDur; // 0 -> 1
+
+        // Phase 2: Hands Grasping (approx 0.2 to 0.8)
+        if (lifeT > 0.2 && lifeT < 0.80) {
+            // Suction Logic
+            const r = p.radius || 150;
+            const suctionRange = r * 2.5; // Hands start further out
+            const suctionCenter = p.pos;
+
+            enemies.forEach(e => {
+                if (e.deathTimer) return;
+                const dx = suctionCenter.x - e.pos.x;
+                const dy = suctionCenter.y - e.pos.y;
+                const distSq = dx * dx + dy * dy;
+
+                if (distSq < suctionRange * suctionRange) {
+                    const dist = Math.sqrt(distSq);
+                    // Force strength increases as they get closer or as time progresses
+                    const force = 1.6;
+
+                    if (dist > 10) {
+                        e.velocity.x += (dx / dist) * force;
+                        e.velocity.y += (dy / dist) * force;
+
+                        // Disable enemy movement logic briefly? 
+                        // Instead, we just overpower it with velocity (friction will slow them but we add per frame)
+
+                        // Optional: Stagger them
+                        // e.stunTimer = 2; // Micro-stuns to prevent running away easily
+                    }
+                }
+            });
+        }
+    });
 };

@@ -1836,163 +1836,493 @@ export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     ctx.save(); ctx.translate(0, torsoTop + 10); ctx.rotate(-Math.PI / 6); const scabbardLen = 38; ctx.fillStyle = '#334155'; ctx.fillRect(-3, -scabbardLen / 2, 6, scabbardLen); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-3, scabbardLen / 2 - 4, 6, 4); if (!isAttacking) { ctx.fillStyle = '#94a3b8'; ctx.fillRect(-2, -scabbardLen / 2 - 12, 4, 12); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-5, -scabbardLen / 2, 10, 3); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -scabbardLen / 2 - 12); ctx.quadraticCurveTo(5 + hairSway, -scabbardLen / 2 - 5, 2 + hairSway, -scabbardLen / 2); ctx.stroke(); } ctx.restore(); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.moveTo(-9, headCenterY); ctx.quadraticCurveTo(-14 + hairSway, torsoTop + 10, -10 + hairSway, torsoTop + 30); ctx.lineTo(10 + hairSway, torsoTop + 30); ctx.quadraticCurveTo(14 + hairSway, torsoTop + 10, 9, headCenterY); ctx.fill(); ctx.fillStyle = palette.SKIN; ctx.fillRect(-3, torsoTop - neckHeight, 6, neckHeight + 2); const bootHeight = 12; const bootWidth = 7; const bootTop = footY - bootHeight; ctx.fillStyle = '#0a0a0a'; ctx.fillRect(-9, bootTop, bootWidth, bootHeight); ctx.fillRect(-11, footY - 4, bootWidth + 2, 6); ctx.fillStyle = '#262626'; ctx.fillRect(-11, footY - 4, 2, 6); ctx.fillStyle = '#0a0a0a'; ctx.fillRect(2, bootTop, bootWidth, bootHeight); ctx.fillRect(2, footY - 4, bootWidth + 2, 6); ctx.fillStyle = '#262626'; ctx.fillRect(9, footY - 4, 2, 6); ctx.fillStyle = palette.ROBE_INNER; ctx.beginPath(); ctx.moveTo(-5, torsoTop); ctx.lineTo(5, torsoTop); ctx.lineTo(0, torsoTop + 10); ctx.fill(); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(-9, torsoTop); ctx.lineTo(-4, torsoTop); ctx.lineTo(-4, torsoTop + torsoHeight + 4); ctx.lineTo(-10 + robeSway, torsoTop + torsoHeight + 4); ctx.fill(); ctx.beginPath(); ctx.moveTo(9, torsoTop); ctx.lineTo(4, torsoTop); ctx.lineTo(4, torsoTop + torsoHeight + 4); ctx.lineTo(10 + robeSway, torsoTop + torsoHeight + 4); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-4, torsoTop, 1, torsoHeight + 4); ctx.fillRect(3, torsoTop, 1, torsoHeight + 4); const beltY = torsoTop + torsoHeight * 0.6; ctx.fillStyle = palette.ROBE_DARK; ctx.fillRect(-9, beltY, 18, 5); ctx.fillStyle = '#a7f3d0'; ctx.fillRect(-2, beltY, 4, 5); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(-9, torsoTop + 4); ctx.lineTo(-15, torsoTop + 16); ctx.lineTo(-11, torsoTop + 22); ctx.lineTo(-9, torsoTop + 18); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-15, torsoTop + 16, 4, 2); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(9, torsoTop + 4); ctx.lineTo(15, torsoTop + 16); ctx.lineTo(11, torsoTop + 22); ctx.lineTo(9, torsoTop + 18); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(11, torsoTop + 16, 4, 2); ctx.save(); ctx.translate(10, beltY + 2); const breath = Math.sin(t * 3); const scale = 1.0 + breath * 0.1; ctx.scale(scale, scale); ctx.rotate(Math.PI / 8 + Math.sin(t * 2) * 0.1); ctx.fillStyle = palette.GOURD || '#a3e635'; ctx.beginPath(); ctx.arc(0, 3, 4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(0, -3, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(-2, 1, 2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.fillRect(-1, -6, 2, 2); ctx.restore(); ctx.fillStyle = palette.SKIN; ctx.beginPath(); ctx.ellipse(0, headCenterY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.arc(0, headCenterY - 10, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-6, headCenterY - 10, 12, 1); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.moveTo(-9, headCenterY - 6); ctx.lineTo(-10, headCenterY + 4); ctx.lineTo(-8, headCenterY + 8); ctx.lineTo(-6, headCenterY - 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(9, headCenterY - 6); ctx.lineTo(10, headCenterY + 4); ctx.lineTo(8, headCenterY + 8); ctx.lineTo(6, headCenterY - 2); ctx.fill(); ctx.beginPath(); ctx.arc(0, headCenterY - 7, 10, 0, Math.PI, false); ctx.fill(); ctx.fillStyle = '#0f172a'; ctx.fillRect(-5, headCenterY - 1, 2, 2); ctx.fillRect(3, headCenterY - 1, 2, 2); ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headCenterY + 3, 2, 1);
 };
 
-const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
-    const t = time * 0.05;
-    const isMoving = Math.abs(entity.velocity.x) > 0.1 || Math.abs(entity.velocity.y) > 0.1;
-    const hover = Math.sin(t) * 3 - 5; // Floating effect (Taoist style)
+// 🎨 提取自图1的高级配色板
+const XUANMEN_PALETTE = {
+    SKIN: '#fce7cf',
+    HAIR: '#1e1b4b', // 深蓝黑
+    ROBE_DARK: '#172554', // 内衬深蓝
+    ROBE_MAIN: '#1e40af', // 主色蓝
+    ROBE_LIGHT: '#3b82f6', // 高光蓝
+    GOLD_DARK: '#b45309', // 金边暗部
+    GOLD_MAIN: '#f59e0b', // 金边亮部
+    GOLD_LIGHT: '#fcd34d', // 金色高光
+    BELT: '#451a03',      // 皮带
+    ACCENT_GREY: '#334155' // 护甲灰
+};
 
+const drawXuanmenHighFidelity = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
     ctx.save();
-    ctx.translate(0, hover);
 
-    const facing = entity.facing || 1;
-    const robeSway = Math.sin(t * 1.5) * 2;
-    const sleeveSway = Math.sin(t * 2 + 1) * 3;
+    // 基础呼吸动画 (身体上下微动)
+    const breathe = Math.sin(time * 0.05) * 1.5;
+    ctx.translate(0, breathe);
 
-    // Palette (Hardcoded for specific design match)
-    const C_SKIN = '#f0d9b5';
-    const C_ROBE_DARK = '#1e3a8a'; // Deep Indigo
-    const C_ROBE_LIGHT = '#3b82f6'; // Bright Blue
-    const C_GOLD = '#fbbf24';      // Gold Trim
-    const C_HAIR = '#0f172a';      // Black
-    const C_RIBBON = '#60a5fa';    // Light Blue Ribbon
-    const C_SWORD_BRONZE = '#b45309';
-    const C_SWORD_JADE = '#10b981';
+    // 翻转处理 (根据朝向)
+    // Note: entity.facing might be 0, 1, -1. checking < 0 handles Left.
+    if (entity.facing && entity.facing < 0) {
+        ctx.scale(-1, 1);
+    }
 
-    // --- 1. BACK LAYER: SWORD ---
-    // Floating behind back
-    ctx.save();
-    ctx.translate(6 * -facing, -20);
-    ctx.rotate(Math.PI / 4 * -facing + Math.sin(t * 0.5) * 0.1);
-    // Scabbard
-    ctx.fillStyle = C_SWORD_BRONZE;
-    ctx.fillRect(-3, -25, 6, 50);
-    // Jade Inlay
-    ctx.fillStyle = C_SWORD_JADE;
-    ctx.beginPath(); ctx.arc(0, -10, 2, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, 10, 2, 0, Math.PI * 2); ctx.fill();
-    // Handle
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(-2, -35, 4, 10);
-    ctx.fillStyle = C_GOLD;
-    ctx.fillRect(-6, -25, 12, 3); // Guard
-    ctx.restore();
+    // --- 1. 背后的飘带 (Ribbons) [最底层] ---
+    // 使用正弦波模拟飘动
+    const ribbonSway = Math.sin(time * 0.1) * 5;
+    const ribbonSway2 = Math.cos(time * 0.08) * 5;
 
-    // --- 2. BODY: TAOIST ROBE ---
-    // Main Robe Body
-    ctx.fillStyle = C_ROBE_DARK;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = XUANMEN_PALETTE.ROBE_DARK;
+
+    // 左飘带
     ctx.beginPath();
-    ctx.moveTo(-10, -35); // Shoulder L
-    ctx.lineTo(10, -35);  // Shoulder R
-    ctx.lineTo(14 + robeSway, 10); // Bottom R
-    ctx.lineTo(-14 + robeSway, 10); // Bottom L
+    ctx.moveTo(-10, -35); // 肩膀起点
+    ctx.bezierCurveTo(-25, -30, -35 + ribbonSway, -10, -40 + ribbonSway2, 10);
+    ctx.stroke();
+
+    // 右飘带
+    ctx.beginPath();
+    ctx.moveTo(10, -35);
+    ctx.bezierCurveTo(25, -30, 35 - ribbonSway, -10, 40 - ribbonSway2, 10);
+    ctx.stroke();
+
+    // --- 2. 下半身/裙摆 (Skirt/Tabard) ---
+    // 使用梯形和曲线，而不是矩形
+    ctx.fillStyle = XUANMEN_PALETTE.ROBE_DARK;
+    ctx.beginPath();
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(12, 0);
+    ctx.lineTo(18, 25); // 裙摆向外扩散
+    ctx.quadraticCurveTo(0, 30, -18, 25); // 底部圆弧
     ctx.fill();
 
-    // Inner Lighter Robe (v-neck)
-    ctx.fillStyle = C_ROBE_LIGHT;
+    // 前摆 (Front Flap) - 有金边
+    ctx.fillStyle = XUANMEN_PALETTE.ROBE_MAIN;
     ctx.beginPath();
-    ctx.moveTo(0, -35);
-    ctx.lineTo(6, -35);
-    ctx.lineTo(0, -20);
-    ctx.lineTo(-6, -35);
-    ctx.lineTo(0, -35);
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(10, 22);
+    ctx.lineTo(-10, 22);
     ctx.fill();
 
-    // Gold Trim (Vertical)
-    ctx.fillStyle = C_GOLD;
-    ctx.fillRect(-2, -35, 4, 45); // Central strip
+    // 前摆金边纹路
+    ctx.strokeStyle = XUANMEN_PALETTE.GOLD_MAIN;
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-    // Sleeves (Wide, flowy)
-    ctx.fillStyle = C_ROBE_DARK;
-    // Left Sleeve
+    // --- 3. 躯干与护甲 (Torso & Armor) ---
+    // 胸部
+    ctx.fillStyle = XUANMEN_PALETTE.ROBE_MAIN;
+    ctx.fillRect(-11, -25, 22, 25);
+
+    // 领口 (V型交领)
+    ctx.fillStyle = XUANMEN_PALETTE.GOLD_DARK;
     ctx.beginPath();
-    ctx.moveTo(-10, -32);
-    ctx.quadraticCurveTo(-20 + sleeveSway, -20, -18 + sleeveSway, -10);
-    ctx.lineTo(-12, -20);
+    ctx.moveTo(-11, -25);
+    ctx.lineTo(0, -10);
+    ctx.lineTo(11, -25);
+    ctx.lineTo(11, -15); // 厚度
+    ctx.lineTo(0, 0);
+    ctx.lineTo(-11, -15);
     ctx.fill();
-    // Right Sleeve
+
+    // 腰带 (Belt)
+    ctx.fillStyle = XUANMEN_PALETTE.BELT;
+    ctx.fillRect(-10, -2, 20, 4);
+    // 腰带扣 (Buckle)
+    ctx.fillStyle = XUANMEN_PALETTE.GOLD_LIGHT;
     ctx.beginPath();
-    ctx.moveTo(10, -32);
-    ctx.quadraticCurveTo(20 + sleeveSway, -20, 18 + sleeveSway, -10);
-    ctx.lineTo(12, -20);
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
     ctx.fill();
-    // Gold Cuffs
-    ctx.fillStyle = C_GOLD;
-    ctx.fillRect(-18 + sleeveSway, -12, 4, 4);
-    ctx.fillRect(14 + sleeveSway, -12, 4, 4);
 
-    // Hands
-    ctx.fillStyle = C_SKIN;
-    ctx.beginPath(); ctx.arc(-16 + sleeveSway, -9, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(16 + sleeveSway, -9, 3, 0, Math.PI * 2); ctx.fill();
+    // --- 4. 肩甲 (Pauldrons) ---
+    // 画出带有弧度的肩甲，而不是方块
+    const drawPauldron = (xOffset: number) => {
+        ctx.fillStyle = XUANMEN_PALETTE.ACCENT_GREY;
+        ctx.beginPath();
+        // 类似盾牌的形状
+        ctx.moveTo(xOffset, -26);
+        ctx.quadraticCurveTo(xOffset + (xOffset > 0 ? 12 : -12), -26, xOffset + (xOffset > 0 ? 14 : -14), -18);
+        ctx.lineTo(xOffset + (xOffset > 0 ? 10 : -10), -12);
+        ctx.lineTo(xOffset, -12);
+        ctx.fill();
 
-    // --- 3. ACCESSORIES: GOURD & TALISMAN ---
-    // Gourd (Right Waist)
-    ctx.save();
-    ctx.translate(10, -15 + Math.sin(t * 2) * 2);
-    ctx.rotate(Math.sin(t) * 0.2);
-    ctx.fillStyle = '#d97706'; // Dark Orange
-    ctx.beginPath(); ctx.arc(0, 3, 5, 0, Math.PI * 2); ctx.fill(); // Bottom
-    ctx.beginPath(); ctx.arc(0, -4, 3, 0, Math.PI * 2); ctx.fill(); // Top
-    ctx.fillStyle = '#fde047'; // Yellow Rope
-    ctx.fillRect(-1, -1, 2, 2);
-    ctx.restore();
+        // 金边
+        ctx.strokeStyle = XUANMEN_PALETTE.GOLD_MAIN;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    };
+    drawPauldron(-12);
+    drawPauldron(12);
 
-    // Talisman (Floating around)
-    ctx.save();
-    const talAngle = t * 1.5;
-    const talR = 25;
-    ctx.translate(Math.cos(talAngle) * talR, Math.sin(talAngle * 0.5) * 5 - 20);
-    ctx.rotate(-Math.PI / 2); // Vertical
-    ctx.fillStyle = '#fef3c7'; // Paper
-    ctx.fillRect(-3, -6, 6, 12);
-    ctx.fillStyle = '#ef4444'; // Red Ink
-    ctx.fillRect(-1, -4, 2, 8);
-    ctx.restore();
+    // --- 5. 宽袖 (Wide Sleeves) ---
+    // 袖子是最关键的，要有垂坠感
+    const armSway = Math.sin(time * 0.1 + 1) * 2;
 
-    // --- 4. HEAD ---
-    const headY = -42;
-    // Neck
-    ctx.fillStyle = C_SKIN;
-    ctx.fillRect(-3, -37, 6, 4);
-    // Face
+    const drawSleeve = (isLeft: boolean) => {
+        const dir = isLeft ? -1 : 1;
+        const startX = dir * 16;
+        const startY = -20;
+
+        ctx.fillStyle = XUANMEN_PALETTE.ROBE_MAIN;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        // 外侧曲线 (袖子垂下来)
+        ctx.quadraticCurveTo(startX + (dir * 20), startY + 10, startX + (dir * 18) + armSway, startY + 25);
+        // 内侧收回手腕
+        ctx.lineTo(startX + (dir * 8) + armSway, startY + 22);
+        ctx.quadraticCurveTo(startX + (dir * 5), startY + 10, startX, startY + 5);
+        ctx.fill();
+
+        // 袖口金边
+        ctx.strokeStyle = XUANMEN_PALETTE.GOLD_MAIN;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(startX + (dir * 18) + armSway, startY + 25);
+        ctx.lineTo(startX + (dir * 8) + armSway, startY + 22);
+        ctx.stroke();
+
+        // 手 (Hands) - 简单的圆形
+        ctx.fillStyle = XUANMEN_PALETTE.SKIN;
+        ctx.beginPath();
+        ctx.arc(startX + (dir * 8) + armSway, startY + 22, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+    };
+
+    drawSleeve(true);  // 左袖
+    drawSleeve(false); // 右袖
+
+    // --- 6. 头部 (Head) ---
+    const headY = -38;
+
+    // 脖子
+    ctx.fillStyle = XUANMEN_PALETTE.SKIN;
+    ctx.fillRect(-3, headY + 8, 6, 4);
+
+    // 脸型 (瓜子脸/椭圆)
+    ctx.fillStyle = XUANMEN_PALETTE.SKIN;
     ctx.beginPath();
     ctx.ellipse(0, headY, 9, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hair (Side bangs)
-    ctx.fillStyle = C_HAIR;
+    // 头发 (Hair Base)
+    ctx.fillStyle = XUANMEN_PALETTE.HAIR;
     ctx.beginPath();
-    ctx.moveTo(-9, headY - 4);
-    ctx.lineTo(-9, headY + 5);
-    ctx.lineTo(-5, headY - 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(9, headY - 4);
-    ctx.lineTo(9, headY + 5);
-    ctx.lineTo(5, headY - 2);
+    // 发际线
+    ctx.arc(0, headY - 2, 9.5, Math.PI, 0);
+    // 鬓角
+    ctx.lineTo(9.5, headY + 5);
+    ctx.lineTo(-9.5, headY + 5);
     ctx.fill();
 
-    // Topknot (Bun)
+    // 束发冠 (Topknot / Crown)
+    ctx.fillStyle = XUANMEN_PALETTE.GOLD_MAIN;
+    ctx.fillRect(-5, headY - 14, 10, 6); // 金冠底座
+
+    // 发髻
+    ctx.fillStyle = XUANMEN_PALETTE.HAIR;
     ctx.beginPath();
-    ctx.arc(0, headY - 8, 5, 0, Math.PI * 2);
+    ctx.arc(0, headY - 16, 5, Math.PI, 0); // 头顶发包
     ctx.fill();
 
-    // Ribbon
-    ctx.fillStyle = C_RIBBON;
-    ctx.fillRect(-6, headY - 8, 12, 2); // Band
-    // Ribbon Tails
-    ctx.beginPath();
-    ctx.moveTo(4, headY - 8);
-    ctx.quadraticCurveTo(8 + Math.sin(t * 3) * 3, headY, 6 + Math.sin(t * 3) * 3, headY + 6);
-    ctx.strokeStyle = C_RIBBON;
+    // 发簪 (Hairpin)
+    ctx.strokeStyle = XUANMEN_PALETTE.GOLD_LIGHT;
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-12, headY - 14);
+    ctx.lineTo(12, headY - 14);
     ctx.stroke();
 
-    // Eyes (Closed/Meditative or Open?)
-    ctx.fillStyle = '#000';
-    ctx.fillRect(-4, headY, 2, 1);
-    ctx.fillRect(2, headY, 2, 1);
+    // 飘带 (发冠上的带子)
+    ctx.strokeStyle = XUANMEN_PALETTE.ROBE_DARK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(5, headY - 14);
+    ctx.quadraticCurveTo(15, headY - 10, 18 + ribbonSway * 0.5, headY + 5);
+    ctx.stroke();
 
+    ctx.beginPath();
+    ctx.moveTo(-5, headY - 14);
+    ctx.quadraticCurveTo(-15, headY - 10, -18 + ribbonSway * 0.5, headY + 5);
+    ctx.stroke();
+
+    // --- 7. 五官 (Face Features) ---
+    // 这种像素风格不需要画眼白，点两个黑点更有神
+    ctx.fillStyle = '#0f172a'; // 近乎黑
+
+    // 眉毛 (剑眉，斜向上)
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(-6, headY - 2); ctx.lineTo(-2, headY - 1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(6, headY - 2); ctx.lineTo(2, headY - 1);
+    ctx.stroke();
+
+    // 眼睛
+    ctx.fillRect(-5, headY + 1, 2, 2);
+    ctx.fillRect(3, headY + 1, 2, 2);
+
+    ctx.restore();
+};
+
+// 🎨 攻击状态专用绘制函数 (Attack Pose with Magic Circle) - High Fidelity v7
+const drawCultivatorAttack = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+
+    // 1. 震动效果 (施法时的能量爆发感)
+    const shake = Math.sin(time * 0.5) * 1;
+    ctx.translate(shake, 0);
+
+    // 翻转处理 (根据朝向)
+    const dir = entity.facing && entity.facing < 0 ? -1 : 1;
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // --- Palette Definition (High Fidelity) ---
+    const P = {
+        SKIN: '#fce7cf',
+        HAIR: '#0f172a',
+        ROBE_DARK: '#172554',
+        ROBE_MID: '#1e40af',
+        ROBE_LIGHT: '#3b82f6',
+        GOLD_DARK: '#b45309',
+        GOLD_MID: '#f59e0b',
+        GOLD_LIGHT: '#fcd34d',
+        BELT: '#451a03',
+        ACCENT_GREY: '#334155'
+    };
+
+    // --- 1. 后层元素 (Back Layer) ---
+
+    // A. 后飘带 (Back Ribbons) - S形狂舞
+    const fastSway = Math.sin(time * 0.2) * 8;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = P.ROBE_DARK;
+
+    ctx.beginPath();
+    ctx.moveTo(-10, -35);
+    ctx.bezierCurveTo(-30, -45, -50 + fastSway, -25, -60 - fastSway, -5);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(10, -35);
+    ctx.bezierCurveTo(30, -45, 50 - fastSway, -25, 60 + fastSway, -5);
+    ctx.stroke();
+
+    // B. 后手臂 (Back Arm - Left Hand - Mudra/Thrust)
+    // 原来的前手动作（捏诀）移到后层
+    ctx.save();
+    ctx.translate(-12, -32); // 肩部 (Back Shoulder)
+
+    // 袖子：向前/自然下垂
+    ctx.fillStyle = P.ROBE_DARK; // Back Arm uses Dark
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-5, -5, -10, 0); // Elbow
+    ctx.lineTo(-20, 10); // Wrist
+    ctx.quadraticCurveTo(-15, 15, -5, 20); // Sleeve hanging
+    ctx.quadraticCurveTo(0, 5, 0, 0);
+    ctx.fill();
+
+    // 手掌 (捏诀) - Positioned lower/back
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.arc(-21, 10, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+
+    // --- 2. 身体姿态 (Body - Wide Stance) ---
+
+    // C. 下半身 (Skirt/Legs) - 马步
+    ctx.fillStyle = P.ROBE_DARK; // 内衬/后摆
+    ctx.beginPath();
+    ctx.moveTo(-16, -10);
+    ctx.lineTo(16, -10);
+    ctx.lineTo(28, 25);   // 右腿
+    ctx.quadraticCurveTo(0, 32, -28, 25); // 底部连线
+    ctx.lineTo(-16, -10);
+    ctx.fill();
+
+    // 外罩前摆 (Outer Robe)
+    ctx.fillStyle = P.ROBE_MID;
+    ctx.beginPath();
+    ctx.moveTo(-16, -28); // 上接躯干
+    ctx.lineTo(16, -28);
+    ctx.lineTo(18, 20);   // 前摆飘起
+    ctx.quadraticCurveTo(0, 28, -18, 20);
+    ctx.lineTo(-16, -28);
+    ctx.fill();
+
+    // 金边细节
+    ctx.strokeStyle = P.GOLD_MID;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-18, 20);
+    ctx.quadraticCurveTo(0, 28, 18, 20);
+    ctx.stroke();
+    // 垂下的装饰带
+    ctx.fillStyle = P.GOLD_MID;
+    ctx.fillRect(-3, -10, 6, 25);
+    ctx.fillStyle = P.GOLD_LIGHT;
+    ctx.fillRect(-1, -10, 2, 22);
+
+    // D. 躯干 (Torso)
+    ctx.fillStyle = P.ROBE_MID;
+    ctx.beginPath();
+    ctx.moveTo(-14, -28);
+    ctx.lineTo(14, -28);
+    ctx.lineTo(12, -10); // 收腰
+    ctx.lineTo(-12, -10);
+    ctx.fill();
+
+    // 领口 (V-Neck)
+    ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath();
+    ctx.moveTo(-14, -28); ctx.lineTo(0, -15); ctx.lineTo(14, -28); ctx.fill();
+    ctx.strokeStyle = P.GOLD_MID;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-14, -28); ctx.lineTo(0, -15); ctx.lineTo(14, -28); ctx.stroke();
+
+    // 腰带 & 扣
+    ctx.fillStyle = P.BELT;
+    ctx.fillRect(-13, -12, 26, 5);
+    ctx.fillStyle = P.GOLD_MID;
+    ctx.beginPath(); ctx.arc(0, -9.5, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.GOLD_LIGHT;
+    ctx.beginPath(); ctx.arc(0, -9.5, 3, 0, Math.PI * 2); ctx.fill();
+
+    // 肩甲 (Pauldrons)
+    const drawPauldron = (x: number) => {
+        ctx.fillStyle = P.ACCENT_GREY;
+        ctx.beginPath();
+        ctx.moveTo(x, -28);
+        ctx.quadraticCurveTo(x + (x > 0 ? 12 : -12), -30, x + (x > 0 ? 14 : -14), -22);
+        ctx.lineTo(x, -24);
+        ctx.fill();
+        ctx.strokeStyle = P.GOLD_MID; ctx.lineWidth = 1; ctx.stroke();
+    };
+    drawPauldron(-12);
+    drawPauldron(12);
+
+    // --- 3. 头部 (Head) ---
+    const headY = -40;
+
+    // 脸 (侧颜/3/4侧)
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.ellipse(0, headY, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 头发
+    ctx.fillStyle = P.HAIR;
+    ctx.beginPath(); ctx.arc(0, headY - 3, 9.5, Math.PI, 0);
+    ctx.lineTo(9.5, headY + 5); ctx.lineTo(-9.5, headY + 5); ctx.fill();
+
+    // 金冠 (Crown) - 更加精细
+    ctx.fillStyle = P.GOLD_MID;
+    ctx.fillRect(-6, headY - 15, 12, 5);
+    ctx.fillStyle = P.HAIR; // 发包
+    ctx.beginPath(); ctx.arc(0, headY - 16, 5, Math.PI, 0); ctx.fill();
+    // 发簪
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-12, headY - 14); ctx.lineTo(12, headY - 14); ctx.stroke();
+
+    // 表情 (Angry/Focus)
+    ctx.fillStyle = '#000';
+    ctx.fillRect(-6, headY, 3, 2); // Eye L
+    ctx.fillRect(3, headY, 3, 2); // Eye R
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-7, headY - 3); ctx.lineTo(-3, headY - 1); ctx.stroke(); // Brow L
+    ctx.beginPath(); ctx.moveTo(7, headY - 3); ctx.lineTo(3, headY - 1); ctx.stroke(); // Brow R
+
+
+    // --- 4. 前层元素 (Front Layer) ---
+
+    // E. 前手臂 (Front Arm - Right Hand - Raised High Casting)
+    // 原来的后手动作（举手）移到前层
+    ctx.save();
+    ctx.translate(12, -30); // 肩部 (Front Shoulder)
+
+    // 袖子：高举，袖口垂下被吹开
+    ctx.fillStyle = P.ROBE_MID;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); // Shoulder
+    ctx.quadraticCurveTo(15, -20, 22, -25); // Raise Arm forward/up
+    ctx.lineTo(30, -15); // Wrist
+    ctx.quadraticCurveTo(25, 0, 10, 5); // Sleeve drape
+    ctx.fill();
+
+    // 金边
+    ctx.strokeStyle = P.GOLD_MID; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(30, -15); ctx.quadraticCurveTo(25, 0, 10, 5); ctx.stroke();
+
+    // 手掌
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.arc(26, -28, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+
+    // --- F. 核心特效：黄金符文法阵 (Magic Rune Circle) ---
+    // 位置：与前手(Raised Front Hand)对应
+    // Front Shoulder (12, -30) -> Hand approx (12+14, -30-2 or so?)
+    // Manual tuning for visual alignment with new Front Hand
+
+    ctx.save();
+    ctx.translate(40, -55); // 前上方 (Front/Up)
+
+    // 旋转动画
+    ctx.rotate(time * 0.05);
+
+    // 光晕
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = P.GOLD_LIGHT;
+
+    // 外圈
+    ctx.strokeStyle = P.GOLD_LIGHT;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke();
+
+    // 内构
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.rect(-14, -14, 28, 28); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(17, 10); ctx.lineTo(-17, 10); ctx.closePath(); ctx.stroke();
+
+    // 粒子产生点
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // --- G. 能量粒子 (Particles) ---
+    const pY = (time * 0.15) % 30;
+    ctx.fillStyle = 'rgba(252, 211, 77, 0.7)';
+    ctx.beginPath(); ctx.arc(0 - Math.sin(pY) * 5, 10 - pY, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(35 + Math.sin(pY) * 5, -5 - pY, 2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+};
+
+export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+    const t = time * 0.05;
+
+    // Check if performing action - SIMPLIFIED: Only use attackAnim
+    const isCasting = entity.attackAnim && entity.attackAnim > 0;
+    const castProgress = isCasting ? entity.attackAnim / (entity.maxAttackAnim || 24) : 0;
+
+    const hover = Math.sin(t) * 3 - 5;
+    ctx.translate(0, hover);
+
+    // Palette (Taoist Blue/Gold)
+    const C_SKIN = '#fce7cf';
+    const C_ROBE_DEEP = '#172554';
+    const C_ROBE_MAIN = '#1e40af';
+    const C_GOLD = '#fbbf24';
+    const C_HAIR = '#1e1b4b';
+
+    if (isCasting) {
+        // High Quality Attack Pose with Magic Circle (v6)
+        drawCultivatorAttack(ctx, entity, time);
+    } else {
+        // High Quality Frontal Model (Idle/Run/Hit)
+        // Replaced old "box-style" logic with Bezier-based high fidelity model
+        drawXuanmenHighFidelity(ctx, entity, time);
+    }
     ctx.restore();
 };
 
@@ -2040,6 +2370,7 @@ export const drawProp = (ctx: CanvasRenderingContext2D, p: Entity, time: number)
 
         ctx.strokeStyle = 'rgba(69, 10, 10, 0.3)';
         ctx.lineWidth = 1;
+
         ctx.beginPath();
         ctx.ellipse(0, -8, 11, 3, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -3177,6 +3508,55 @@ function drawToxicTitan(ctx: CanvasRenderingContext2D, t: Entity, time: number) 
 // XUANMEN NEW VFX FUNCTIONS (S1/S2/S3 Enhancements)
 // =====================================================================
 
+// S0 Spirit Talisman: Basic Attack (Yellow Paper, Red Rune)
+const drawSpiritTalisman = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    const angle = Math.atan2(p.velocity.y, p.velocity.x);
+
+    // Trail (Golden Dust)
+    if (Math.random() > 0.5) {
+        ctx.fillStyle = '#fef3c7'; // Pale yellow
+        ctx.fillRect(-10 - Math.random() * 10, (Math.random() - 0.5) * 5, 2, 2);
+    }
+
+    // Flight wobble
+    const wobble = Math.sin(time * 0.3 + (p.id?.charCodeAt(0) || 0)) * 2;
+    ctx.rotate(angle);
+    ctx.translate(0, wobble);
+
+    // Talisman Body
+    const w = 22;
+    const h = 10;
+
+    // Paper (Yellow)
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -h / 2);
+    ctx.lineTo(w / 2, -h / 2);
+    ctx.lineTo(w / 2, h / 2);
+    ctx.lineTo(-w / 2, h / 2);
+    ctx.fill();
+
+    // Border
+    ctx.strokeStyle = '#b45309'; // Dark Gold/Brown
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+
+    // Rune (Red)
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 10px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('敕', 0, 1); // "Command" / "Order"
+
+    // Glow
+    ctx.shadowColor = '#facc15';
+    ctx.shadowBlur = 5;
+
+    ctx.restore();
+};
+
 // S1 Soul-Fixing Talisman: Floating 3D Paper with Aura
 const drawSoulFixTalisman = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
@@ -3255,6 +3635,122 @@ const drawSoulFixTalisman = (ctx: CanvasRenderingContext2D, p: Entity, time: num
         const sy = (Math.random() - 0.5) * h;
         ctx.fillRect(sx, sy, 2, 2);
     }
+    ctx.restore();
+};
+
+// Godly Repulsion - Expanding purple shockwave
+const drawGodlyRepulsion = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    const maxDur = 20;
+    const progress = 1 - ((p.duration || maxDur) / maxDur);
+    const r = p.radius;
+
+    // Multiple rings
+    for (let i = 0; i < 3; i++) {
+        const ringProgress = Math.max(0, progress - i * 0.1);
+        const ringR = r * (0.5 + ringProgress * 0.5);
+        ctx.globalAlpha = (1 - ringProgress) * 0.6;
+        ctx.strokeStyle = i === 0 ? '#c084fc' : '#7c3aed';
+        ctx.lineWidth = 6 - i * 2;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#a855f7';
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    // Distortion lines
+    ctx.strokeStyle = '#4c1d95';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = (1 - progress) * 0.8;
+    for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + time * 0.1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r * 0.3, Math.sin(a) * r * 0.3);
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+};
+
+// Talisman Burst - Small golden explosion
+const drawTalismanBurst = (ctx: CanvasRenderingContext2D, p: Entity) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    const maxDur = p.maxDuration || 12;
+    // Safety clamp: Ensure progress is never negative to prevent IndexSizeError in arc()
+    const rawProgress = 1 - ((p.duration || maxDur) / maxDur);
+    const progress = Math.max(0, Math.min(1, rawProgress));
+    const r = Math.max(0, p.radius * progress);
+
+    // Burst circle
+    ctx.globalAlpha = 1 - progress;
+    ctx.fillStyle = '#fef3c7';
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#facc15';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner glow
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+};
+
+// Talisman Bagua Hit - Gold Octagon Flash
+const drawTalismanHitBagua = (ctx: CanvasRenderingContext2D, p: Entity) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    const maxDur = p.maxDuration || 15;
+    const progress = 1 - ((p.duration || maxDur) / maxDur);
+    const scale = 0.5 + progress * 0.5; // Expand slightly
+
+    ctx.scale(scale, scale);
+    ctx.rotate(progress * 0.5); // Slight rotation
+
+    // Base Octagon
+    ctx.globalAlpha = 1 - progress;
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#facc15';
+
+    ctx.beginPath();
+    const sides = 8;
+    const r = p.radius || 30;
+    for (let i = 0; i <= sides; i++) {
+        const theta = (i / sides) * Math.PI * 2;
+        const x = Math.cos(theta) * r;
+        const y = Math.sin(theta) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Inner Trigram Lines (Simplified)
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.5, 0); ctx.lineTo(r * 0.5, 0);
+    ctx.moveTo(0, -r * 0.5); ctx.lineTo(0, r * 0.5);
+    ctx.stroke();
+
+    // Center Flash
+    ctx.fillStyle = '#fff';
+    ctx.globalAlpha = (1 - progress) * 0.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
 };
 
@@ -3356,414 +3852,723 @@ const drawTectonicRupture = (ctx: CanvasRenderingContext2D, p: Entity, time: num
     ctx.restore();
 };
 
-// 2. Mage S2: Gravity Vortex (Ink Wash Swarm Style) - ULTRA QUALITY
+// 2. Mage S2: Gravity Vortex (The "Shinra Tensei" 3-Phase Effect)
 const drawGravityVortex = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
-    const r = p.radius || 100;
-    const centerTime = time * 0.05;
 
-    // A. 2.5D Ground Distortion (The "Foundation")
-    ctx.save();
-    ctx.scale(1, 0.5); // Isometric squash
-    const distortGrad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.5);
-    distortGrad.addColorStop(0, 'rgba(0, 0, 0, 0.8)');
-    distortGrad.addColorStop(0.5, 'rgba(20, 0, 40, 0.4)');
-    distortGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = distortGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    const maxDur = p.maxDuration || 180;
+    const currentDur = p.duration || 0;
+    // Calculate lifecycle progress: 0 (Start) -> 1 (End)
+    // combatSystem counts duration DOWN from maxDur to 0
+    const lifeT = 1 - (currentDur / maxDur);
+    const seed = parseFloat(p.id || '0.123') * 1000; // Deterministic seed
 
-    // B. Ink Smoke Rings (Brush Stroke Simulation)
-    // We draw multiple overlapping "wobbly" rings to simulate thick ink fluidity
-    const ringCount = 3;
-    for (let j = 0; j < ringCount; j++) {
+    // Timeline Configuration
+    const T_GATHER = 0.3; // 30% time gathering (0s - 0.9s)
+    const T_BURST = 0.35; // 5% burst frame (0.9s - 1.05s)
+    const RADIUS = p.radius || 150;
+
+    // --- PHASE 1: THE GATHERING (0% -> 30%) ---
+    if (lifeT < T_GATHER) {
+        const t = lifeT / T_GATHER; // 0 -> 1
+        const easeIn = t * t * t;   // Cubic ease in
+
+        // 1. Ambient Glow (Ground)
         ctx.save();
-        ctx.scale(1, 0.6); // Flatten perspective
-        ctx.rotate(centerTime * (j % 2 === 0 ? 1 : -0.5) + j);
-
-        ctx.beginPath();
-        const segments = 40;
-        const radiusBase = r * (0.6 + j * 0.2);
-        for (let i = 0; i <= segments; i++) {
-            const angle = (i / segments) * Math.PI * 2;
-            // Noise function for irregularity
-            const noise = Math.sin(angle * 6 + centerTime * 3) * Math.cos(angle * 4 + centerTime) * 15;
-            const curR = radiusBase + noise;
-            const px = Math.cos(angle) * curR;
-            const py = Math.sin(angle) * curR;
-            if (i === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-
-        // Ink Texture Style
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 4 + Math.sin(time * 0.1 + j) * 2;
-        ctx.strokeStyle = `rgba(10, 5, 30, ${0.4 - j * 0.1})`; // Fading dark ink
-        ctx.stroke();
-
-        // Inner fill for depth
-        ctx.fillStyle = `rgba(76, 29, 149, ${0.1 - j * 0.02})`;
-        ctx.fill();
+        ctx.scale(1, 0.5);
+        const glowR = RADIUS * (0.5 + easeIn * 0.5);
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, glowR);
+        grad.addColorStop(0, `rgba(168, 85, 247, ${t * 0.3})`);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(0, 0, glowR, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
+
+        // 2. Core Sphere (Imploding Energy)
+        const coreR = RADIUS * 0.4 * easeIn;
+        const coreGrad = ctx.createRadialGradient(0, 0, coreR * 0.2, 0, 0, coreR);
+        coreGrad.addColorStop(0, '#ffffff'); // White hot center
+        coreGrad.addColorStop(0.4, '#d8b4fe'); // Light Purple
+        coreGrad.addColorStop(1, 'rgba(88, 28, 135, 0)'); // Deep Purple fade
+        ctx.fillStyle = coreGrad;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.beginPath(); ctx.arc(0, 0, coreR, 0, Math.PI * 2); ctx.fill();
+
+        // 3. Gathering Particles (Procedural Reverse-Explosion)
+        const numParticles = 60;
+        ctx.lineWidth = 2;
+        for (let i = 0; i < numParticles; i++) {
+            const pSeed = (seed + i * 13.5) % 1000;
+            const angle = (pSeed % 360) * (Math.PI / 180);
+            const distStart = RADIUS * 1.5;
+            // Particles move from Dist -> 0 as t goes 0 -> 1
+            const pSpeed = 1 + (pSeed % 2);
+            // We want them to arrive roughly at t=1. 
+            // Simple linear lerp from dist to 0
+            const currentDist = distStart * (1 - t);
+
+            // Only draw if getting close (sucking in)
+            if (currentDist > 5) {
+                const px = Math.cos(angle) * currentDist;
+                const py = Math.sin(angle) * currentDist;
+                const size = t * 3;
+
+                // Draw Streak
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                // Trail points AWAY from center
+                const trailLen = size * 4;
+                ctx.lineTo(px + Math.cos(angle) * trailLen, py + Math.sin(angle) * trailLen);
+
+                ctx.strokeStyle = `rgba(192, 132, 252, ${t})`;
+                ctx.stroke();
+            }
+        }
     }
+    // --- PHASE 2 & 3: BURST & AFTERMATH (30% -> 100%) ---
+    else {
+        const postT = (lifeT - T_GATHER) / (1 - T_GATHER); // 0 -> 1 (Time since burst)
 
-    // C. The Swarm Particles (The "Atmosphere")
-    // Use a spiral distribution
-    const particleCount = 24; // High density
-    for (let i = 0; i < particleCount; i++) {
-        // Spiral Math
-        const progress = (time * 0.5 + i) % particleCount;
-        const t = progress / particleCount; // 0 to 1 (outer to inner)
-        const angle = t * Math.PI * 8 + centerTime * 2;
-        const dist = r * (1 - t); // Spiraling in
+        // 1. Crater / Scorched Earth (Permanent after burst)
+        ctx.save();
+        ctx.scale(1, 0.5);
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = `rgba(20, 0, 30, ${Math.max(0, 0.6 - postT * 0.6)})`; // Fade extremely slowly
+        ctx.beginPath(); ctx.arc(0, 0, RADIUS * 0.9, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
 
-        const px = Math.cos(angle) * dist;
-        const py = Math.sin(angle) * dist * 0.6; // Iso perspective
+        // 2. THE BURST (Brief Shockwaves)
+        if (lifeT < T_BURST + 0.1) { // Extend window slightly
+            const burstDuration = T_BURST + 0.1 - T_GATHER;
+            const burstProgress = (lifeT - T_GATHER) / burstDuration; // 0 -> 1
 
-        const size = (1 - t) * 6 + 2; // Shrink as they fall in
-        const alpha = Math.sin(t * Math.PI); // Fade in then out
+            if (burstProgress < 1) {
+                const waveR = RADIUS * 2.0 * burstProgress;
 
-        ctx.fillStyle = i % 3 === 0 ? '#a855f7' : '#000000'; // Mix of void purple and black
-        ctx.globalAlpha = alpha;
+                ctx.save();
+                ctx.scale(1, 0.6);
+                ctx.globalCompositeOperation = 'lighter';
 
-        // Draw "Drop" shape (trail pointing out)
-        ctx.beginPath();
-        ctx.arc(px, py, size, 0, Math.PI * 2);
-        ctx.fill();
+                // Primary Shockwave
+                const alpha = Math.max(0, 1 - burstProgress);
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.lineWidth = 30 * alpha;
+                ctx.beginPath(); ctx.arc(0, 0, waveR, 0, Math.PI * 2); ctx.stroke();
 
-        // Trail
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        const trailX = px + Math.cos(angle) * size * 2;
-        const trailY = py + Math.sin(angle) * size * 2;
-        ctx.strokeStyle = ctx.fillStyle;
-        ctx.lineWidth = size / 2;
-        ctx.lineTo(trailX, trailY);
-        ctx.stroke();
+                // Secondary Ring
+                ctx.strokeStyle = `rgba(168, 85, 247, ${alpha})`;
+                ctx.lineWidth = 15;
+                ctx.beginPath(); ctx.arc(0, 0, waveR * 0.7, 0, Math.PI * 2); ctx.stroke();
+
+                // Flash
+                if (burstProgress < 0.2) {
+                    ctx.fillStyle = `rgba(255, 255, 255, ${0.8 * (1 - burstProgress * 5)})`;
+                    ctx.fillRect(-RADIUS * 3, -RADIUS * 3, RADIUS * 6, RADIUS * 6);
+                }
+                ctx.restore();
+            }
+        }
+
+        // 3. Debris & Smoke (Aftermath)
+        // Procedural Debris flying out
+        const numDebris = 12;
+        for (let i = 0; i < numDebris; i++) {
+            const dSeed = (seed + i * 99.1) % 1000;
+            const angle = (dSeed % 360) * (Math.PI / 180);
+            const speed = 10 + (dSeed % 10);
+            const maxDist = speed * 20; // Max fly distance
+            const curDist = Math.min(maxDist, speed * postT * 40); // Move out
+
+            // Gravity Arc
+            // Up fast, down slow
+            const flightDur = 0.5; // Landing time
+            const arcH = Math.max(0, Math.sin(Math.min(1, postT / flightDur) * Math.PI) * 100);
+
+            const dx = Math.cos(angle) * curDist;
+            const dy = Math.sin(angle) * curDist - arcH;
+
+            if (postT < 0.8) {
+                ctx.save();
+                ctx.translate(dx, dy);
+                ctx.rotate(postT * (dSeed % 10)); // Spin
+                ctx.fillStyle = '#4b5563'; // Grey Rock
+                const debrisSize = 4 + (dSeed % 6);
+                ctx.fillRect(-debrisSize / 2, -debrisSize / 2, debrisSize, debrisSize);
+                ctx.restore();
+            }
+        }
+
+        // Smoke Clouds (Rising)
+        const numClouds = 10;
+        for (let i = 0; i < numClouds; i++) {
+            const cSeed = (seed + i * 44.4) % 1000;
+            const angle = (cSeed % 360) * (Math.PI / 180);
+            const spread = (cSeed % RADIUS);
+            const dist = spread * postT;
+            const rise = postT * 80 + (cSeed % 40);
+
+            const alpha = Math.max(0, (1 - postT * 1.5) * 0.3); // Fade out faster
+            if (alpha > 0) {
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = '#6b7280';
+                ctx.beginPath();
+                const cSize = 30 + postT * 40 + (cSeed % 20);
+                ctx.arc(Math.cos(angle) * dist, Math.sin(angle) * dist * 0.5 - rise, cSize, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
     }
-    ctx.globalAlpha = 1;
-
-    // D. The Singularity Core (Detailed)
-    // Glowing Ring
-    ctx.save();
-    ctx.shadowBlur = 25;
-    ctx.shadowColor = '#d8b4fe';
-    ctx.strokeStyle = '#f59e0b'; // Gold accent for contrast
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 25, 12, 0, 0, Math.PI * 2); // Tilted core ring
-    ctx.stroke();
-
-    // Vantablack Sphere
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#000000';
-    ctx.beginPath();
-    ctx.arc(0, 0, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
 
     ctx.restore();
 };
 
-// 3. Mage S3: Void Rift (2.5D Starry Tear) - ULTRA QUALITY
+// --- HELPER: Draw Ultimate Celestial Hand (Module 1: Composite Rendering) ---
+const drawStarHand = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, scale: number, time: number, grip: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // --- MATERIALS ---
+    // Dynamic Nebula Texture (Procedural Noise/Gradient)
+    const textureOffset = time * 0.2;
+
+    // Helper: Draw Volumetric Segment with Texture Embedding
+    const drawVolumetricSegment = (x1: number, y1: number, x2: number, y2: number, width: number) => {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        const ang = Math.atan2(dy, dx);
+
+        ctx.save();
+        ctx.translate(x1, y1);
+        ctx.rotate(ang);
+
+        // 1. Define Volume Mask (Capsule)
+        ctx.beginPath();
+        ctx.arc(0, 0, width, Math.PI / 2, -Math.PI / 2);
+        ctx.lineTo(len, -width * 0.8);
+        ctx.arc(len, 0, width * 0.8, -Math.PI / 2, Math.PI / 2);
+        ctx.lineTo(0, width);
+        ctx.closePath();
+
+        // 2. Texture Embedding (Clipping)
+        ctx.save();
+        ctx.clip();
+
+        // Inner Nebula (Scrolling) - RESTORED BRIGHTNESS (Mid-level)
+        const nebulaGrad = ctx.createLinearGradient(0, -20, len, 20);
+        nebulaGrad.addColorStop(0, '#3b0764'); // Deep Purple
+        nebulaGrad.addColorStop(0.3 + Math.sin(time) * 0.1, '#7e22ce'); // Rich Purple (Brighter than last edit)
+        nebulaGrad.addColorStop(1, '#000'); // Void
+        ctx.fillStyle = nebulaGrad;
+        ctx.fill();
+
+        // "Galaxy" Noise Overlay (Simulated by dots)
+        // RESTORED BRIGHTNESS
+        ctx.fillStyle = 'rgba(167, 139, 250, 0.6)'; // Brighter alpha (0.4 -> 0.6)
+        for (let i = 0; i < 3; i++) {
+            const px = (time * 10 + i * 20) % (len + 20) - 10;
+            const py = Math.sin(time + i) * width;
+            ctx.beginPath(); ctx.arc(px, py, width * 0.3, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.restore(); // End Clip
+
+        // 3. Volumetric Lighting (Inner Glow) - RESTORED BRIGHTNESS
+        const innerGlow = ctx.createLinearGradient(0, -width, 0, width);
+        innerGlow.addColorStop(0, 'rgba(139, 92, 246, 0.2)');
+        innerGlow.addColorStop(0.5, 'rgba(124, 58, 237, 0.5)'); // Brighter core (0.3 -> 0.5)
+        innerGlow.addColorStop(1, 'rgba(139, 92, 246, 0.2)');
+        ctx.globalCompositeOperation = 'lighter'; // Re-added lighter for pop
+        ctx.fillStyle = innerGlow;
+        ctx.fill();
+
+        // 4. Rim Light (Edge Highlight) - RESTORED BRIGHTNESS
+        ctx.shadowBlur = 8; ctx.shadowColor = '#d8b4fe'; // Stronger shadow
+        ctx.strokeStyle = `rgba(192, 132, 252, ${0.6 + Math.sin(time * 10) * 0.2})`; // Brighter Lavender
+        ctx.lineWidth = 2; // Thicker rim
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Bone/Structure Line
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
+
+        ctx.restore();
+    };
+
+    // --- Helper: Draw Joint Star (Module 1.4) - RESTORED ---
+    const drawJoint = (jx: number, jy: number, r: number) => {
+        ctx.save();
+        ctx.translate(jx, jy);
+        // Pulse
+        const scale = 1 + Math.sin(time * 5) * 0.15;
+        ctx.scale(scale, scale);
+        // Core
+        ctx.fillStyle = '#f59e0b'; // Gold
+        ctx.shadowBlur = 10; ctx.shadowColor = '#d97706';
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        // Cross Flare
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'; // Higher alpha
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.rect(-r * 1.5, -r * 0.3, r * 3, r * 0.6);
+        ctx.rect(-r * 0.3, -r * 1.5, r * 0.6, r * 3);
+        ctx.fill();
+        ctx.restore();
+    };
+
+    // --- ANATOMY & ANIMATION (Module 2) ---
+    const palmW = 35;
+    const palmH = 40;
+
+    // Palm Core - Nebula Sphere
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(0, 0, palmW, palmH, 0, 0, Math.PI * 2);
+    ctx.clip();
+    const palmGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, palmW);
+    palmGrad.addColorStop(0, '#4c1d95');
+    palmGrad.addColorStop(1, '#000');
+    ctx.fillStyle = palmGrad; ctx.fill();
+    // Palm Rim
+    ctx.restore();
+    ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 3; ctx.stroke();
+
+    // Finger Config
+    const fingers = [
+        { baseAngle: Math.PI / 3, len: 50, w: 9, segs: 2, curlOffset: 0.5 }, // Thumb
+        { baseAngle: -Math.PI / 6, len: 70, w: 8, segs: 3, curlOffset: 0.1 }, // Index
+        { baseAngle: 0, len: 80, w: 8, segs: 3, curlOffset: 0.2 }, // Middle
+        { baseAngle: Math.PI / 8, len: 75, w: 7, segs: 3, curlOffset: 0.3 }, // Ring
+        { baseAngle: Math.PI / 5, len: 60, w: 6, segs: 3, curlOffset: 0.4 }  // Pinky
+    ];
+
+    // Module 2.2: Independent Grasping Action
+    // "grip" parameter (0 to 1) controls the tightness
+
+    // Draw Fingers (Back to Front)
+    [4, 3, 2, 1, 0].forEach(idx => {
+        const f = fingers[idx];
+        const segLen = (f.len * 0.9) / f.segs;
+
+        // Base Position
+        const baseX = Math.cos(f.baseAngle - Math.PI / 2) * (palmW * 0.6);
+        const baseY = Math.sin(f.baseAngle - Math.PI / 2) * (palmH * 0.8) + 10;
+
+        let cx = baseX, cy = baseY;
+        let angle = f.baseAngle - Math.PI / 2;
+
+        drawJoint(cx, cy, f.w * 0.6);
+
+        for (let s = 0; s < f.segs; s++) {
+            // Curl Logic: TIGHTER GRIP (+0.3s adjusted via multiplier)
+            // When grip is 1, fingers curl VERY tightly inward (fist)
+            const baseCurl = 0.2; // Natural curve
+            // Increased multiplier from 0.8 to 1.2 for tighter curl
+            const activeCurl = grip * (1.2 + s * 0.3);
+
+            angle += (s > 0 ? (baseCurl + activeCurl * 0.6) : activeCurl * 0.2);
+
+            const nx = cx + Math.cos(angle) * segLen;
+            const ny = cy + Math.sin(angle) * segLen;
+
+            drawVolumetricSegment(cx, cy, nx, ny, f.w * (1 - s * 0.15));
+            if (s < f.segs - 1) drawJoint(nx, ny, f.w * 0.5);
+
+            cx = nx; cy = ny;
+        }
+    });
+
+    // Palm Core Flare - RESTORED
+    ctx.globalCompositeOperation = 'lighter';
+    const coreGrad = ctx.createRadialGradient(0, -10, 0, 0, -10, 20);
+    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.7)'); // Brighter 0.4 -> 0.7
+    coreGrad.addColorStop(0.5, 'rgba(139, 92, 246, 0.4)');
+    coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath(); ctx.arc(0, -10, 30, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+};
+
+// 3. Mage S3: Void Rift (Ultimate Edition)
 const drawVoidRift = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
     const r = p.radius || 150;
-    const maxDur = p.maxDuration || 300;
-    const elapsed = maxDur - (p.duration || 0);
-    const lifeT = elapsed / maxDur; // 0 -> 1
+    const lifeT = (p.maxDuration! - p.duration!) / p.maxDuration!;
 
-    // 1. Dynamic Outer Glow (Pulsing)
-    const pulse = Math.sin(time * 0.1) * 0.1 + 1;
-    const outerGlow = ctx.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 1.6);
-    outerGlow.addColorStop(0, 'rgba(0,0,0,0)');
-    outerGlow.addColorStop(0.5, 'rgba(139, 92, 246, 0.2)'); // Violet
-    outerGlow.addColorStop(0.8, 'rgba(251, 191, 36, 0.1)'); // Gold edge
-    outerGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    const T_OPEN = 0.2;
+    // EXTENDED: Push collapse from 0.85 to 0.92 to give +0.3s approx (0.07 * 4s = 0.28s)
+    const T_COLLAPSE = 0.92;
 
-    ctx.fillStyle = outerGlow;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 1.6 * pulse, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. The Rift Shape (Procedual Jagged Geometry)
-    ctx.beginPath();
-    const tearSegments = 60;
-    const tearWidth = r;
-    const tearHeight = r * 0.6; // Eye shape
-
-    for (let i = 0; i <= tearSegments; i++) {
-        const phi = (i / tearSegments) * Math.PI * 2;
-        // Base Eye Shape (Elliptical)
-        let rx = Math.cos(phi) * tearWidth;
-        let ry = Math.sin(phi) * tearHeight;
-
-        // Add "Tear" Noise
-        const noiseFreq = 8;
-        const noiseAmp = 15;
-        const noise = Math.sin(phi * noiseFreq + time * 0.2) * noiseAmp;
-
-        // "Lightning" Jags
-        const jag = (Math.random() - 0.5) * 5;
-
-        ctx.lineTo(rx + noise * 0.2, ry + noise + jag);
+    // --- Module 5: Ultimate Oppression - Screen Shake ---
+    // At the peak of the grasp (just before collapse), shake the rift violently
+    if (lifeT > 0.7 && lifeT < T_COLLAPSE) {
+        const shakeIntensity = (lifeT - 0.7) * 20; // Ramp up
+        const sx = (Math.random() - 0.5) * shakeIntensity;
+        const sy = (Math.random() - 0.5) * shakeIntensity;
+        ctx.translate(sx, sy);
     }
-    ctx.closePath();
 
-    // 3. Render The Void (Clipped Context)
+    // --- Module 4: Environment Interaction (Ground Light) ---
+    // Cast light underneath everything
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const groundPulse = Math.sin(time * 0.2) * 0.1 + 0.9;
+    const groundGrad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.5);
+    groundGrad.addColorStop(0, `rgba(76, 29, 149, ${0.4 * groundPulse})`); // Purple
+    groundGrad.addColorStop(0.5, `rgba(139, 92, 246, ${0.1 * groundPulse})`);
+    groundGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = groundGrad;
+    ctx.beginPath(); ctx.arc(0, 0, r * 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Opening Scaling
+    let mainScale = 1;
+    if (lifeT < T_OPEN) {
+        const t = lifeT / T_OPEN;
+        mainScale = t * (2 - t); // EaseOutQuad
+    } else if (lifeT > T_COLLAPSE) {
+        const t = (lifeT - T_COLLAPSE) / (1 - T_COLLAPSE);
+        mainScale = 1 - Math.pow(t, 3); // CubicIn collapse
+    }
+
+    if (mainScale <= 0) {
+        // Just shockwaves left
+        ctx.restore();
+        return;
+    }
+    ctx.scale(mainScale, mainScale);
+
+    // --- RIFT RENDERING (Background) ---
+    // (Simplified from previous for reliability in "Ultimate" structure)
+    ctx.save();
+    // Mask
+    ctx.beginPath();
+    for (let i = 0; i <= 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const noise = Math.sin(a * 8 + time) * 15;
+        const d = r + noise;
+        if (i == 0) ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+        else ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    }
     ctx.clip();
-
-    // A. Nebula Background
-    const nebulaGrad = ctx.createLinearGradient(-r, -r, r, r);
-    nebulaGrad.addColorStop(0, '#0f172a'); // Dark Slate
-    nebulaGrad.addColorStop(0.5, '#312e81'); // Indigo
-    nebulaGrad.addColorStop(1, '#581c87'); // Purple
-    ctx.fillStyle = nebulaGrad;
-    ctx.fill();
-
-    // B. Parallax Stars
-    // Layer 1: Distant (Static)
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    // Nebula
+    const nebGrad = ctx.createLinearGradient(-r, -r, r, r);
+    nebGrad.addColorStop(0, '#000');
+    nebGrad.addColorStop(0.5, '#2e1065');
+    nebGrad.addColorStop(1, '#4c1d95');
+    ctx.fillStyle = nebGrad; ctx.fill();
+    // Stars
+    ctx.fillStyle = '#fff';
     for (let i = 0; i < 30; i++) {
-        const sx = (Math.sin(i * 12.5) * r);
-        const sy = (Math.cos(i * 33.1) * r * 0.5);
-        ctx.fillRect(sx, sy, 1, 1);
+        const sz = Math.random() * 2;
+        const px = Math.sin(i * 55 + time * 0.1) * r;
+        const py = Math.cos(i * 12 + time * 0.15) * r;
+        ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
     }
-    // Layer 2: Close (Moving)
-    ctx.fillStyle = '#ffffff';
-    for (let i = 0; i < 20; i++) {
-        const speed = 0.5;
-        const offset = (time * speed + i * 20) % (r * 2) - r;
-        const sx = offset;
-        const sy = Math.sin(i * 55 + time * 0.05) * r * 0.3;
+    ctx.restore();
 
-        const size = Math.random() * 2 + 1;
-
-        // Twinkle
-        const alpha = 0.5 + 0.5 * Math.sin(time * 0.2 + i);
-        ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        ctx.arc(sx, sy, size, 0, Math.PI * 2);
-        ctx.fill();
+    // Border
+    ctx.beginPath();
+    for (let i = 0; i <= 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const noise = Math.sin(a * 8 + time) * 15;
+        const d = r + noise;
+        if (i == 0) ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d);
+        else ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
     }
-    ctx.restore(); // End Clip
+    ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 3; ctx.shadowBlur = 10; ctx.shadowColor = '#d8b4fe';
+    ctx.stroke(); ctx.shadowBlur = 0;
 
-    // 4. Double Border (Refined)
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#7c3aed'; // Inner Purple
-    ctx.shadowColor = '#d8b4fe';
-    ctx.shadowBlur = 15;
-    ctx.stroke();
 
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#fcd34d'; // Outer Gold
-    ctx.shadowBlur = 5;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+    // --- Module 4: Rift Eruption (Particles) ---
+    if (lifeT > T_OPEN && lifeT < T_COLLAPSE) {
+        for (let i = 0; i < 5; i++) {
+            const px = (Math.random() - 0.5) * r * 1.5;
+            const py = (Math.random() - 0.5) * r * 0.5; // Flat oval origin
+            const rise = (time * 5 + i * 20) % 100;
+            ctx.globalAlpha = (1 - rise / 100);
+            ctx.fillStyle = '#a78bfa';
+            ctx.beginPath(); ctx.arc(px, py - rise, 2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+    }
 
-    // 5. Astral Hands (Detailed Ghostly Form)
-    if (lifeT > 0.1 && lifeT < 0.9) {
+
+    // --- Module 2: Heavy & Massive Animation (Hands) ---
+    if (lifeT > T_OPEN && lifeT < T_COLLAPSE) {
+        // Calculate Heavy Progress (Quartic Ease-Out)
+        // t goes 0 -> 1 during the Hand Phase
+        const handTotalT = (T_COLLAPSE - T_OPEN);
+        const localT = (lifeT - T_OPEN) / handTotalT; // 0 to 1
+
+        // "Heavy" Move: Starts fast, slows down heavily as it reaches center
+        // Invert easeOut: 1 - (1-x)^4
+        const moveProgress = 1 - Math.pow(1 - localT, 4);
+
+        // Grip Animation: Clenches tighter and earlier
+        // HOLD PHASE: Reach full grip at localT = 0.8 and HOLD it till 1.0 (End 0.3s later feel)
+        let grip = 0;
+        if (localT > 0.5) {
+            // Ramp from 0.5 to 0.8, then hold at 1
+            grip = Math.min(1, (localT - 0.5) / 0.3);
+        }
+
+        const startDist = r * 2.5;
+        const endDist = r * 0.6;
+        const currentDist = startDist - (startDist - endDist) * moveProgress;
+
+        // Module 3: Energy Constellations (Lines)
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)'; // Golden Ghost
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)'; // Cyan
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 4; i++) {
+            const angle = (Math.PI / 4) + i * (Math.PI / 2);
+            // Jittery Line from Rift Edge to Hand Base
+            const edgeX = Math.cos(angle) * r;
+            const edgeY = Math.sin(angle) * r;
+            const handX = Math.cos(angle) * currentDist;
+            const handY = Math.sin(angle) * currentDist;
 
-        const handCount = 5;
-        for (let i = 0; i < handCount; i++) {
-            const angle = (time * 0.05) + (i * Math.PI * 2 / handCount);
-            // Wavy reaching arm
-            const reach = r * 0.8;
             ctx.beginPath();
-            ctx.moveTo(Math.cos(angle) * 20, Math.sin(angle) * 10); // Start from center
-
-            // Multiple control points for "Jointed" look
-            const cp1x = Math.cos(angle + 0.2) * reach * 0.5;
-            const cp1y = Math.sin(angle + 0.2) * reach * 0.5;
-            const endX = Math.cos(angle) * reach * (0.8 + Math.sin(time * 0.2 + i) * 0.1);
-            const endY = Math.sin(angle) * reach * 0.6;
-
-            ctx.quadraticCurveTo(cp1x, cp1y, endX, endY);
+            ctx.moveTo(edgeX, edgeY);
+            // Midpoint Jitter
+            const midX = (edgeX + handX) * 0.5 + (Math.random() - 0.5) * 10;
+            const midY = (edgeY + handY) * 0.5 + (Math.random() - 0.5) * 10;
+            ctx.lineTo(midX, midY);
+            ctx.lineTo(handX, handY);
             ctx.stroke();
+        }
+        ctx.restore();
 
-            // "Claw" or "Ghost Tip"
+        // Draw Hands
+        for (let i = 0; i < 4; i++) {
+            const angle = (Math.PI / 4) + i * (Math.PI / 2);
+            const rot = angle + Math.PI / 2;
+            const hx = Math.cos(angle) * currentDist;
+            const hy = Math.sin(angle) * currentDist;
+
+            drawStarHand(ctx, hx, hy, rot, 1.3, time + i, grip);
+        }
+    }
+
+    // --- ANNIHILATION FLASH ---
+    if (lifeT >= T_COLLAPSE) {
+        const burstT = (lifeT - T_COLLAPSE) / (1 - T_COLLAPSE);
+        if (burstT < 0.3) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${1 - burstT * 3})`;
+            ctx.fillRect(-1000, -1000, 2000, 2000); // Screen Flash
+        }
+        // Shockwave
+        ctx.lineWidth = 20 * (1 - burstT);
+        ctx.strokeStyle = '#fcd34d';
+        ctx.beginPath(); ctx.arc(0, 0, burstT * r * 5, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    ctx.restore();
+};
+
+// 4. Mage S4: Chibaku Tensei (Ultimate Edition) - GEIBAKU TENSEI
+// 4. Mage S4: Chibaku Tensei (Ultimate Edition) - GEIBAKU TENSEI
+// 4. MAGE S4: CHIBAKU TENSEI (ULTIMATE DIRECTOR'S CUT)
+// S4: Chibaku Tensei (Cinematic Drop Edition)
+const drawChibakuTensei = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+
+    // DURATION LOGIC: Total 180 (3s). Drop takes 120 (2s). Impact at 120.
+    const T_DROP_DURATION = 120;
+    const maxDur = p.maxDuration || 180;
+    const curDur = p.duration !== undefined ? p.duration : 180;
+    const currentFrame = Math.max(0, maxDur - curDur);
+
+    // --- 0. GLOBAL ATMOSPHERE ---
+    ctx.translate(p.pos.x, p.pos.y);
+    const viewW = 3000;
+
+    // A. INSTANT OPPRESSIVE FILTER (Low-Pitch)
+    ctx.fillStyle = 'rgba(10, 5, 5, 0.6)';
+    ctx.fillRect(-viewW / 2, -viewW / 2, viewW, viewW);
+
+    // Vignette
+    let intensity = Math.min(1, Math.max(0, currentFrame / T_DROP_DURATION));
+    if (isNaN(intensity)) intensity = 0;
+
+    const vigGrad = ctx.createRadialGradient(0, 0, 100, 0, 0, viewW / 1.5);
+    vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    vigGrad.addColorStop(0.5, `rgba(20, 0, 0, ${0.3 * intensity})`);
+    vigGrad.addColorStop(1, `rgba(0, 0, 0, ${0.9 + 0.1 * intensity})`);
+    ctx.fillStyle = vigGrad;
+    ctx.fillRect(-viewW / 2, -viewW / 2, viewW, viewW);
+
+
+    // --- PHASE 1: THE DESCENT (0 - 2.0s) ---
+    if (currentFrame <= T_DROP_DURATION) {
+        const t = currentFrame / T_DROP_DURATION;
+        const dropT = t * t * t; // Accelerating fall
+
+        // Position Calculation
+        const startY = -1200;
+        const endY = 0;
+        const currentY = startY + (endY - startY) * dropT;
+
+        const baseR = p.radius || 100;
+        const scale = 0.5 + (dropT * 1.5);
+        const currentR = baseR * scale;
+
+        // Shadow on Ground
+        ctx.save();
+        ctx.translate(0, 0);
+        ctx.scale(1, 0.5);
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.4 + 0.6 * dropT})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, currentR * 1.0 * dropT, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // --- DRAW THE FALLING PLANETOID ---
+        ctx.save();
+        ctx.translate(0, currentY);
+
+        // 1. Air Breaking Particles
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 20; i++) {
+            const lx = (Math.random() - 0.5) * currentR * 2.2;
+            const ly = (Math.random() * -150) - 50;
+            ctx.fillStyle = `rgba(255, 120, 50, ${Math.random() * 0.5 * dropT})`;
+            ctx.fillRect(lx, ly, 3 * scale, -Math.random() * 300 * dropT);
+        }
+        ctx.restore();
+
+        // 2. Magma Core
+        ctx.save();
+        const planetR = currentR;
+        const vibe = Math.random() * 5 * dropT;
+        ctx.translate(vibe, vibe);
+
+        ctx.fillStyle = '#1a0505';
+        ctx.beginPath(); ctx.arc(0, 0, planetR, 0, Math.PI * 2); ctx.fill();
+
+        ctx.globalCompositeOperation = 'lighter';
+        const magGrad = ctx.createRadialGradient(0, -planetR * 0.3, planetR * 0.1, 0, 0, planetR);
+        magGrad.addColorStop(0, 'rgba(255, 255, 200, 1.0)');
+        magGrad.addColorStop(0.3, 'rgba(255, 100, 0, 0.8)');
+        magGrad.addColorStop(1, 'rgba(50, 0, 0, 0)');
+        ctx.fillStyle = magGrad;
+        ctx.beginPath(); ctx.arc(0, 0, planetR, 0, Math.PI * 2); ctx.fill();
+
+        // 3. Procedural Cracks
+        ctx.beginPath(); ctx.arc(0, 0, planetR, 0, Math.PI * 2); ctx.clip();
+        ctx.strokeStyle = '#ffaa00';
+        ctx.lineWidth = 4 * scale;
+        ctx.save();
+        ctx.rotate(time * 2);
+        for (let i = 0; i < 8; i++) {
+            const ang = i * 45;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang) * planetR, Math.sin(ang) * planetR); ctx.stroke();
             ctx.beginPath();
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-            ctx.arc(endX, endY, 4, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(Math.cos(ang) * planetR * 0.5, Math.sin(ang) * planetR * 0.5);
+            ctx.lineTo(Math.cos(ang + 1) * planetR, Math.sin(ang + 1) * planetR);
+            ctx.stroke();
+        }
+        ctx.restore();
+        ctx.restore();
+
+        // 4. Orbiting Dust/Debris
+        ctx.restore();
+        ctx.save();
+        ctx.translate(0, currentY);
+        const debrisCount = 40;
+        for (let i = 0; i < debrisCount; i++) {
+            const seed = i * 13.7;
+            const orbitSpeed = 4.0;
+            const angle = time * orbitSpeed + seed;
+            const ringR = currentR * (1.2 + Math.random() * 0.5);
+            const dx = Math.cos(angle) * ringR;
+            const dy = Math.sin(angle) * (ringR * 0.3);
+            const size = (4 + Math.random() * 6) * scale;
+
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = `rgba(100, 50, 20, ${0.6 + Math.random() * 0.4})`;
+            ctx.beginPath(); ctx.arc(dx, dy, size, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
     }
-    ctx.restore();
-};
-
-// 4. Mage S4: Chibaku Tensei (3D Planet Core) - ULTRA QUALITY
-const drawChibakuTensei = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    const r = p.radius || 50;
-
-    // A. Gravity Distortion Field (Environment Effect)
-    // Massive faint ripple
-    ctx.save();
-    ctx.scale(1, 0.6); // Ground plane perspective
-    const rippleR = r * 5;
-    const rippleGrad = ctx.createRadialGradient(0, 0, r, 0, 0, rippleR);
-    rippleGrad.addColorStop(0, 'rgba(0,0,0,0.3)');
-    rippleGrad.addColorStop(0.2, 'rgba(88, 28, 135, 0.1)');
-    rippleGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rippleGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, rippleR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Suction Lines (Curved)
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.3)'; // Light Purple
-    ctx.lineWidth = 2;
-    const lines = 12;
-    for (let i = 0; i < lines; i++) {
-        const ang = (i / lines) * Math.PI * 2 + time * 0.05;
-        const innerR = r * 1.5;
-        const outerR = r * 4.0;
-
-        ctx.beginPath();
-        // Curve inward
-        const startX = Math.cos(ang) * outerR;
-        const startY = Math.sin(ang) * outerR;
-        const endX = Math.cos(ang + 0.5) * innerR; // Twist
-        const endY = Math.sin(ang + 0.5) * innerR;
-
-        ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo(startX * 0.5, startY * 0.5, endX, endY);
-        ctx.stroke();
-    }
-    ctx.restore();
-
-    // B. Floating Rocks Debris Check (Orbiting)
-    const debrisCount = 30;
-    ctx.fillStyle = '#57534e'; // Stone Grey
-    for (let i = 0; i < debrisCount; i++) {
-        const dAngle = (i * 1.618 * Math.PI * 2) + time * 0.05 + (i % 2 === 0 ? time * 0.02 : -time * 0.01);
-        const dDist = r * (1.2 + (i % 5) * 0.4); // Stratified layers
-
-        // 3D Projection
-        const dx = Math.cos(dAngle) * dDist;
-        const dy = Math.sin(dAngle) * dDist * 0.4; // Tilted orbit
-        const dz = Math.sin(dAngle); // Z-depth for sorting/size
-
-        const scale = 1 + dz * 0.2; // Farther is smaller
-        const shade = 0.5 + dz * 0.3; // Farther is darker
-
-        if (scale > 0.5) { // Clip if too far back? No, just draw all for now
-            ctx.save();
-            ctx.translate(dx, dy - dz * 10); // Subtle Y-shift for height
-            ctx.scale(scale, scale);
-            ctx.fillStyle = `rgb(${87 * shade}, ${83 * shade}, ${78 * shade})`;
-
-            // Random Polygon Rock
-            ctx.beginPath();
-            const rockSeed = i * 10;
-            ctx.moveTo(5, 0);
-            for (let k = 0; k < 5; k++) {
-                const ra = (k / 5) * Math.PI * 2;
-                const rr = 4 + Math.sin(rockSeed + k) * 2;
-                ctx.lineTo(Math.cos(ra) * rr, Math.sin(ra) * rr);
-            }
-            ctx.fill();
-            ctx.restore();
-        }
-    }
-
-    // C. The PLANETOID (Main Sphere)
-    // 1. Base Dark Matter
-    const sphereGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.2, 0, 0, r);
-    sphereGrad.addColorStop(0, '#78716c'); // Lit side (Stone)
-    sphereGrad.addColorStop(0.4, '#44403c'); // Mid
-    sphereGrad.addColorStop(0.8, '#1c1917'); // Shadow
-    sphereGrad.addColorStop(1.0, '#0c0a09'); // Rim
-
-    ctx.fillStyle = sphereGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. Magma Fissures (The "Texture")
-    ctx.save();
-    ctx.clip(); // Clip to sphere
-
-    ctx.strokeStyle = '#f97316'; // Bright Magma
-    ctx.shadowColor = '#ea580c';
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-
-    // Procedural Cracks
-    const crackCount = 5;
-    for (let i = 0; i < crackCount; i++) {
-        ctx.beginPath();
-        // Start from random points near center
-        let cx = (Math.random() - 0.5) * r * 0.5;
-        let cy = (Math.random() - 0.5) * r * 0.5;
-        ctx.moveTo(cx, cy);
-
-        // Branch out
-        for (let k = 0; k < 4; k++) {
-            cx += (Math.random() - 0.5) * r * 0.8;
-            cy += (Math.random() - 0.5) * r * 0.8;
-            ctx.lineTo(cx, cy);
-        }
-        ctx.stroke();
-    }
-
-    // Inner Core Glow (The "Heart")
-    const coreGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    coreGlow.addColorStop(0, 'rgba(251, 146, 60, 0.4)'); // Orange glow center
-    coreGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = coreGlow;
-    ctx.fill();
-
-    ctx.restore(); // End Clip
-
-    // 3. Rim Lighting (Atmosphere)
-    ctx.shadowBlur = 20;
-    ctx.shadowColor = '#a855f7'; // Purple aura
-    ctx.strokeStyle = 'rgba(168, 85, 247, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
 
     ctx.restore();
 };
 
-// S4: Chibaku Shockwave (Explosion)
+// NEW: Chibaku Shockwave (Director's Cut)
 const drawChibakuShockwave = (ctx: CanvasRenderingContext2D, p: Entity) => {
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
-    const maxR = 1000;
-    const r = (p.radius || 10) * 1.5;
 
-    // Shockwave Ring
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.lineWidth = 50;
-    ctx.strokeStyle = `rgba(255, 255, 255, ${1 - r / maxR})`;
-    ctx.stroke();
+    // Duration: 40 frames
+    const maxDur = p.maxDuration || 40;
+    const life = p.duration || 40;
+    const t = (maxDur - life) / maxDur; // 0 -> 1
 
-    // Screen Flash
-    if (r < 200) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${1 - r / 200})`;
-        ctx.fillRect(-2000, -2000, 4000, 4000);
+    // 1. THE FLASH (REMOVED per User Request: "No White Screen")
+    // if (t < 0.3) { ... }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 2. MUSHROOM CLOUD & PARTICLE STORM
+    // Fix: Clamp t and ensure waveR is positive
+    const safeT = Math.max(0, Math.min(1, t));
+    const waveR = safeT * 3000;
+
+    // A. Multi-Layer Shockwaves (3-Layers)
+    // Layer 1: White Hot (Fastest)
+    ctx.lineWidth = 80 * (1 - safeT);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${1 - safeT})`;
+    ctx.beginPath(); ctx.arc(0, 0, Math.max(1, waveR), 0, Math.PI * 2); ctx.stroke();
+
+    // Layer 2: Red Destruction (Mid)
+    if (safeT > 0.1) {
+        const t2 = (safeT - 0.1) / 0.9;
+        ctx.lineWidth = 120 * (1 - t2);
+        ctx.strokeStyle = `rgba(255, 50, 0, ${0.8 * (1 - t2)})`;
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(1, waveR * 0.8), 0, Math.PI * 2); ctx.stroke();
     }
 
+    // Layer 3: Black Dust (Slowest/Widest)
+    if (safeT > 0.2) {
+        const t3 = (safeT - 0.2) / 0.8;
+        ctx.lineWidth = 150 * (1 - t3);
+        ctx.strokeStyle = `rgba(50, 0, 0, ${0.4 * (1 - t3)})`;  // Dark Red Smoke
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(1, waveR * 0.6), 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // B. High-Density Particle Storm (120 Particles sampling)
+    const partCount = 120;
+    for (let i = 0; i < partCount; i++) {
+        const seed = i * 7.7;
+        const angle = (i / partCount) * Math.PI * 2 + Math.sin(t * 10 + seed);
+        const spd = (t * 2000) * (0.5 + (Math.sin(seed) + 1) * 0.5);
+        const size = (10 + Math.random() * 40) * (1 - t);
+
+        const px = Math.cos(angle) * spd;
+        const py = Math.sin(angle) * spd;
+
+        // Color Shift: White -> Gold -> Red -> Grey Smoke
+        let color = `rgba(255, 255, 255, ${1 - t})`;
+        if (t > 0.15) color = `rgba(250, 204, 21, ${1 - t})`; // Gold
+        if (t > 0.4) color = `rgba(220, 38, 38, ${1 - t})`; // Red
+        if (t > 0.7) color = `rgba(87, 83, 78, ${1 - t})`; // Grey Smoke
+
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(px, py, size, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
     ctx.restore();
 };
 
@@ -3806,6 +4611,8 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'GRAVITY_WELL') drawGravityWell(ctx, p, time);
         else if (p.projectileType === 'GRAVITY_VORTEX') drawGravityVortex(ctx, p, time); // NEW: S2 Targeting Vortex
         else if (p.projectileType === 'VOID_RIFT') drawVoidRift(ctx, p, time); // NEW: S3 Cosmic Rift
+
+
         else if (p.projectileType === 'CHIBAKU_CORE') drawChibakuTensei(ctx, p, time);
         else if (p.projectileType === 'CHIBAKU_SHOCKWAVE') drawChibakuShockwave(ctx, p);
         else if (p.projectileType === 'BEAM') {
@@ -4663,157 +5470,7 @@ export const drawVenomExplosion = (ctx: CanvasRenderingContext2D, p: Entity) => 
     ctx.restore();
 };
 
-// ================== XUANMEN (TAOIST) VFX ==================
 
-// Spirit Talisman - Golden paper slip with red runes
-const drawSpiritTalisman = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    const angle = Math.atan2(p.velocity.y, p.velocity.x);
-    ctx.rotate(angle);
-
-    const w = 24;
-    const h = 14;
-
-    // Paper body
-    ctx.fillStyle = '#fef3c7'; // Cream paper
-    ctx.strokeStyle = '#b45309'; // Brown border
-    ctx.lineWidth = 1.5;
-    ctx.shadowBlur = 8;
-    ctx.shadowColor = '#facc15';
-    ctx.fillRect(-w / 2, -h / 2, w, h);
-    ctx.strokeRect(-w / 2, -h / 2, w, h);
-
-    // Rune markings
-    ctx.fillStyle = '#b91c1c'; // Red ink
-    ctx.font = '8px serif';
-    ctx.fillText('符', -3, 3);
-
-    // Glow trail
-    ctx.globalAlpha = 0.4;
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.ellipse(-w / 2 - 10, 0, 15, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-};
-
-// Godly Repulsion - Expanding purple shockwave
-const drawGodlyRepulsion = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-
-    const maxDur = 20;
-    const progress = 1 - ((p.duration || maxDur) / maxDur);
-    const r = p.radius;
-
-    // Multiple rings
-    for (let i = 0; i < 3; i++) {
-        const ringProgress = Math.max(0, progress - i * 0.1);
-        const ringR = r * (0.5 + ringProgress * 0.5);
-        ctx.globalAlpha = (1 - ringProgress) * 0.6;
-        ctx.strokeStyle = i === 0 ? '#c084fc' : '#7c3aed';
-        ctx.lineWidth = 6 - i * 2;
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = '#a855f7';
-        ctx.beginPath();
-        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-    }
-
-    // Distortion lines
-    ctx.strokeStyle = '#4c1d95';
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = (1 - progress) * 0.8;
-    for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + time * 0.1;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * r * 0.3, Math.sin(a) * r * 0.3);
-        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.stroke();
-    }
-
-    ctx.restore();
-};
-
-// Talisman Burst - Small golden explosion
-const drawTalismanBurst = (ctx: CanvasRenderingContext2D, p: Entity) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-
-    const maxDur = p.maxDuration || 12;
-    // Safety clamp: Ensure progress is never negative to prevent IndexSizeError in arc()
-    const rawProgress = 1 - ((p.duration || maxDur) / maxDur);
-    const progress = Math.max(0, Math.min(1, rawProgress));
-    const r = Math.max(0, p.radius * progress);
-
-    // Burst circle
-    ctx.globalAlpha = 1 - progress;
-    ctx.fillStyle = '#fef3c7';
-    ctx.shadowBlur = 15;
-    ctx.shadowColor = '#facc15';
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Inner glow
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-};
-
-// Talisman Bagua Hit - Gold Octagon Flash
-const drawTalismanHitBagua = (ctx: CanvasRenderingContext2D, p: Entity) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-
-    const maxDur = p.maxDuration || 15;
-    const progress = 1 - ((p.duration || maxDur) / maxDur);
-    const scale = 0.5 + progress * 0.5; // Expand slightly
-
-    ctx.scale(scale, scale);
-    ctx.rotate(progress * 0.5); // Slight rotation
-
-    // Base Octagon
-    ctx.globalAlpha = 1 - progress;
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 3;
-    ctx.shadowBlur = 10;
-    ctx.shadowColor = '#facc15';
-
-    ctx.beginPath();
-    const sides = 8;
-    const r = p.radius || 30;
-    for (let i = 0; i <= sides; i++) {
-        const theta = (i / sides) * Math.PI * 2;
-        const x = Math.cos(theta) * r;
-        const y = Math.sin(theta) * r;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-
-    // Inner Trigram Lines (Simplified)
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.5, 0); ctx.lineTo(r * 0.5, 0);
-    ctx.moveTo(0, -r * 0.5); ctx.lineTo(0, r * 0.5);
-    ctx.stroke();
-
-    // Center Flash
-    ctx.fillStyle = '#fff';
-    ctx.globalAlpha = (1 - progress) * 0.8;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-};
 
 // Gravity Well - Dark purple spiral vortex
 const drawGravityWell = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
@@ -4862,5 +5519,8 @@ const drawGravityWell = (ctx: CanvasRenderingContext2D, p: Entity, time: number)
 
     ctx.restore();
 };
+
+
+
 
 

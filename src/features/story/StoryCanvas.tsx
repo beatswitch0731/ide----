@@ -14,7 +14,7 @@ import { storyAgent } from '../../../services/storyAgent';
 import { saveManager } from '../../../services/saveManager';
 import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, CLASS_STATS, MAP_PALETTES, SPRITE_PALETTES } from '../../../constants';
 import { CAMPAIGN_STEPS, LOCATIONS } from '../../../data/storyCampaign';
-import { Play, Scroll, Clock, Sun, Moon, Loader2, Save, Trash2, Pause, LogOut, ChevronRight, Eye } from 'lucide-react';
+import { Play, Scroll, Clock, Sun, Moon, Loader2, Save, Trash2, Pause, LogOut, ChevronRight, ZoomIn } from 'lucide-react';
 
 // --- STORY MODE SPECIFIC BALANCING ---
 const STORY_STATS = {
@@ -25,8 +25,8 @@ const STORY_STATS = {
     BOSS_HP: 500
 };
 
-// CASINO SHOUTS
-const CASINO_SHOUTS = ["大！", "小！", "给老子开！", "他奶奶的！", "通吃！", "财神爷保佑！", "梭哈！", "赢了！"];
+// Define where the sea starts (Map Grid Coordinates)
+const SEA_START_TILE_X = 112;
 
 interface StoryModeProps {
     characterClass: CharacterClass;
@@ -40,10 +40,10 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
     const [currentChineseTime, setCurrentChineseTime] = useState("辰时");
     const [aiGenerating, setAiGenerating] = useState(false);
     const [isPaused, setIsPaused] = useState(false);
-    const [isSpiritualSenseActive, setIsSpiritualSenseActive] = useState(false);
 
     // Zoom Control
     const zoomRef = useRef<number>(1.0);
+    const [zoomUI, setZoomUI] = useState<number>(1.0); // State to trigger UI re-renders
 
     // --- GAME STATE ---
     const statsRef = useRef<GameState>({
@@ -94,7 +94,6 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
     const lastAttackTimeRef = useRef(0);
     const shakeRef = useRef(0);
     const saveTimerRef = useRef(0);
-    const shoutTimerRef = useRef(0);
 
     // --- HELPERS ---
     const addFloatingText = (text: string, x: number, y: number, color: string, scale: number = 1) => {
@@ -124,14 +123,8 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
 
     // --- INIT WORLD ---
     useEffect(() => {
-        const cached = RenderSystem.getStoryBackground();
-        if (cached) {
-            bgImageRef.current = cached;
-        } else {
-            const img = new Image();
-            img.src = '/galmaps/map_story_01.jpg';
-            img.onload = () => { bgImageRef.current = img; };
-        }
+        // REMOVED BACKGROUND IMAGE LOADING TO FORCE PROCEDURAL MAP
+        bgImageRef.current = null;
 
         const data = generateMapData(MapType.GRASSLAND, WeatherType.SUNNY, GameMode.STORY);
         mapRef.current = data.map;
@@ -185,10 +178,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             // Zoom Reset
             if (e.key === 'y' || e.key === 'Y') {
                 zoomRef.current = 1.0;
-            }
-
-            if (e.code === 'Space') {
-                setIsSpiritualSenseActive(true);
+                setZoomUI(1.0);
             }
 
             if (interactionMenu.isOpen) {
@@ -198,32 +188,29 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                 } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
                     setInteractionMenu(prev => ({ ...prev, selectedIndex: (prev.selectedIndex + 1) % prev.options.length }));
                     audioManager.playUiSelect();
-                } else if (e.code === 'Enter' || e.code === 'KeyF') {
+                } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyF') {
                     executeMenuOption();
                 }
             }
         };
 
-        const handleKeyUp = (e: KeyboardEvent) => {
-            if (e.code === 'Space') {
-                setIsSpiritualSenseActive(false);
-            }
-        };
-
         const handleWheel = (e: WheelEvent) => {
             if (isPaused) return;
+            // Prevent default browser scrolling
+            e.preventDefault();
+
             // Scroll down = Zoom Out (Smaller scale), Scroll up = Zoom In (Larger scale)
             const delta = e.deltaY * -0.001;
             const newZoom = Math.min(Math.max(zoomRef.current + delta, 0.5), 2.5); // Clamp between 0.5x and 2.5x
+
             zoomRef.current = newZoom;
+            setZoomUI(newZoom); // Update UI state
         };
 
         window.addEventListener('keydown', handleKey);
-        window.addEventListener('keyup', handleKeyUp);
-        window.addEventListener('wheel', handleWheel);
+        window.addEventListener('wheel', handleWheel, { passive: false });
         return () => {
             window.removeEventListener('keydown', handleKey);
-            window.removeEventListener('keyup', handleKeyUp);
             window.removeEventListener('wheel', handleWheel);
         };
     }, [interactionMenu, isPaused]);
@@ -410,36 +397,6 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                 saveTimerRef.current += delta;
                 if (saveTimerRef.current > 60000) { performSave(questState.currentStepId); saveTimerRef.current = 0; }
 
-                // --- CASINO ATMOSPHERE LOGIC (Fixed Coordinates) ---
-                // Grand Dock Center (x=6000, y=3264). Casino is Bottom Right.
-                // Calculated Center: 6150, 3770.
-                const casinoCenterX = 6150;
-                const casinoCenterY = 3770;
-                const player = playerRef.current;
-
-                // If player near casino, spawn shouts
-                if (Math.hypot(player.pos.x - casinoCenterX, player.pos.y - casinoCenterY) < 800) {
-                    shoutTimerRef.current += timeScale;
-                    if (shoutTimerRef.current > 40) { // Every ~0.7s
-                        shoutTimerRef.current = 0;
-                        if (Math.random() > 0.4) {
-                            const shout = CASINO_SHOUTS[Math.floor(Math.random() * CASINO_SHOUTS.length)];
-                            const isWin = shout === '赢了！' || shout === '通吃！' || shout === '大！' || shout === '财神爷保佑！';
-                            // Randomize position near center
-                            const rx = casinoCenterX + (Math.random() - 0.5) * 600;
-                            const ry = casinoCenterY + (Math.random() - 0.5) * 400;
-
-                            addFloatingText(
-                                shout,
-                                rx,
-                                ry,
-                                isWin ? '#facc15' : '#e2e8f0', // Gold vs Slate
-                                isWin ? 1.5 : 0.8
-                            );
-                        }
-                    }
-                }
-
                 const combatCtx = {
                     player: playerRef.current,
                     enemies: [...enemiesRef.current, ...npcsRef.current.filter(n => n.attitude === 'HOSTILE')],
@@ -463,6 +420,15 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
 
                 // Pass zoom to physics system
                 PhysicsSystem.updatePlayerMovement(playerRef.current, keysRef, mouseRef, cameraRef, mapRef.current, MapType.GRASSLAND, decorationsRef.current, null, puddlesRef.current, [], timeRef.current, timeScale, projectilesRef.current, audioManager, CLASS_STATS[characterClass], true, zoom);
+
+                // Decrement attack animation timer (so attack pose resets to idle)
+                if (playerRef.current.attackAnim && playerRef.current.attackAnim > 0) {
+                    playerRef.current.attackAnim -= timeScale;
+                }
+                // Decrement casting timer (for skill animations)
+                if (playerRef.current.castingTimer && playerRef.current.castingTimer > 0) {
+                    playerRef.current.castingTimer -= timeScale;
+                }
 
                 updateNPCBehavior(npcsRef.current, playerRef.current, worldTime.getTime(), timeScale);
                 npcsRef.current.forEach(npc => { npc.pos.x += npc.velocity.x; npc.pos.y += npc.velocity.y; });
@@ -556,19 +522,39 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             ctx.translate(-Math.floor(cameraRef.current.x) + shakeX, -Math.floor(cameraRef.current.y) + shakeY);
 
             // --- RENDER EAST SEA (Underlay) ---
-            // Removed for brevity (assume in RenderSystem)
-            // ...
-
-            if (bgImageRef.current) {
-                RenderSystem.drawBackgroundImage(ctx, bgImageRef.current, MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE);
+            const seaStartX = SEA_START_TILE_X * TILE_SIZE;
+            // Draw only if on screen
+            if (cameraRef.current.x + (INTERNAL_WIDTH / zoom) > seaStartX) {
+                RenderSystem.drawEastSea(
+                    ctx,
+                    seaStartX,
+                    0,
+                    (MAP_WIDTH * TILE_SIZE) - seaStartX,
+                    MAP_HEIGHT * TILE_SIZE,
+                    timeRef.current,
+                    statsRef.current.weather
+                );
             }
 
-            const startCol = Math.floor(cameraRef.current.x / TILE_SIZE); const endCol = startCol + (INTERNAL_WIDTH / TILE_SIZE / zoom) + 1;
-            const startRow = Math.floor(cameraRef.current.y / TILE_SIZE); const endRow = startRow + (INTERNAL_HEIGHT / TILE_SIZE / zoom) + 1;
+            // if (bgImageRef.current) {
+            //     RenderSystem.drawBackgroundImage(ctx, bgImageRef.current, MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE);
+            // }
+
+
+            // Culling bounds need to be adjusted for zoom
+            // The visible world area is roughly camera.x to camera.x + width/zoom
+            const startCol = Math.floor(cameraRef.current.x / TILE_SIZE);
+            const endCol = startCol + (INTERNAL_WIDTH / TILE_SIZE / zoom) + 1;
+            const startRow = Math.floor(cameraRef.current.y / TILE_SIZE);
+            const endRow = startRow + (INTERNAL_HEIGHT / TILE_SIZE / zoom) + 1;
 
             for (let y = Math.max(0, startRow); y <= Math.min(MAP_HEIGHT - 1, endRow); y++) {
                 for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
-                    RenderSystem.drawTileDetail(ctx, x, y, mapRef.current[y][x], 0.5, groundDetailsRef.current[y][x], palette, timeRef.current, [], statsRef.current.weather, !bgImageRef.current);
+                    // Skip drawing tiles if in the sea area (handled by drawEastSea)
+                    if (x >= SEA_START_TILE_X) continue;
+
+                    RenderSystem.drawTileDetail(ctx, x, y, mapRef.current[y][x], 0.5, groundDetailsRef.current[y][x], palette, timeRef.current, [], statsRef.current.weather, true);
+
                 }
             }
 
@@ -579,14 +565,28 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             const mainLayer: Entity[] = [];
 
             decorationsRef.current.forEach(e => {
+                // Skip if in sea area, UNLESS it is a building (like Grand Dock)
+                if (Math.floor(e.pos.x / TILE_SIZE) >= SEA_START_TILE_X && e.subtype !== DecorationType.BUILDING) return;
+
                 if (e.subtype === DecorationType.BUILDING) {
+                    // 1. Floor Layer (Background)
                     floorLayer.push({ ...e, renderPass: 'FLOOR' });
+
+                    // 2. Objects Layer (Sorted)
                     let sortY = e.pos.y + 20;
                     if (e.buildingType === BuildingType.GRAND_PLAZA) {
+                        // Special sorting for Plaza: It acts as ground/background objects mostly.
+                        // We set sortY to the TOP of the building so player (on the plaza) sorts AFTER it.
                         sortY = e.pos.y - (e.height! * TILE_SIZE) / 2;
                     }
-                    objectsLayer.push({ ...e, renderPass: 'OBJECTS', sortY: sortY });
 
+                    objectsLayer.push({
+                        ...e,
+                        renderPass: 'OBJECTS',
+                        sortY: sortY
+                    });
+
+                    // 3. Roof Layer (Foreground)
                     const halfW = (e.width! * TILE_SIZE) / 2;
                     const halfH = (e.height! * TILE_SIZE) / 2;
                     const dx = Math.abs(player.pos.x - e.pos.x);
@@ -594,17 +594,31 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                     const margin = 60;
                     const isInside = dx < (halfW + margin) && dy < (halfH + margin);
 
-                    roofLayer.push({ ...e, renderPass: 'ROOF', alpha: isInside ? 0.3 : 1.0 });
+                    roofLayer.push({
+                        ...e,
+                        renderPass: 'ROOF',
+                        alpha: isInside ? 0.3 : 1.0
+                    });
                 } else if (e.subtype === DecorationType.SPIRIT_CONSOLE) {
+                    // Force Console to render in main layer to be interactable and visible
                     mainLayer.push(e);
                 } else {
                     mainLayer.push(e);
                 }
             });
 
+            // 1. Draw Floor Layer
             floorLayer.forEach(e => RenderSystem.drawDetailedTree(ctx, e, palette, timeRef.current, MapType.GRASSLAND));
 
-            const renderList = [player, ...npcsRef.current, ...enemiesRef.current, ...mainLayer, ...objectsLayer];
+            // 2. Draw Main Layer (Sorted)
+            const renderList = [
+                player,
+                ...npcsRef.current,
+                ...enemiesRef.current,
+                ...mainLayer,
+                ...objectsLayer
+            ];
+
             renderList.sort((a, b) => (a.sortY ?? a.pos.y) - (b.sortY ?? b.pos.y));
 
             renderList.forEach(e => {
@@ -616,9 +630,11 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                     else if (e.visualType === 'SHOOTER') RenderSystem.drawPixelSprite(ctx, { ...e, enemyType: 'SHOOTER' } as Entity, SPRITE_PALETTES.ENEMY_SHOOTER, timeRef.current, CharacterClass.MAGE);
                     else RenderSystem.drawPixelSprite(ctx, e, SPRITE_PALETTES.MAGE, timeRef.current, CharacterClass.MAGE);
 
+                    // Text labels above NPCs
                     ctx.save();
                     ctx.translate(e.pos.x, e.pos.y - 60);
-                    // Counter-scale text is tricky with sorting, just draw normally
+                    // Inverse scale logic could go here if we wanted fixed text size, but generally keeping text scaled is fine for zoom
+                    // ctx.scale(1/zoom, 1/zoom); // Optional: keep text fixed size
 
                     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(-40, -12, 80, 16);
                     ctx.fillStyle = (e.color === '#ef4444' || e.attitude === 'HOSTILE') ? '#ef4444' : '#fff';
@@ -636,6 +652,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                 else RenderSystem.drawPixelSprite(ctx, e, palette, timeRef.current, characterClass);
             });
 
+            // 3. Draw Roof Layer (Foreground)
             roofLayer.forEach(e => RenderSystem.drawDetailedTree(ctx, e, palette, timeRef.current, MapType.GRASSLAND));
 
             RenderSystem.batchRenderProjectiles(ctx, projectilesRef.current, timeRef.current, cameraRef.current);
@@ -655,33 +672,11 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                 ctx.restore();
             }
 
-            // --- SPIRITUAL SENSE OVERLAY ---
-            if (isSpiritualSenseActive) {
-                // In world space overlay
-                // Darken everything
-                ctx.save();
-                ctx.globalCompositeOperation = 'multiply';
-                ctx.fillStyle = 'rgba(0, 10, 30, 0.7)';
-                // Draw rect covering current view
-                ctx.fillRect(Math.floor(cameraRef.current.x) - shakeX, Math.floor(cameraRef.current.y) - shakeY, INTERNAL_WIDTH / zoom, INTERNAL_HEIGHT / zoom);
-
-                // Highlight valuable things (Golden Dice Bowls in Casino)
-                // Just simulate by clearing rects around random spots in casino for effect
-                ctx.globalCompositeOperation = 'destination-out';
-                const casinoCenterX = 6350;
-                const casinoCenterY = 3600;
-                for (let i = 0; i < 5; i++) {
-                    const hx = casinoCenterX + Math.sin(timeRef.current * 0.01 + i) * 200;
-                    const hy = casinoCenterY + Math.cos(timeRef.current * 0.013 + i) * 150;
-                    ctx.beginPath(); ctx.arc(hx, hy, 40, 0, Math.PI * 2); ctx.fill();
-                }
-                ctx.restore();
-            }
-
             if (interactionMenu.isOpen && interactionMenu.targetId) {
                 const target = npcsRef.current.find(n => n.id === interactionMenu.targetId);
                 if (target) {
                     ctx.save(); ctx.translate(target.pos.x + 40, target.pos.y - 80);
+                    // Counter-scale to keep menu size constant
                     ctx.scale(1 / zoom, 1 / zoom);
 
                     ctx.fillStyle = 'rgba(15, 23, 42, 0.95)'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1;
@@ -701,9 +696,12 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             }
 
             if (statsRef.current.weather === WeatherType.NEON_NIGHT) {
+                // Draw night overlay over everything in world space
+                // Use inverse transform to cover screen
                 ctx.save();
-                ctx.scale(1 / zoom, 1 / zoom);
-                ctx.translate(Math.floor(cameraRef.current.x) - shakeX, Math.floor(cameraRef.current.y) - shakeY);
+                ctx.scale(1 / zoom, 1 / zoom); // Reset scale
+                ctx.translate(Math.floor(cameraRef.current.x) - shakeX, Math.floor(cameraRef.current.y) - shakeY); // Undo translate
+                // Now we are in screen space (0,0 to WIDTH,HEIGHT)
                 ctx.fillStyle = 'rgba(10, 15, 30, 0.3)';
                 ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
                 ctx.restore();
@@ -713,7 +711,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
 
         animationFrameId = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(animationFrameId);
-    }, [questState.isDialogueOpen, interactionMenu, isPaused, isSpiritualSenseActive]);
+    }, [questState.isDialogueOpen, interactionMenu, isPaused]);
 
     const { keysRef, mouseRef } = useGameInput(
         canvasRef, interactionMenu.isOpen || isPaused, null, null,
@@ -732,10 +730,17 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             );
 
             if (consoleEntity) {
+                // Toggle State
                 const newState = !consoleEntity.swordArrayActive;
                 consoleEntity.swordArrayActive = newState;
+
+                // Sync with Grand Plaza
                 const plaza = decorationsRef.current.find(d => d.buildingType === BuildingType.GRAND_PLAZA);
-                if (plaza) { plaza.swordArrayActive = newState; }
+                if (plaza) {
+                    plaza.swordArrayActive = newState;
+                }
+
+                // Feedback
                 if (newState) {
                     audioManager.playChargeReady();
                     addFloatingText("⚡ 剑阵 [激活] ⚡", consoleEntity.pos.x, consoleEntity.pos.y - 60, '#facc15', 2.0);
@@ -745,7 +750,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                     audioManager.playUiSelect();
                     addFloatingText("⚪ 剑阵 [休眠]", consoleEntity.pos.x, consoleEntity.pos.y - 60, '#94a3b8', 1.2);
                 }
-                return;
+                return; // Stop propagation
             }
 
             // --- 2. NPC / QUEST INTERACTION ---
@@ -770,18 +775,16 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             <div className="absolute top-4 left-4 bg-black/60 p-3 rounded-lg border border-slate-600 text-white flex flex-col gap-1 min-w-[120px] pointer-events-none">
                 <div className="flex items-center gap-2 text-lg font-mono font-bold text-amber-400"><Clock size={18} /> {currentTimeString}</div>
                 <div className="flex items-center justify-between text-xs text-slate-400"><span>{currentChineseTime}</span>{statsRef.current.weather === WeatherType.SUNNY ? <Sun size={12} /> : <Moon size={12} />}</div>
+                {/* Zoom Indicator */}
                 <div className="text-[10px] text-slate-500 mt-1 flex justify-between items-center border-t border-slate-700 pt-1">
-                    <span>ZOOM: {(zoomRef.current * 100).toFixed(0)}%</span>
-                    <span className="text-slate-600">[Y] Reset</span>
+                    <span className="flex items-center gap-1"><ZoomIn size={10} /> {(zoomUI * 100).toFixed(0)}%</span>
+                    <span className="text-slate-600 font-mono">[Y] Reset</span>
                 </div>
             </div>
 
             <div className="absolute top-4 left-36 flex gap-2 pointer-events-auto">
                 <button onClick={handleManualSave} className="bg-black/60 p-2 rounded-lg border border-slate-600 text-slate-300 hover:text-green-400 hover:border-green-500 transition-colors" title="手动保存"><Save size={18} /></button>
                 <button onClick={handleClearSave} className="bg-black/60 p-2 rounded-lg border border-slate-600 text-slate-300 hover:text-red-400 hover:border-red-500 transition-colors" title="删除存档 (重置)"><Trash2 size={18} /></button>
-                <div className={`p-2 rounded-lg border flex items-center gap-1 transition-colors ${isSpiritualSenseActive ? 'bg-indigo-900 border-indigo-500 text-indigo-300' : 'bg-black/60 border-slate-600 text-slate-500'}`} title="神识 (按住 Space)">
-                    <Eye size={18} /> <span className="text-xs font-bold">神识</span>
-                </div>
             </div>
 
             <div className="absolute top-4 right-80 pointer-events-auto">

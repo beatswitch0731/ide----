@@ -160,6 +160,7 @@ export const MAGE_EVOLUTIONS: Upgrade[] = [
   { id: 'talisman_storm', name: '符箓风暴', description: '【专属】符咒命中后分裂为 3 个小符咒继续追踪。', rarity: 'LEGENDARY', icon: 'copy', classSpecific: CharacterClass.MAGE, maxStacks: 1, apply: (m) => m.talismanStorm = true },
   { id: 'event_horizon', name: '视界', description: '【专属】万象天引核心每秒对非BOSS敌人造成行处决。', rarity: 'LEGENDARY', icon: 'skull', classSpecific: CharacterClass.MAGE, maxStacks: 1, apply: (m) => m.eventHorizon = true },
   { id: 'yin_yang_balance', name: '阴阳调和', description: '【专属】神罗天征和万象天引冷却共享但减少 50%，技能效果提升 50%。', rarity: 'LEGENDARY', icon: 'balance', classSpecific: CharacterClass.MAGE, maxStacks: 1, apply: (m) => m.yinYangBalance = true },
+  { id: 'essence_grasp', name: '星灵之握', description: '【专属】星落虚空印第二阶段会将周围敌人强行吸附至中心，并造成 560% 伤害。', rarity: 'LEGENDARY', icon: 'magnet', classSpecific: CharacterClass.MAGE, maxStacks: 1, apply: (m) => m.essenceGrasp = true },
 ];
 
 export const ALL_UPGRADES = [...SHARED_UPGRADES, ...GUNNER_UPGRADES, ...SAMURAI_UPGRADES, ...MAGE_UPGRADES];
@@ -167,15 +168,15 @@ export const ALL_UPGRADES = [...SHARED_UPGRADES, ...GUNNER_UPGRADES, ...SAMURAI_
 // --- SPRITE PALETTES ---
 export const SPRITE_PALETTES = {
   MAGE: {
-    OUTLINE: '#2e1065', // Dark Purple
-    ROBE_DARK: '#4c1d95',
-    ROBE_BASE: '#7e22ce',
-    ROBE_LIGHT: '#a855f7',
+    OUTLINE: '#1e3a8a', // Deep Blue Outline
+    ROBE_DARK: '#172554', // Darker Blue
+    ROBE_BASE: '#1d4ed8', // Royal Blue
+    ROBE_LIGHT: '#60a5fa', // Sky Blue
     SKIN: '#ffe4c4',
-    HAIR_DARK: '#1e293b', // Black ink hair
+    HAIR_DARK: '#0f172a', // Ink Black
     HAIR_LIGHT: '#334155',
-    ACCENT: '#facc15', // Gold Talismans
-    RUNE: '#000000' // Ink Runes
+    ACCENT: '#fbbf24', // Gold Talismans
+    RUNE: '#ef4444' // Cinnabar Red Runes
   },
   SAMURAI: {
     OUTLINE: '#022c22',
