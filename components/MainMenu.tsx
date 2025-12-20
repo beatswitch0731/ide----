@@ -36,28 +36,29 @@ const CLASSES = [
 
 const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
   const [activeClass, setActiveClass] = useState<CharacterClass | null>(null);
+  /* --- NEW STATE For Feature Guide --- */
+  const [showGuide, setShowGuide] = useState(false);
 
   return (
     <div className="relative w-full h-screen bg-[#f2f0e6] overflow-hidden flex font-serif select-none">
-      
-      {/* --- Noise Texture Overlay --- */}
-      <div className="absolute inset-0 opacity-10 pointer-events-none z-0 mix-blend-multiply" 
-           style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")` }}>
+
+      {/* ... (Background Filters remain same) ... */}
+      <div className="absolute inset-0 opacity-10 pointer-events-none z-0 mix-blend-multiply"
+        style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")` }}>
       </div>
 
-      {/* --- Decorative Background Ink --- */}
       <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[80vh] bg-gradient-to-br from-slate-200 to-transparent rounded-full blur-[100px] opacity-40 pointer-events-none"></div>
       <div className="absolute bottom-[-10%] right-[10%] w-[40vw] h-[60vh] bg-gradient-to-tl from-slate-300 to-transparent rounded-full blur-[120px] opacity-30 pointer-events-none"></div>
 
       {/* --- MAIN CONTENT CONTAINER --- */}
-      <div className="relative z-10 w-full h-full flex flex-row-reverse p-8 md:p-16 items-center">
-        
-        {/* --- 1. RIGHT: CLASS SELECTION (BAMBOO SLIPS) --- */}
+      <div className={`relative z-10 w-full h-full flex flex-row-reverse p-8 md:p-16 items-center transition-all duration-500 ${showGuide ? 'blur-sm scale-95 opacity-50' : ''}`}>
+
+        {/* --- 1. RIGHT: CLASS SELECTION --- */}
         <div className="flex flex-row-reverse gap-4 h-full items-center ml-12">
           {CLASSES.map((c) => {
             const isActive = activeClass === c.id;
             return (
-              <div 
+              <div
                 key={c.id}
                 onClick={() => setActiveClass(c.id)}
                 className={`
@@ -66,27 +67,20 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                   ${isActive ? 'bg-slate-900 text-[#f2f0e6] shadow-2xl scale-105 border-transparent' : 'bg-transparent hover:bg-slate-800/5 hover:border-slate-800/60'}
                 `}
               >
-                {/* Ink Bloom Animation Background */}
                 <div className={`
                     absolute inset-0 bg-slate-900 transition-transform duration-700 ease-in-out origin-top
                     ${isActive ? 'scale-y-100' : 'scale-y-0 group-hover:scale-y-100'}
                 `}></div>
 
-                {/* Content */}
                 <div className="relative z-10 flex flex-col items-center h-full">
-                  {/* Top Icon */}
                   <div className={`mb-8 transition-colors duration-300 ${isActive ? 'text-[#b91c1c]' : 'text-slate-800 group-hover:text-[#f2f0e6]'}`}>
                     <c.icon size={24} strokeWidth={1.5} />
                   </div>
-
-                  {/* Vertical Text Name */}
                   <div className="flex-1 flex items-center justify-center writing-vertical-rl text-3xl font-black tracking-[0.5em]" style={{ fontFamily: '"Noto Serif SC", serif' }}>
                     <span className={`transition-colors duration-300 ${isActive ? 'text-[#f2f0e6]' : 'text-slate-900 group-hover:text-[#f2f0e6]'}`}>
                       {c.name}
                     </span>
                   </div>
-
-                  {/* Bottom Seal Placeholder */}
                   <div className="mt-8 w-8 h-8 border border-current opacity-30 rotate-45 flex items-center justify-center text-[10px]">
                     {c.sub.substring(0, 1)}
                   </div>
@@ -96,12 +90,10 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
           })}
         </div>
 
-        {/* --- 2. CENTER: DETAILS & MODE SELECTION (Appears when active) --- */}
+        {/* --- 2. CENTER: DETAILS --- */}
         <div className="flex-1 h-[70vh] flex flex-col justify-center items-end pr-12 transition-all duration-500">
           {activeClass ? (
             <div className="flex flex-row-reverse items-start animate-in slide-in-from-right-8 fade-in duration-700">
-              
-              {/* Class Detail Text (Vertical) */}
               <div className="h-[50vh] border-r border-slate-300 px-8 flex flex-col items-center justify-start writing-vertical-rl">
                 <h2 className="text-4xl font-black text-slate-800 tracking-widest mb-8">{CLASSES.find(c => c.id === activeClass)?.name}</h2>
                 <p className="text-lg text-slate-600 tracking-wider leading-loose font-medium">
@@ -112,9 +104,7 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                 </div>
               </div>
 
-              {/* Mode Selection (Red Seals) */}
               <div className="mr-16 flex flex-col gap-12 mt-12">
-                {/* COMBAT MODE SEAL */}
                 <div className="group relative cursor-pointer" onClick={() => onSelectClass(activeClass, GameMode.ROGUE)}>
                   <div className="w-24 h-24 border-4 border-[#b91c1c] rounded-sm flex items-center justify-center transform rotate-3 transition-transform duration-300 group-hover:rotate-0 group-hover:scale-110 bg-[#f2f0e6]">
                     <div className="absolute inset-1 border border-[#b91c1c] opacity-50"></div>
@@ -125,7 +115,6 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                   </div>
                 </div>
 
-                {/* STORY MODE SEAL */}
                 <div className="group relative cursor-pointer" onClick={() => onSelectClass(activeClass, GameMode.STORY)}>
                   <div className="w-24 h-24 border-4 border-[#b91c1c] rounded-full flex items-center justify-center transform -rotate-3 transition-transform duration-300 group-hover:rotate-0 group-hover:scale-110 bg-[#f2f0e6]">
                     <div className="absolute inset-1 border border-[#b91c1c] rounded-full opacity-50"></div>
@@ -135,15 +124,13 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                     江湖绘卷
                   </div>
                 </div>
-                
+
                 <div className="mt-8 text-right text-xs text-slate-400 writing-vertical-rl h-24 tracking-widest opacity-60">
-                   请选取印章以开始
+                  请选取印章以开始
                 </div>
               </div>
-
             </div>
           ) : (
-            /* Empty State Hint */
             <div className="flex items-center h-full opacity-30 writing-vertical-rl text-slate-500 tracking-[1em] font-bold text-sm animate-pulse">
               请 选 择 侠 客
             </div>
@@ -152,29 +139,121 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
 
         {/* --- 3. LEFT: MAIN TITLE --- */}
         <div className="h-full flex flex-col justify-between py-12 border-r border-slate-300/50 pr-8 mr-auto">
-          {/* Top Seal */}
           <div className="w-10 h-10 border-2 border-[#b91c1c] p-1 rotate-12 opacity-80">
-             <div className="w-full h-full bg-[#b91c1c] text-[#f2f0e6] flex items-center justify-center font-black text-xs leading-none">
-                独<br/>行
-             </div>
+            <div className="w-full h-full bg-[#b91c1c] text-[#f2f0e6] flex items-center justify-center font-black text-xs leading-none">
+              独<br />行
+            </div>
           </div>
 
-          {/* Main Title */}
           <div className="flex-1 flex items-center writing-vertical-rl">
-             <h1 className="text-8xl font-black text-slate-900 tracking-[0.2em] leading-none drop-shadow-sm" style={{ fontFamily: '"Noto Serif SC", serif' }}>
-               天涯<span className="text-[#b91c1c]">·</span>过客
-             </h1>
+            <h1 className="text-8xl font-black text-slate-900 tracking-[0.2em] leading-none drop-shadow-sm" style={{ fontFamily: '"Noto Serif SC", serif' }}>
+              天涯<span className="text-[#b91c1c]">·</span>过客
+            </h1>
           </div>
 
-          {/* Footer Info */}
-          <div className="writing-vertical-rl text-[10px] text-slate-400 tracking-widest flex items-center gap-4">
-             <span>VER 2.0.0</span>
-             <span className="h-12 w-[1px] bg-slate-300"></span>
-             <span>POWERED BY GEMINI</span>
+          <div className="flex flex-col gap-6">
+            {/* NEW: Guide Button */}
+            <button
+              onClick={() => setShowGuide(true)}
+              className="group flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity duration-300"
+            >
+              <div className="p-2 border border-slate-400 rounded-full group-hover:border-[#b91c1c] group-hover:text-[#b91c1c] transition-colors">
+                <Scroll size={16} />
+              </div>
+              <span className="writing-vertical-rl text-xs text-slate-500 font-bold tracking-widest group-hover:text-[#b91c1c] transition-colors">
+                江湖指引
+              </span>
+            </button>
+
+            <div className="writing-vertical-rl text-[10px] text-slate-400 tracking-widest flex items-center gap-4 border-l border-slate-300 px-1">
+              <span>VER 2.0.0</span>
+              <span className="h-4 w-[1px] bg-slate-300"></span>
+              <span>POWERED BY GEMINI</span>
+            </div>
           </div>
         </div>
 
       </div>
+
+      {/* --- FEATURE GUIDE OVERLAY --- */}
+      {showGuide && (
+        <div className="absolute inset-0 z-50 bg-slate-900/90 backdrop-blur-md flex items-center justify-center animate-in fade-in duration-300" onClick={() => setShowGuide(false)}>
+          <div className="max-w-6xl w-full p-8 grid grid-cols-1 md:grid-cols-3 gap-8" onClick={(e) => e.stopPropagation()}>
+
+            {/* HEADLINE */}
+            <div className="md:col-span-3 text-center mb-8 animate-in slide-in-from-top-4 duration-500">
+              <h2 className="text-5xl font-black text-[#eaddcf] tracking-[0.5em] mb-4" style={{ fontFamily: '"Noto Serif SC", serif' }}>
+                江 湖 秘 录
+              </h2>
+              <p className="text-slate-400 tracking-widest uppercase text-sm">System Features Overview</p>
+            </div>
+
+            {/* CARD 1: COMBAT */}
+            <div className="bg-[#eaddcf] p-1 rounded-sm shadow-2xl transform hover:scale-105 transition-transform duration-300 animate-in slide-in-from-bottom-8 duration-500 delay-100 cursor-default group">
+              <div className="border border-[#78350f]/30 p-6 h-full flex flex-col items-center text-center relative overflow-hidden">
+                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                  <Sword size={120} className="text-[#78350f]" />
+                </div>
+                <div className="w-16 h-16 bg-[#78350f] text-[#eaddcf] flex items-center justify-center rounded-full mb-6 shadow-lg">
+                  <Sword size={32} />
+                </div>
+                <h3 className="text-2xl font-black text-slate-900 mb-4 tracking-widest">极致杀伐</h3>
+                <p className="text-slate-600 text-sm leading-relaxed font-serif">
+                  三大流派 <b>剑宗、神机、玄门</b> 各具特色。<br />
+                  体验满屏弹幕的 Roguelike 割草快感。<br />
+                  无限构筑，百种词条，决战巨型 Boss。
+                </p>
+              </div>
+            </div>
+
+            {/* CARD 2: WORLD */}
+            <div className="bg-[#eaddcf] p-1 rounded-sm shadow-2xl transform hover:scale-105 transition-transform duration-300 animate-in slide-in-from-bottom-8 duration-500 delay-200 cursor-default group">
+              <div className="border border-indigo-900/30 p-6 h-full flex flex-col items-center text-center relative overflow-hidden">
+                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                  <Wind size={120} className="text-indigo-900" />
+                </div>
+                <div className="w-16 h-16 bg-indigo-900 text-[#eaddcf] flex items-center justify-center rounded-full mb-6 shadow-lg">
+                  <Wind size={32} />
+                </div>
+                <h3 className="text-2xl font-black text-slate-900 mb-4 tracking-widest">动态江湖</h3>
+                <p className="text-slate-600 text-sm leading-relaxed font-serif">
+                  独创 <b>2.5D 伪透视</b> 渲染引擎。<br />
+                  沉浸于 <b>血月、霓虹夜、迷雾</b> 等动态天气。<br />
+                  AI 生成的任务简报，每次皆是新故事。
+                </p>
+              </div>
+            </div>
+
+            {/* CARD 3: AUDIO */}
+            <div className="bg-[#eaddcf] p-1 rounded-sm shadow-2xl transform hover:scale-105 transition-transform duration-300 animate-in slide-in-from-bottom-8 duration-500 delay-300 cursor-default group">
+              <div className="border border-emerald-900/30 p-6 h-full flex flex-col items-center text-center relative overflow-hidden">
+                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                  <Scroll size={120} className="text-emerald-900" />
+                </div>
+                <div className="w-16 h-16 bg-emerald-900 text-[#eaddcf] flex items-center justify-center rounded-full mb-6 shadow-lg">
+                  <Scroll size={32} />
+                </div>
+                <h3 className="text-2xl font-black text-slate-900 mb-4 tracking-widest">听觉盛宴</h3>
+                <p className="text-slate-600 text-sm leading-relaxed font-serif">
+                  <b>五声调式</b> 程序化生成背景音乐。<br />
+                  支持 <b>导入本地 MP3</b>，打造专属 BGM 列表。<br />
+                  ASMR 级环境音效，风吹草动皆真实。
+                </p>
+              </div>
+            </div>
+
+            <div className="md:col-span-3 flex justify-center mt-8 animate-in fade-in duration-700 delay-500">
+              <button
+                onClick={() => setShowGuide(false)}
+                className="px-12 py-3 bg-[#b91c1c] text-[#eaddcf] font-bold tracking-[0.2em] hover:bg-[#991b1b] transition-colors shadow-lg rounded-sm"
+              >
+                阅毕，踏上征程
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };

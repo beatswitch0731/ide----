@@ -1,49 +1,50 @@
 
 export interface Vector2 {
-  x: number;
-  y: number;
+    x: number;
+    y: number;
 }
 
 export enum GameMode {
-  ROGUE = 'ROGUE',
-  STORY = 'STORY'
+    ROGUE = 'ROGUE',
+    STORY = 'STORY'
 }
 
 export enum CharacterClass {
-  SAMURAI = 'SAMURAI',
-  GUNNER = 'GUNNER',
-  MAGE = 'MAGE'
+    SAMURAI = 'SAMURAI',
+    GUNNER = 'GUNNER',
+    MAGE = 'MAGE'
 }
 
 export enum WeatherType {
-  SUNNY = 'SUNNY',
-  RAIN = 'RAIN',
-  NEON_NIGHT = 'NEON_NIGHT',
-  BLOOD_MOON = 'BLOOD_MOON'
+    SUNNY = 'SUNNY',
+    RAIN = 'RAIN',
+    NEON_NIGHT = 'NEON_NIGHT',
+    BLOOD_MOON = 'BLOOD_MOON',
+    FOG = 'FOG'
 }
 
 export enum MapType {
-  GRASSLAND = 'GRASSLAND',
-  ICE_WORLD = 'ICE_WORLD'
+    GRASSLAND = 'GRASSLAND',
+    ICE_WORLD = 'ICE_WORLD'
 }
 
 export enum TileType {
-  GRASS = 'GRASS',
-  WATER = 'WATER',
-  MOUNTAIN = 'MOUNTAIN',
-  SNOW = 'SNOW',
-  ICE = 'ICE',
-  SAND = 'SAND',
-  // New Tiles for Structure
-  DIRT_PATH = 'DIRT_PATH',
-  STONE_FLOOR = 'STONE_FLOOR',
-  WOOD_FLOOR = 'WOOD_FLOOR'
+    GRASS = 'GRASS',
+    WATER = 'WATER',
+    MOUNTAIN = 'MOUNTAIN',
+    SNOW = 'SNOW',
+    ICE = 'ICE',
+    SAND = 'SAND',
+    // New Tiles for Structure
+    DIRT_PATH = 'DIRT_PATH',
+    STONE_FLOOR = 'STONE_FLOOR',
+    WOOD_FLOOR = 'WOOD_FLOOR'
 }
 
 export enum ItemType {
-  HEALTH_POTION = 'HEALTH_POTION',
-  XP_CRYSTAL = 'XP_CRYSTAL',
-  COOLDOWN_ORB = 'COOLDOWN_ORB'
+    HEALTH_POTION = 'HEALTH_POTION',
+    XP_CRYSTAL = 'XP_CRYSTAL',
+    COOLDOWN_ORB = 'COOLDOWN_ORB'
 }
 
 export enum DecorationType {
@@ -52,7 +53,9 @@ export enum DecorationType {
     PEBBLE = 'PEBBLE',
     ROCK = 'ROCK',
     GRASS_TUFT = 'GRASS_TUFT',
-    BOSS_ALTAR = 'BOSS_ALTAR', 
+    BERRY_BUSH = 'BERRY_BUSH', // [NEW] 浆果丛
+    ROSE_BUSH = 'ROSE_BUSH',   // [NEW] 玫瑰丛
+    BOSS_ALTAR = 'BOSS_ALTAR',
     DOCK = 'DOCK',
     ICE_CRYSTAL = 'ICE_CRYSTAL',
     RUIN_PILLAR = 'RUIN_PILLAR',
@@ -62,13 +65,15 @@ export enum DecorationType {
     LANTERN_POLE = 'LANTERN_POLE',
     FENCE = 'FENCE',
     // Special Interactive Props
-    SPIRIT_CONSOLE = 'SPIRIT_CONSOLE'
+    SPIRIT_CONSOLE = 'SPIRIT_CONSOLE',
+    CORRUPTED_HEART = 'CORRUPTED_HEART' // New Boss Trigger
 }
 
 export enum TreeType {
     OAK = 'OAK',     // Standard round tree
     PINE = 'PINE',   // Pointy, darker
-    WILLOW = 'WILLOW' // Drooping, near water
+    WILLOW = 'WILLOW', // Drooping, near water
+    GINKGO = 'GINKGO' // [NEW] Golden fan-shaped leaves
 }
 
 export enum BuildingType {
@@ -79,20 +84,24 @@ export enum BuildingType {
     GATE = 'GATE',
     GRAND_DOCK = 'GRAND_DOCK',
     GRAND_PLAZA = 'GRAND_PLAZA',
-    LIBRARY = 'LIBRARY'
+    LIBRARY = 'LIBRARY',
+    FISHERMAN_HUT = 'FISHERMAN_HUT',
+    GUARDIAN_STATUE = 'GUARDIAN_STATUE',
+    ANCIENT_RUINS = 'ANCIENT_RUINS',
+    WINDMILL = 'WINDMILL'
 }
 
 export enum ShrineType {
-    BLOOD = 'BLOOD',   
-    HEAL = 'HEAL',     
-    GAMBLE = 'GAMBLE', 
+    BLOOD = 'BLOOD',
+    HEAL = 'HEAL',
+    GAMBLE = 'GAMBLE',
     COOLDOWN = 'COOLDOWN',
     LEGENDARY = 'LEGENDARY'
 }
 
 export enum PropType {
-    BARREL = 'BARREL', 
-    CHEST = 'CHEST'    
+    BARREL = 'BARREL',
+    CHEST = 'CHEST'
 }
 
 export enum BossState {
@@ -105,7 +114,28 @@ export enum BossState {
 export enum BossType {
     SHOGUN = 'SHOGUN',
     CONSTRUCT = 'CONSTRUCT',
+    TOXIC_TITAN = 'TOXIC_TITAN',
     NONE = 'NONE'
+}
+
+// --- BOSS TRIGGER & NARRATIVE TYPES ---
+
+export enum BossTriggerState {
+    IDLE = 'IDLE',       // Dormant, waiting for player discovery
+    ACTIVE = 'ACTIVE',   // Player is nearby, heartbeat sound plays
+    DISTURBED = 'DISTURBED', // Player has attacked/interacted, spawning mobs/effects
+    CRITICAL = 'CRITICAL', // About to pop, slow motion
+    TRIGGERED = 'TRIGGERED' // Boss spawned
+}
+
+export interface NarrativeEvent {
+    id: string;
+    text: string;
+    speakerName: string; // e.g., "Unknown", "Samurai"
+    speakerType: 'PLAYER' | 'BOSS' | 'SYSTEM';
+    duration: number;
+    color?: string;
+    priority: number; // Higher overrides lower
 }
 
 export enum GameEventType {
@@ -181,25 +211,25 @@ export interface Decoration {
 }
 
 export interface Skill {
-  id: string;
-  name: string;
-  description: string;
-  cooldown: number;
-  unlockLevel: number;
-  icon: string;
+    id: string;
+    name: string;
+    description: string;
+    cooldown: number;
+    unlockLevel: number;
+    icon: string;
 }
 
 export interface PlayerStats {
-  maxHp: number;
-  speed: number;
-  damage: number;
-  fireRate: number;
-  range: number;
-  cooldown: number;
-  skillName: string;
-  description: string;
-  color: string;
-  skills: Skill[];
+    maxHp: number;
+    speed: number;
+    damage: number;
+    fireRate: number;
+    range: number;
+    cooldown: number;
+    skillName: string;
+    description: string;
+    color: string;
+    skills: Skill[];
 }
 
 export interface PlayerModifiers {
@@ -228,31 +258,38 @@ export interface PlayerModifiers {
     windEndures?: boolean;
     inkTrail?: boolean;
     dragonFury?: boolean;
+    // Xuanmen (Mage) Modifiers
+    paperDoll?: boolean;
+    crushingGravity?: boolean;
+    starShatterer?: boolean;
+    talismanStorm?: boolean;
+    eventHorizon?: boolean;
+    yinYangBalance?: boolean;
 }
 
 export interface Upgrade {
-  id: string;
-  name: string;
-  description: string;
-  rarity: 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
-  icon: string;
-  apply: (modifiers: any) => void;
-  classSpecific?: CharacterClass;
-  prerequisite?: string;
-  maxStacks?: number;
-  stat?: string;
+    id: string;
+    name: string;
+    description: string;
+    rarity: 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
+    icon: string;
+    apply: (modifiers: any) => void;
+    classSpecific?: CharacterClass;
+    prerequisite?: string;
+    maxStacks?: number;
+    stat?: string;
 }
 
 export interface FloatingText {
-  id: string;
-  text: string;
-  x: number;
-  y: number;
-  color: string;
-  life: number;
-  maxLife: number;
-  velocity: Vector2;
-  size?: number;
+    id: string;
+    text: string;
+    x: number;
+    y: number;
+    color: string;
+    life: number;
+    maxLife: number;
+    velocity: Vector2;
+    size?: number;
 }
 
 export interface GameState {
@@ -282,143 +319,174 @@ export interface GameState {
 
 export type SwordState = 'ORBIT' | 'ATTACKING' | 'RETURNING';
 
+// Xuanmen Skill State Machine
+export interface SkillState {
+    skillId: string;
+    state: 'IDLE' | 'CHARGING' | 'AIMING' | 'CASTING';
+    chargeStartTime?: number;
+    targetPos?: Vector2;
+    lastFireTime?: number; // For S1 interval firing
+}
+
+
 export interface Entity {
-  id: string;
-  type: 'player' | 'enemy' | 'projectile' | 'particle' | 'item' | 'tree' | 'boat' | 'portal' | 'shrine' | 'prop' | 'npc'; 
-  
-  pos: Vector2;
-  velocity: Vector2;
-  radius: number;
-  color: string;
-  hp: number;
-  maxHp: number;
+    id: string;
+    type: 'player' | 'enemy' | 'projectile' | 'particle' | 'item' | 'tree' | 'boat' | 'portal' | 'shrine' | 'prop' | 'npc';
 
-  // New Simulation Props
-  tags?: EntityTag[];
-  ownerId?: string; // ID of NPC who owns this item
-  inventory?: string[]; // Item IDs
-  currentActivity?: NPCActivity;
-  schedule?: ScheduleItem[];
-  path?: Vector2[]; // For navigation
+    pos: Vector2;
+    velocity: Vector2;
+    radius: number;
+    color: string;
+    hp: number;
+    maxHp: number;
 
-  enemyType?: 'CHASER' | 'SHOOTER' | 'TANK' | 'BOSS_GRASS' | 'BOSS_ICE' | 'ICE_SLIME' | 'YETI'; 
-  bossType?: BossType; 
-  bossState?: BossState;
-  
-  subtype?: DecorationType; 
-  // For building entities
-  buildingType?: BuildingType;
-  width?: number;
-  height?: number;
-  treeType?: TreeType; // NEW
-  renderPass?: 'FLOOR' | 'OBJECTS' | 'ROOF'; // NEW: For multi-pass rendering
-  sortY?: number; // NEW: For forced Y-sorting override
-  
-  // Interactive Props
-  swordArrayActive?: boolean; // Control state for Grand Plaza and Spirit Console
+    // New Simulation Props
+    tags?: EntityTag[];
+    ownerId?: string; // ID of NPC who owns this item
+    inventory?: string[]; // Item IDs
+    currentActivity?: NPCActivity;
+    schedule?: ScheduleItem[];
+    path?: Vector2[]; // For navigation
 
-  owner?: 'player' | 'enemy';
-  shrineType?: ShrineType;
-  shrineUsed?: boolean;
-  
-  propType?: PropType;
-  propActive?: boolean;
+    enemyType?: 'CHASER' | 'SHOOTER' | 'TANK' | 'ICE_SLIME' | 'YETI' | 'BOSS_GRASS' | 'BOSS_ICE' | 'ELITE_KNIGHT';
+    bossType?: BossType;
+    bossState?: BossState;
 
-  npcName?: string;
-  npcDialogueId?: string;
-  isQuestObjective?: boolean;
-  visualType?: 'BASIC' | 'SHOOTER' | 'TANK' | 'BOSS';
+    subtype?: DecorationType;
+    // For building entities
+    buildingType?: BuildingType;
+    width?: number;
+    height?: number;
+    treeType?: TreeType; // NEW
+    renderPass?: 'FLOOR' | 'OBJECTS' | 'ROOF'; // NEW: For multi-pass rendering
+    sortY?: number; // NEW: For forced Y-sorting override
 
-  isElite?: boolean;
-  eliteAffix?: 'SPEED' | 'TANK' | 'EXPLOSIVE';
-  
-  duration?: number;
-  maxDuration?: number;
-  rotation?: number;
-  rotationSpeed?: number;
-  alpha?: number;
-  facing?: number;
-  animFrame?: number;
-  attackAnim?: number;
-  maxAttackAnim?: number;
-  
-  chargeTimer?: number;
-  cooldowns?: Record<string, number>;
-  modifiers?: PlayerModifiers;
-  upgradeCounts?: Record<string, number>;
-  ammo?: number;
-  maxAmmo?: number;
-  reloading?: boolean;
-  reloadTimer?: number;
-  quickReloadBuffTimer?: number;
-  quickDrawStacks?: number;
-  comboStage?: number;
-  comboHitCount?: number;
-  buffs?: Record<string, number>;
-  vampiricCharges?: number;
-  funnelCooldowns?: number[];
-  isSkill2Charging?: boolean;
-  isIaidoCharged?: boolean;
-  windEnduresCounter?: number;
-  dashTimer?: number;
-  dashCooldownTimer?: number;
-  maxDashTimer?: number;
-  dashDir?: Vector2;
-  footstepTimer?: number;
-  stationaryTimer?: number;
-  
-  omnislash?: {
-      active: boolean;
-      count: number;
-      timer: number;
-      originalPos?: Vector2;
-  };
+    // Interactive Props
+    swordArrayActive?: boolean; // Control state for Grand Plaza and Spirit Console
 
-  swordAttackTimer?: number;
-  attackSpeedMult?: number;
-  isCharging?: boolean;
-  element?: ElementalType;
-  projectileType?: string;
-  particleType?: string;
-  leafType?: string;
-  trail?: Vector2[];
-  orbitAngle?: number;
-  orbitRadius?: number;
-  orbitSpeed?: number;
-  scale?: number;
-  hitList?: string[]; 
-  
-  ricochetsLeft?: number;
-  piercing?: boolean;
-  teslaDetonation?: boolean;
-  isFunnelShot?: boolean;
-  isInferno?: boolean;
-  
-  swordState?: SwordState;
-  targetEntityId?: string;
-  piercePhase?: number;
-  swordAttackDuration?: number;
+    owner?: 'player' | 'enemy';
+    shrineType?: ShrineType;
+    shrineUsed?: boolean;
 
-  z?: number;
-  zVelocity?: number;
-  itemType?: ItemType;
-  
-  onBoat?: boolean;
-  isSpecial?: boolean; 
-  onRealmBoat?: boolean; 
-  hitFlash?: number;
-  pullTimer?: number;
-  stunTimer?: number;
-  stunType?: string;
-  burnTimer?: number;
-  burnTickTimer?: number;
-  specialAttackTimer?: number;
-  damage?: number;
-  deathTimer?: number;
-  markedForDeath?: boolean; 
-  
-  // NPC Interaction Props (Runtime)
-  attitude?: 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE';
+    propType?: PropType;
+    propActive?: boolean;
+
+    npcName?: string;
+    npcDialogueId?: string;
+    isQuestObjective?: boolean;
+    visualType?: 'BASIC' | 'SHOOTER' | 'TANK' | 'BOSS';
+
+    isElite?: boolean;
+    eliteAffix?: 'SPEED' | 'TANK' | 'EXPLOSIVE';
+
+    duration?: number;
+    maxDuration?: number;
+    rotation?: number;
+    rotationSpeed?: number;
+    alpha?: number;
+    facing?: number;
+    animFrame?: number;
+    attackAnim?: number;
+    maxAttackAnim?: number;
+
+    chargeTimer?: number;
+    cooldowns?: Record<string, number>;
+    modifiers?: PlayerModifiers;
+    upgradeCounts?: Record<string, number>;
+    ammo?: number;
+    maxAmmo?: number;
+    reloading?: boolean;
+    reloadTimer?: number;
+    quickReloadBuffTimer?: number;
+    quickDrawStacks?: number;
+    comboStage?: number;
+    comboHitCount?: number;
+    buffs?: Record<string, number>;
+    vampiricCharges?: number;
+    funnelCooldowns?: number[];
+    isSkill2Charging?: boolean;
+    isIaidoCharged?: boolean;
+    windEnduresCounter?: number;
+    dashTimer?: number;
+    dashCooldownTimer?: number;
+    maxDashTimer?: number;
+    dashDir?: Vector2;
+    footstepTimer?: number;
+    stationaryTimer?: number;
+
+    omnislash?: {
+        active: boolean;
+        count: number;
+        timer: number;
+        originalPos?: Vector2;
+    };
+
+    swordAttackTimer?: number;
+    attackSpeedMult?: number;
+    isCharging?: boolean;
+    element?: ElementalType;
+    projectileType?: string;
+    particleType?: string;
+    leafType?: string;
+    trail?: Vector2[];
+    orbitAngle?: number;
+    orbitRadius?: number;
+    orbitSpeed?: number;
+    targetOrbitAngle?: number; // Target angle for sword orbit animation
+    scale?: number;
+    hitList?: string[];
+
+    ricochetsLeft?: number;
+    piercing?: boolean;
+    teslaDetonation?: boolean;
+    isFunnelShot?: boolean;
+    isInferno?: boolean;
+
+    swordState?: SwordState;
+    targetEntityId?: string;
+    piercePhase?: number;
+    swordAttackDuration?: number;
+
+    z?: number;
+    zVelocity?: number;
+    itemType?: ItemType;
+
+    onBoat?: boolean;
+    isSpecial?: boolean;
+    onRealmBoat?: boolean;
+    hitFlash?: number;
+    pullTimer?: number;
+    stunTimer?: number;
+    stunType?: string;
+    burnTimer?: number;
+    burnTickTimer?: number;
+    specialAttackTimer?: number;
+    damage?: number;
+    deathTimer?: number;
+    deathProcessed?: boolean; // Guard to prevent duplicate boss death callbacks
+    markedForDeath?: boolean;
+
+    // Xuanmen Properties
+    homing?: boolean; // For Spirit Talisman
+    swayPhase?: number; // For weaving motion
+    turnRate?: number; // For steering strength
+    chibakuState?: 'PULL' | 'SEAL' | 'EXPLODE'; // For Chibaku Tensei State Machine
+
+    // Enhanced Xuanmen Properties
+    skillState?: SkillState; // For Charge/Aim skills (S1, S2)
+    markedByXuanmen?: boolean; // S1: Soul-Fixing Mark
+    talismanStacks?: number; // S1: Stack count for damage scaling
+    s2TargetPos?: Vector2; // S2: Aiming reticle position
+
+    // Boss Trigger Props
+    bossTriggerState?: BossTriggerState;
+    relatedBossType?: BossType;
+    triggerHealth?: number; // For breakable trigger objects
+    triggerMaxHealth?: number;
+    bossSpawnScheduled?: boolean; // Prevent multiple boss spawns
+
+    // NPC Interaction Props (Runtime)
+    attitude?: 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE';
 }
 
 // --- STORY MODE TYPES ---
@@ -427,9 +495,9 @@ export interface StoryRegion {
     id: string;
     name: string;
     description: string;
-    factionInfluence: string; 
-    environment: string; 
-    type?: MapType; 
+    factionInfluence: string;
+    environment: string;
+    type?: MapType;
 }
 
 export interface StoryNPC extends Omit<Entity, 'id' | 'type' | 'pos' | 'velocity' | 'radius' | 'hp' | 'maxHp' | 'color'> {
@@ -439,42 +507,42 @@ export interface StoryNPC extends Omit<Entity, 'id' | 'type' | 'pos' | 'velocity
     description: string;
     faction: string;
     attitude: 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE';
-    factionQuests?: string[]; 
-    visualType?: 'BASIC' | 'SHOOTER' | 'TANK' | 'BOSS'; 
-    defaultPos?: Vector2; 
-    color?: string; 
+    factionQuests?: string[];
+    visualType?: 'BASIC' | 'SHOOTER' | 'TANK' | 'BOSS';
+    defaultPos?: Vector2;
+    color?: string;
     schedule?: ScheduleItem[]; // Added Schedule
 }
 
 export interface DialogueLine {
-    speaker: string; 
+    speaker: string;
     text: string;
     emotion?: 'neutral' | 'angry' | 'happy' | 'combat';
 }
 
 export interface StoryLogEntry {
     id: string;
-    speaker: string; 
+    speaker: string;
     text: string;
     timestamp: number;
     type: 'NARRATIVE' | 'DIALOGUE' | 'ACTION';
 }
 
 export interface PlayerProfile {
-    faction: string; 
-    rank: string; 
-    reputation: Record<string, number>; 
-    skills: string[]; 
+    faction: string;
+    rank: string;
+    reputation: Record<string, number>;
+    skills: string[];
 }
 
 export interface StoryState {
     currentRegion: StoryRegion;
     visibleNPCs: StoryNPC[];
-    activeScript: DialogueLine[]; 
-    scriptIndex: number; 
+    activeScript: DialogueLine[];
+    scriptIndex: number;
     narrativeLog: StoryLogEntry[];
-    playerStatus: string; 
-    playerProfile: PlayerProfile; 
+    playerStatus: string;
+    playerProfile: PlayerProfile;
     turn: number;
     isGenerating: boolean;
     // New: World State for Story
@@ -483,11 +551,11 @@ export interface StoryState {
 
 export interface QuestObjective {
     type: 'TALK' | 'KILL' | 'GOTO';
-    targetId: string; 
+    targetId: string;
     targetName?: string;
     count?: number;
     current?: number;
-    location?: Vector2; 
+    location?: Vector2;
 }
 
 export interface QuestStep {
@@ -495,8 +563,8 @@ export interface QuestStep {
     title: string;
     description: string;
     objective: QuestObjective;
-    startDialogue?: DialogueLine[]; 
-    endDialogue?: DialogueLine[];   
+    startDialogue?: DialogueLine[];
+    endDialogue?: DialogueLine[];
     nextStepId?: string | null;
 }
 

@@ -5,11 +5,12 @@ export interface BossConfig {
     type: BossType;
     name: string;
     title: string;
-    hpMultiplier: number; // Multiplied by level
+    quote: string;              // Boss 登场台词
+    hpMultiplier: number;       // Multiplied by level
     baseDamage: number;
     color: string;
     radius: number;
-    phases: number[]; // HP percentages to trigger phase changes
+    phases: number[];           // HP percentages to trigger phase changes
     themeColor: string;
     description: string;
 }
@@ -19,11 +20,12 @@ export const BOSS_DEFINITIONS: Record<BossType, BossConfig> = {
         type: BossType.SHOGUN,
         name: '腐朽将军',
         title: 'THE ROTTING SHOGUN',
+        quote: '尔等蝼蚁，竟敢踏入本将军之墓！',
         hpMultiplier: 3500,
         baseDamage: 40,
-        color: '#4a0404', // Deep blood red
+        color: '#4a0404',
         radius: 60,
-        phases: [0.5], // Phase 2 at 50% HP
+        phases: [0.5],
         themeColor: '#ef4444',
         description: '被遗忘的古代武士，其剑刃依旧渴望鲜血。'
     },
@@ -31,18 +33,33 @@ export const BOSS_DEFINITIONS: Record<BossType, BossConfig> = {
         type: BossType.CONSTRUCT,
         name: '极寒构造体',
         title: 'GLACIAL CONSTRUCT',
+        quote: '入侵者检测...启动歼灭程序...',
         hpMultiplier: 4500,
         baseDamage: 50,
-        color: '#bae6fd', // Ice blue
+        color: '#bae6fd',
         radius: 70,
-        phases: [0.6, 0.3], // Phases at 60% and 30%
+        phases: [0.6, 0.3],
         themeColor: '#0ea5e9',
         description: '守卫着永冻核心的史前机械。'
+    },
+    [BossType.TOXIC_TITAN]: {
+        type: BossType.TOXIC_TITAN,
+        name: '剧毒泰坦',
+        title: 'THE TOXIC TITAN',
+        quote: '感受万古的剧毒与愤怒吧！！',
+        hpMultiplier: 5000,
+        baseDamage: 60,
+        color: '#a855f7',
+        radius: 80,
+        phases: [0.5, 0.25],
+        themeColor: '#22c55e',
+        description: '被腐化之心唤醒的古老自然神灵。'
     },
     [BossType.NONE]: {
         type: BossType.NONE,
         name: 'Dummy',
         title: '',
+        quote: '',
         hpMultiplier: 1,
         baseDamage: 1,
         color: '#fff',

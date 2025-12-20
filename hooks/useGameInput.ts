@@ -16,7 +16,8 @@ export const useGameInput = (
   triggerSkill: (slot: number) => void,
   triggerDash: () => void,
   interact: () => void,
-  cameraRef: React.MutableRefObject<Vector2>
+  cameraRef: React.MutableRefObject<Vector2>,
+  releaseSkill?: (slot: number) => void // NEW: For Xuanmen Charge/Release skills
 ) => {
   const keysRef = useRef<Set<string>>(new Set());
   const mouseRef = useRef<Vector2>({ x: 0, y: 0 });
@@ -41,21 +42,29 @@ export const useGameInput = (
 
       if (e.key === '1') triggerSkill(0);
       if (e.key === '2') {
-         // Skill 2 logic is special for Samurai (Hold), handled in update loop via keysRef check
-         // But we trigger the initial press here for others or Samurai start
-         triggerSkill(1);
+        // Skill 2 logic is special for Samurai (Hold), handled in update loop via keysRef check
+        // But we trigger the initial press here for others or Samurai start
+        triggerSkill(1);
       }
       if (e.key === '3') triggerSkill(2);
       if (e.key === '4') triggerSkill(3);
       if (e.key === 'q' || e.key === 'Q') triggerSkill(3); // Bind Q to Ultimate
 
-      if (e.code === 'Space') triggerDash();
-      
+      // Dash on Shift key
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDash();
+
       // Support both E and F for interaction
       if (e.code === 'KeyE' || e.code === 'KeyF') interact();
     };
 
-    const handleKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.code);
+    const handleKeyUp = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.code);
+      // NEW: Xuanmen (MAGE) Skill Release
+      if (characterClass === 'MAGE' && releaseSkill) {
+        if (e.key === '1') releaseSkill(0);
+        if (e.key === '2') releaseSkill(1);
+      }
+    };
 
     const handleMouseMove = (e: MouseEvent) => {
       const rect = canvasRef.current?.getBoundingClientRect();

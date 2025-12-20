@@ -11,25 +11,30 @@ const isTileBlocking = (tile: TileType) => {
 // Check if a specific coordinate is safe to spawn on
 const isValidSpawn = (x: number, y: number, map: TileType[][] | undefined): boolean => {
     if (!map) return true; // Safety fallback
+    if (Number.isNaN(x) || Number.isNaN(y)) return false; // Prevent NaN crash
+
     const tileX = Math.floor(x / TILE_SIZE);
     const tileY = Math.floor(y / TILE_SIZE);
-    
+
     // Bounds check
     if (tileX < 0 || tileX >= MAP_WIDTH || tileY < 0 || tileY >= MAP_HEIGHT) return false;
-    
+
+    // Safety: Ensure row exists
+    if (!map[tileY]) return false;
+
     const tile = map[tileY][tileX];
     return !isTileBlocking(tile);
 };
 
 export const spawnEnemy = (
-    enemies: Entity[], 
-    player: Entity, 
-    stats: GameState, 
-    lastSpawnTime: number, 
+    enemies: Entity[],
+    player: Entity,
+    stats: GameState,
+    lastSpawnTime: number,
     now: number,
-    map?: TileType[][] 
+    map?: TileType[][]
 ): number => { // Returns new lastSpawnTime
-    
+
     // Spawn Rate logic
     const spawnRate = (1800 - (stats.wave * 20));
     if (now - lastSpawnTime < spawnRate) return lastSpawnTime;
@@ -38,7 +43,7 @@ export const spawnEnemy = (
     const playerX = player.pos.x;
     const playerY = player.pos.y;
     const spawnRadius = 800;
-    
+
     let x = 0;
     let y = 0;
     let validPosition = false;
@@ -50,7 +55,7 @@ export const spawnEnemy = (
         // Ensure spawn is within map bounds with buffer
         x = Math.max(100, Math.min(MAP_WIDTH * TILE_SIZE - 100, playerX + Math.cos(angle) * spawnRadius));
         y = Math.max(100, Math.min(MAP_HEIGHT * TILE_SIZE - 100, playerY + Math.sin(angle) * spawnRadius));
-        
+
         if (isValidSpawn(x, y, map)) {
             validPosition = true;
         }
@@ -90,7 +95,7 @@ export const spawnEnemy = (
         if (affixRoll < 0.33) eliteAffix = 'SPEED';
         else if (affixRoll < 0.66) eliteAffix = 'TANK';
         else eliteAffix = 'EXPLOSIVE';
-        
+
         if (eliteAffix === 'TANK') { hp *= 1.5; radius *= 1.3; }
         if (isElite) baseColor = eliteAffix === 'SPEED' ? '#3b82f6' : eliteAffix === 'EXPLOSIVE' ? '#ef4444' : '#facc15';
     }
@@ -118,11 +123,11 @@ export const spawnEnemy = (
 };
 
 export const spawnBoss = (
-    enemies: Entity[], 
-    player: Entity, 
-    stats: GameState, 
-    bossType: 'BOSS_GRASS' | 'BOSS_ICE', 
-    triggerShake: any, 
+    enemies: Entity[],
+    player: Entity,
+    stats: GameState,
+    bossType: 'BOSS_GRASS' | 'BOSS_ICE',
+    triggerShake: any,
     addFloatingText: any
 ) => {
     const name = bossType === 'BOSS_GRASS' ? '剧毒泰坦' : '极寒领主';
@@ -158,7 +163,7 @@ export const spawnBoss = (
 
 // AABB-based Repulsion: Pushes enemy away from the nearest point on a blocking tile
 const getObstacleRepulsion = (
-    pos: {x: number, y: number}, 
+    pos: { x: number, y: number },
     radius: number,
     map: TileType[][],
     decorations: Entity[]
@@ -167,12 +172,12 @@ const getObstacleRepulsion = (
     let repY = 0;
     const tileX = Math.floor(pos.x / TILE_SIZE);
     const tileY = Math.floor(pos.y / TILE_SIZE);
-    
+
     // Check immediate neighbors (3x3 grid)
     for (let y = tileY - 1; y <= tileY + 1; y++) {
         for (let x = tileX - 1; x <= tileX + 1; x++) {
             if (y < 0 || y >= MAP_HEIGHT || x < 0 || x >= MAP_WIDTH) continue;
-            
+
             const tile = map[y][x];
             if (isTileBlocking(tile)) {
                 // Determine AABB of the blocking tile
@@ -188,14 +193,14 @@ const getObstacleRepulsion = (
                 const distX = pos.x - closestX;
                 const distY = pos.y - closestY;
                 const distSq = distX * distX + distY * distY;
-                
+
                 // Repel if within radius + buffer zone
-                const buffer = 20; 
+                const buffer = 20;
                 const minDist = radius + buffer;
-                
+
                 if (distSq < minDist * minDist) {
                     const dist = Math.sqrt(distSq);
-                    
+
                     // Normalize vector pointing AWAY from wall
                     let nx = 0, ny = 0;
                     if (dist > 0.0001) {
@@ -203,24 +208,24 @@ const getObstacleRepulsion = (
                         ny = distY / dist;
                     } else {
                         // Fallback: If center is exactly on edge or inside, push away from tile center
-                        const dirX = pos.x - (tMinX + TILE_SIZE/2);
-                        const dirY = pos.y - (tMinY + TILE_SIZE/2);
+                        const dirX = pos.x - (tMinX + TILE_SIZE / 2);
+                        const dirY = pos.y - (tMinY + TILE_SIZE / 2);
                         const len = Math.hypot(dirX, dirY);
-                        nx = len > 0 ? dirX/len : 1; 
-                        ny = len > 0 ? dirY/len : 0;
+                        nx = len > 0 ? dirX / len : 1;
+                        ny = len > 0 ? dirY / len : 0;
                     }
 
                     // Strength increases as we get closer to wall (0 to 1)
-                    const strength = (minDist - dist) / minDist; 
-                    
+                    const strength = (minDist - dist) / minDist;
+
                     // Apply strong repulsive force
-                    repX += nx * strength * 6.0; 
+                    repX += nx * strength * 6.0;
                     repY += ny * strength * 6.0;
                 }
             }
         }
     }
-    
+
     return { x: repX, y: repY };
 };
 
@@ -246,13 +251,13 @@ export const updateEnemies = (
     projectiles: Entity[],
     audioManager: AudioSystem,
     addFloatingText: any,
-    spawnItem: (pos: {x:number,y:number}) => void,
+    spawnItem: (pos: { x: number, y: number }) => void,
     spawnDeathParticles: any,
     triggerShake: any,
     onGameOver: (score: number) => void,
-    handleBossDefeated: any, 
-    map: TileType[][], 
-    decorations: Entity[] 
+    handleBossDefeated: any,
+    map: TileType[][],
+    decorations: Entity[]
 ) => {
     // We iterate backwards to allow removal
     for (let i = enemies.length - 1; i >= 0; i--) {
@@ -286,31 +291,12 @@ export const updateEnemies = (
         }
 
         // 3. Boss Special Attacks
+        // 3. Boss Special Attacks (LEGACY - DISABLED)
+        /* 
         if (e.enemyType?.startsWith('BOSS') && e.specialAttackTimer !== undefined) {
-            e.specialAttackTimer -= timeScale;
-            if (e.specialAttackTimer <= 0) {
-                e.specialAttackTimer = 240;
-                if (e.enemyType === 'BOSS_GRASS') {
-                    addFloatingText("荆棘缠绕!", e.pos.x, e.pos.y - 80, '#22c55e', 2);
-                    for (let k = 0; k < 5; k++) {
-                        const angle = (k / 5) * Math.PI * 2;
-                        const dist = 60 + Math.random() * 40;
-                        projectiles.push({
-                            id: Math.random().toString(), type: 'projectile', projectileType: 'VINE',
-                            pos: { x: player.pos.x + Math.cos(angle) * dist, y: player.pos.y + Math.sin(angle) * dist },
-                            velocity: { x: 0, y: 0 }, radius: 25, color: '#15803d', hp: 999, maxHp: 999, duration: 300
-                        });
-                    }
-                } else if (e.enemyType === 'BOSS_ICE') {
-                    addFloatingText("暴风雪!", e.pos.x, e.pos.y - 80, '#bae6fd', 2);
-                    projectiles.push({
-                        id: Math.random().toString(), type: 'projectile', projectileType: 'BLIZZARD',
-                        pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: 0, y: 0 },
-                        radius: 180, color: '#bae6fd', hp: 999, maxHp: 999, duration: 300
-                    });
-                }
-            }
+             // ... legacy logic removed to prevent conflict with bossSystem ...
         }
+        */
 
         if (e.isElite && e.eliteAffix === 'SPEED') {
             e.velocity.x *= 1.1; e.velocity.y *= 1.1;
@@ -363,7 +349,7 @@ export const updateEnemies = (
                         e.specialAttackTimer = 180;
                         const shotAngle = Math.atan2(dy, dx);
                         projectiles.push({
-                            id: Math.random().toString(), type: 'projectile', owner: 'enemy',
+                            id: Math.random().toString(), type: 'projectile', projectileType: 'BULLET', owner: 'enemy',
                             pos: { ...e.pos }, velocity: { x: Math.cos(shotAngle) * 8, y: Math.sin(shotAngle) * 8 },
                             radius: 8, color: '#ef4444', hp: 1, maxHp: 1, damage: 15, duration: 80
                         });
@@ -390,9 +376,9 @@ export const updateEnemies = (
                         sepY += (ody / odist) * pushStrength * 1.5;
                     }
                 }
-                
+
                 // Obstacle Avoidance Force (Soft Steering)
-                let obsRep = {x:0, y:0};
+                let obsRep = { x: 0, y: 0 };
                 if (map) {
                     obsRep = getObstacleRepulsion(e.pos, e.radius, map, decorations);
                 }
@@ -414,7 +400,7 @@ export const updateEnemies = (
                 e.velocity.x = (e.velocity.x / currentSpeed) * maxSpeed;
                 e.velocity.y = (e.velocity.y / currentSpeed) * maxSpeed;
             } else {
-                const friction = Math.pow(0.92, timeScale); 
+                const friction = Math.pow(0.92, timeScale);
                 e.velocity.x *= friction;
                 e.velocity.y *= friction;
             }
@@ -432,7 +418,7 @@ export const updateEnemies = (
                     e.pos.x += Math.cos(escapeAngle) * 2;
                     e.pos.y += Math.sin(escapeAngle) * 2;
                 }
-                e.velocity.x = 0; 
+                e.velocity.x = 0;
             } else {
                 e.pos.x = nextX;
             }
@@ -461,7 +447,7 @@ export const updateEnemies = (
         if (dist < player.radius + e.radius) {
             const isInvuln = (player.dashTimer && player.dashTimer > 0) || (player.buffs?.['invuln'] && player.buffs['invuln'] > Date.now());
             let blocked = false;
-            
+
             if (!isInvuln && player.modifiers?.blockChance && Math.random() < player.modifiers.blockChance) {
                 blocked = true;
                 // Smaller text and no audio
@@ -469,11 +455,11 @@ export const updateEnemies = (
                 triggerShake(5, 5);
                 e.hp -= 20;
             }
-            
+
             if (!isInvuln && !blocked) {
                 player.hp -= 0.5 * timeScale;
                 stats.playerHp = player.hp;
-                
+
                 if (Math.random() < 0.1) {
                     audioManager.playImpact();
                 }
@@ -489,24 +475,27 @@ export const updateEnemies = (
 };
 
 const handleEnemyDeath = (
-    enemies: Entity[], 
-    index: number, 
-    e: Entity, 
-    stats: GameState, 
-    audioManager: AudioSystem, 
-    spawnItem: (pos: {x:number,y:number}) => void, 
+    enemies: Entity[],
+    index: number,
+    e: Entity,
+    stats: GameState,
+    audioManager: AudioSystem,
+    spawnItem: (pos: { x: number, y: number }) => void,
     spawnDeathParticles: any,
-    onBossDefeated?: (pos: {x: number, y: number}) => void
+    onBossDefeated?: (pos: { x: number, y: number }) => void
 ) => {
     audioManager.playExplosion();
     spawnItem(e.pos);
-    
+
     let score = e.enemyType?.startsWith('BOSS') ? 1000 : 10;
     let xp = e.enemyType?.startsWith('BOSS') ? 500 : 10;
-    
-    // Check if it's a boss death
+
+    // Check if it's a boss death - ADD GUARD to prevent multiple calls
     if (e.enemyType?.startsWith('BOSS') || (e.bossType && e.bossType !== 'NONE')) {
-        if (onBossDefeated) onBossDefeated(e.pos);
+        if (onBossDefeated && !e.deathProcessed) {
+            e.deathProcessed = true; // Mark as processed
+            onBossDefeated(e.pos);
+        }
     }
 
     if (e.isElite) {
@@ -514,11 +503,11 @@ const handleEnemyDeath = (
         xp *= 5;
         spawnItem({ x: e.pos.x + 20, y: e.pos.y });
     }
-    
+
     stats.score += score;
     stats.enemiesKilled++;
     stats.xp += xp;
-    
+
     spawnDeathParticles(e.pos, e.color, e.radius, e.enemyType?.startsWith('BOSS'));
     enemies.splice(index, 1);
 };

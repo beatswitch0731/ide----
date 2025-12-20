@@ -5,7 +5,7 @@ import { performBossAttack } from './bossAttacks';
 import { AudioSystem } from '../../services/audioSystem';
 
 export const checkBossTriggers = (
-    player: Entity, 
+    player: Entity,
     decorations: Entity[], // decorations from mapSystem converted to entities or raw
     enemies: Entity[],
     stats: GameState,
@@ -23,14 +23,14 @@ export const checkBossTriggers = (
     // Wait, in GameCanvas decorationsRef are Entities? No, in mapSystem they are {type, x, y}.
     // In GameCanvas.tsx: decorationsRef.current = data.trees (Entities)
     // groundDecorationsRef.current = data.groundDetails (2D array of Decoration objects)
-    
+
     // We need to check groundDecorationsRef.
     // However, to simplify, let's assume we iterate the surrounding tiles of the player.
-    
+
     // Refactored approach: We scan the mapRef logic in GameCanvas or pass a specific list of active altars.
     // To minimize GameCanvas change, let's inject a "BossTrigger" entity into the world if we generate one.
     // But the request asked for "walking into area".
-    
+
     // Let's assume the Altar is a specific Entity in 'shrinesRef' or similar? 
     // Let's use 'decorationsRef' (Trees) for now? No.
     // We will look at `shrinesRef` which now includes BOSS_ALTAR items if we modify mapSystem.
@@ -38,7 +38,7 @@ export const checkBossTriggers = (
 
 export const spawnBoss = (
     bossType: BossType,
-    pos: {x: number, y: number},
+    pos: { x: number, y: number },
     enemies: Entity[],
     stats: GameState,
     triggerShake: any,
@@ -46,7 +46,8 @@ export const spawnBoss = (
     audioManager: AudioSystem
 ) => {
     const config = BOSS_DEFINITIONS[bossType];
-    const hp = config.hpMultiplier * (1 + stats.level * 0.5);
+    const scaleMult = 1 + (stats.level * 0.5) + (Math.pow(stats.level, 2) * 0.05); // Match EnemySystem quadratic scaling
+    const hp = config.hpMultiplier * scaleMult;
 
     addFloatingText(`⚠ ${config.title} ⚠`, pos.x, pos.y - 120, config.themeColor, 3.0);
     triggerShake(60, 60);
@@ -84,7 +85,8 @@ export const updateBosses = (
     stats: GameState,
     audioManager: AudioSystem,
     addFloatingText: any,
-    triggerShake: any
+    triggerShake: any,
+    timeScale: number = 1.0 // Added
 ) => {
     const boss = enemies.find(e => e.bossType && e.bossType !== BossType.NONE);
     if (!boss) return;
@@ -105,13 +107,13 @@ export const updateBosses = (
     // Phase Transitions
     const hpPct = boss.hp / boss.maxHp;
     const config = BOSS_DEFINITIONS[boss.bossType!];
-    
+
     if (boss.bossState === BossState.PHASE_1 && config.phases[0] && hpPct < config.phases[0]) {
         boss.bossState = BossState.PHASE_2;
         addFloatingText("第二阶段!", boss.pos.x, boss.pos.y - 100, '#facc15', 2.5);
         triggerShake(30, 30);
         audioManager.playLevelUp(); // Sound effect for phase change
-        
+
         // Push player away
         const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
         player.velocity.x += Math.cos(angle) * 30;
@@ -119,16 +121,16 @@ export const updateBosses = (
     }
 
     // AI & Attacks
-    performBossAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake);
+    performBossAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, timeScale);
 };
 
-export const spawnBossReward = (pos: {x: number, y: number}, shrines: Entity[]) => {
+export const spawnBossReward = (pos: { x: number, y: number }, shrines: Entity[]) => {
     shrines.push({
         id: `shrine_legendary_${Math.random()}`,
         type: 'shrine',
         shrineType: ShrineType.LEGENDARY,
         pos: { ...pos },
-        velocity: {x:0, y:0},
+        velocity: { x: 0, y: 0 },
         radius: 30,
         color: '#facc15',
         hp: 1, maxHp: 1,

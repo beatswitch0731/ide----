@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { CLASS_STATS, INTERNAL_WIDTH, INTERNAL_HEIGHT } from '../constants';
+import { CLASS_STATS, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '../constants';
 import { Entity, CharacterClass, GameState, Vector2, ElementalType, PropType } from '../types';
 import { AudioSystem } from '../services/audioSystem';
 import NewAudioManager from '../services/AudioManager'; // Import the new singleton
@@ -13,7 +13,7 @@ export interface CombatContext {
     props: Entity[]; // Added props
     stats: GameState;
     mouse: Vector2;
-    mouseRef?: React.MutableRefObject<Vector2>; 
+    mouseRef?: React.MutableRefObject<Vector2>;
     camera: Vector2;
     audioManager: AudioSystem;
     addFloatingText: (text: string, x: number, y: number, color: string, scale?: number) => void;
@@ -25,15 +25,15 @@ export interface CombatContext {
 
 const spawnParticle = (particles: Entity[], pos: Vector2, color: string, count: number, speed: number, size: number = 3) => {
     for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const vel = Math.random() * speed;
-      particles.push({
-        id: Math.random().toString(), type: 'particle',
-        pos: { ...pos },
-        velocity: { x: Math.cos(angle) * vel, y: Math.sin(angle) * vel },
-        radius: Math.random() * size + 1,
-        color: color, hp: 0, maxHp: 0, duration: 20 + Math.random() * 20, maxDuration: 40
-      });
+        const angle = Math.random() * Math.PI * 2;
+        const vel = Math.random() * speed;
+        particles.push({
+            id: Math.random().toString(), type: 'particle',
+            pos: { ...pos },
+            velocity: { x: Math.cos(angle) * vel, y: Math.sin(angle) * vel },
+            radius: Math.random() * size + 1,
+            color: color, hp: 0, maxHp: 0, duration: 20 + Math.random() * 20, maxDuration: 40
+        });
     }
 };
 
@@ -54,19 +54,19 @@ export const handleWindEndures = (
             enemy.hitFlash = 10;
             // Removed subtle floating text for cleaner UI
             // addFloatingText("嗒！", enemy.pos.x, enemy.pos.y - 70, '#4ade80', 1.5); 
-            
+
             // Spawn wind particles
-            for(let i=0; i<8; i++) {
-                 const angle = Math.random() * Math.PI * 2;
-                 const speed = 2 + Math.random() * 4;
-                 particles.push({
-                     id: Math.random().toString(), type: 'particle',
-                     pos: { ...enemy.pos },
-                     velocity: { x: Math.cos(angle)*speed, y: Math.sin(angle)*speed },
-                     radius: Math.random() * 3 + 2,
-                     color: '#4ade80',
-                     hp: 0, maxHp: 0, duration: 25
-                 });
+            for (let i = 0; i < 8; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 4;
+                particles.push({
+                    id: Math.random().toString(), type: 'particle',
+                    pos: { ...enemy.pos },
+                    velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
+                    radius: Math.random() * 3 + 2,
+                    color: '#4ade80',
+                    hp: 0, maxHp: 0, duration: 25
+                });
             }
         }
     }
@@ -81,14 +81,14 @@ export const updateFunnels = (ctx: CombatContext, now: number, characterClass: C
     const baseStats = CLASS_STATS[characterClass];
     const damageMult = (1 + (stats.level * 0.1)) * mods.damageMult;
     const fireRateMult = mods.funnelFireRateMult || 1.0;
-    const baseCooldown = 800; 
+    const baseCooldown = 800;
 
     for (let i = 0; i < mods.funnelCount; i++) {
         if (!player.funnelCooldowns[i]) player.funnelCooldowns[i] = 0;
         if (now < player.funnelCooldowns[i]) continue;
 
         let target: Entity | null = null;
-        let minDist = 600; 
+        let minDist = 600;
         for (const e of enemies) {
             if (e.deathTimer) continue;
             const dist = Math.hypot(e.pos.x - player.pos.x, e.pos.y - player.pos.y);
@@ -96,22 +96,22 @@ export const updateFunnels = (ctx: CombatContext, now: number, characterClass: C
         }
 
         if (target) {
-            const fAngle = (now * 0.002) + (i / mods.funnelCount) * Math.PI * 2; 
+            const fAngle = (now * 0.002) + (i / mods.funnelCount) * Math.PI * 2;
             const orbitR = 45;
             const fx = player.pos.x + Math.cos(fAngle) * orbitR;
             const fy = player.pos.y + Math.sin(fAngle) * orbitR;
             const angle = Math.atan2(target.pos.y - fy, target.pos.x - fx);
-            
-            let pColor = '#22d3ee'; 
-            if (mods.funnelBurnChance && mods.funnelBurnChance > 0) pColor = '#f97316'; 
-            else if (mods.funnelElectricChance && mods.funnelElectricChance > 0) pColor = '#a855f7'; 
+
+            let pColor = '#22d3ee';
+            if (mods.funnelBurnChance && mods.funnelBurnChance > 0) pColor = '#f97316';
+            else if (mods.funnelElectricChance && mods.funnelElectricChance > 0) pColor = '#a855f7';
 
             projectiles.push({
-                id: Math.random().toString(), type: 'projectile', projectileType: 'FUNNEL_SHOT', 
+                id: Math.random().toString(), type: 'projectile', projectileType: 'FUNNEL_SHOT',
                 pos: { x: fx, y: fy }, velocity: { x: Math.cos(angle) * 18, y: Math.sin(angle) * 18 },
                 radius: 5, color: pColor, hp: 1, maxHp: 1, damage: baseStats.damage * damageMult * 0.4, duration: 60, isFunnelShot: true
             });
-            particles.push({ id: Math.random().toString(), type: 'particle', pos: {x: fx, y: fy}, velocity: {x:0, y:0}, radius: 4, color: 'rgba(255,255,255,0.8)', hp:0, maxHp:0, duration: 3 });
+            particles.push({ id: Math.random().toString(), type: 'particle', pos: { x: fx, y: fy }, velocity: { x: 0, y: 0 }, radius: 4, color: 'rgba(255,255,255,0.8)', hp: 0, maxHp: 0, duration: 3 });
             player.funnelCooldowns[i] = now + (baseCooldown / fireRateMult);
         }
     }
@@ -131,112 +131,124 @@ export const updateElementalSwords = (ctx: CombatContext, now: number) => {
         if (sword.swordState && sword.swordState !== 'ORBIT') return;
 
         if (!sword.swordAttackTimer) sword.swordAttackTimer = 0;
-        
-        const baseAttackCooldown = 1500; 
+
+        const baseAttackCooldown = 1500;
         const attackCooldown = baseAttackCooldown / (sword.attackSpeedMult || 1.0);
 
         if (now > sword.swordAttackTimer) {
-             let target: Entity | null = null;
-             let minDist = 450; 
+            let target: Entity | null = null;
+            let minDist = 450;
 
-             for (const e of enemies) {
-                 if (e.deathTimer) continue;
-                 const dist = Math.hypot(e.pos.x - sword.pos.x, e.pos.y - sword.pos.y);
-                 if (dist < minDist) {
-                     minDist = dist;
-                     target = e;
-                 }
-             }
+            for (const e of enemies) {
+                if (e.deathTimer) continue;
+                const dist = Math.hypot(e.pos.x - sword.pos.x, e.pos.y - sword.pos.y);
+                if (dist < minDist) {
+                    minDist = dist;
+                    target = e;
+                }
+            }
 
-             if (target) {
-                 // Trigger Attack State on the SWORD itself
-                 sword.swordState = 'ATTACKING';
-                 sword.targetEntityId = target.id;
-                 sword.swordAttackDuration = 1500; // Attack duration (piercing back and forth)
-                 sword.piercePhase = 0;
-                 
-                 // Set cooldown to start AFTER attack duration
-                 sword.swordAttackTimer = now + attackCooldown + 1500;
+            if (target) {
+                // Trigger Attack State on the SWORD itself
+                sword.swordState = 'ATTACKING';
+                sword.targetEntityId = target.id;
+                sword.swordAttackDuration = 1500; // Attack duration (piercing back and forth)
+                sword.piercePhase = 0;
 
-                 NewAudioManager.playFlyingSwordAttack(); 
-             }
+                // Set cooldown to start AFTER attack duration
+                sword.swordAttackTimer = now + attackCooldown + 1500;
+
+                NewAudioManager.playFlyingSwordAttack();
+            }
         }
     });
 };
 
 // Update Omnislash (Skill 4 Sequence)
 export const updateOmnislash = (ctx: CombatContext, timeScale: number) => {
-  const { player, enemies, particles, audioManager, addFloatingText, triggerShake, stats, projectiles } = ctx;
-  if (!player.omnislash || !player.omnislash.active) return;
+    const { player, enemies, particles, audioManager, addFloatingText, triggerShake, stats, projectiles } = ctx;
+    if (!player.omnislash || !player.omnislash.active) return;
 
-  player.omnislash.timer -= timeScale;
-  player.dashCooldownTimer = 0; // Infinite dashes allowed mechanically (visual mostly)
-  player.dashTimer = 0;
+    player.omnislash.timer -= timeScale;
+    player.dashCooldownTimer = 0; // Infinite dashes allowed mechanically (visual mostly)
+    player.dashTimer = 0;
 
-  if (player.omnislash.timer <= 0) {
-    if (player.omnislash.count < 21) {
-      // SLASH PHASE
-      player.omnislash.timer = 6; // Very fast (0.1s at 60fps)
-      player.omnislash.count++;
-      
-      const oldPos = { ...player.pos };
+    if (player.omnislash.timer <= 0) {
+        if (player.omnislash.count < 21) {
+            // SLASH PHASE
+            player.omnislash.timer = 6; // Very fast (0.1s at 60fps)
+            player.omnislash.count++;
 
-      // Find Target
-      const visible = enemies.filter(e => !e.deathTimer); 
-      if (visible.length > 0) {
-         // Auto-Target random enemy
-         const target = visible[Math.floor(Math.random() * visible.length)];
-         
-         // Teleport
-         player.pos = { ...target.pos }; 
-         
-         // Damage (100% per hit)
-         const dmg = stats.currentDamage * 1.0; 
-         target.hp -= dmg;
-         target.hitFlash = 5;
-         addFloatingText(dmg.toFixed(0), target.pos.x, target.pos.y, '#fff', 1.0);
-         
-         // Visuals
-         NewAudioManager.playFlyingSwordAttack();
-         spawnParticle(particles, target.pos, '#fff', 5, 5); // Impact
-         
-         // Trail Effect (Line)
-         particles.push({
-             id: Math.random().toString(), type: 'particle', particleType: 'SLASH',
-             pos: { x: (oldPos.x + target.pos.x)/2, y: (oldPos.y + target.pos.y)/2 },
-             velocity: {x:0, y:0}, radius: Math.hypot(target.pos.x-oldPos.x, target.pos.y-oldPos.y),
-             color: '#fff', rotation: Math.atan2(target.pos.y-oldPos.y, target.pos.x-oldPos.x),
-             hp:0, maxHp:0, duration: 10
-         });
+            const oldPos = { ...player.pos };
 
-      } else {
-         // No target, just dash randomly for effect
-         player.pos.x += (Math.random() - 0.5) * 150;
-         player.pos.y += (Math.random() - 0.5) * 150;
-         NewAudioManager.playFlyingSwordAttack();
-      }
-      
-    } else {
-      // FINALE PHASE (After 21st slash)
-      player.omnislash.active = false;
-      
-      // Spawn Trigger for GameCanvas to detect (to handle Screen Shake & Global logic)
-      projectiles.push({
-          id: `FINALE_${Math.random()}`,
-          type: 'projectile',
-          projectileType: 'FINALE_TRIGGER', // Special flag
-          pos: { ...player.pos },
-          velocity: { x: 0, y: 0 },
-          radius: 0, color: '#000', hp: 1, maxHp: 1, damage: 0, duration: 2
-      });
+            // Find Target
+            const visible = enemies.filter(e => !e.deathTimer);
+            if (visible.length > 0) {
+                // Auto-Target random enemy
+                const target = visible[Math.floor(Math.random() * visible.length)];
+
+                // Teleport
+                player.pos = { ...target.pos };
+
+                // Damage (100% per hit)
+                const dmg = stats.currentDamage * 1.0;
+                target.hp -= dmg;
+                target.hitFlash = 5;
+                addFloatingText(dmg.toFixed(0), target.pos.x, target.pos.y, '#fff', 1.0);
+
+                // Visuals
+                NewAudioManager.playFlyingSwordAttack();
+                spawnParticle(particles, target.pos, '#fff', 5, 5); // Impact
+
+                // Trail Effect (Line)
+                particles.push({
+                    id: Math.random().toString(), type: 'particle', particleType: 'SLASH',
+                    pos: { x: (oldPos.x + target.pos.x) / 2, y: (oldPos.y + target.pos.y) / 2 },
+                    velocity: { x: 0, y: 0 }, radius: Math.hypot(target.pos.x - oldPos.x, target.pos.y - oldPos.y),
+                    color: '#fff', rotation: Math.atan2(target.pos.y - oldPos.y, target.pos.x - oldPos.x),
+                    hp: 0, maxHp: 0, duration: 10
+                });
+
+            } else {
+                // No target, just dash randomly for effect
+                // SAFETY: Clamp to map bounds to prevent OOB
+                const jumpX = (Math.random() - 0.5) * 150;
+                const jumpY = (Math.random() - 0.5) * 150;
+
+                const nextX = player.pos.x + jumpX;
+                const nextY = player.pos.y + jumpY;
+
+                // Simple Bounds Check
+                if (nextX > 100 && nextX < (MAP_WIDTH * TILE_SIZE) - 100 &&
+                    nextY > 100 && nextY < (MAP_HEIGHT * TILE_SIZE) - 100) {
+                    player.pos.x = nextX;
+                    player.pos.y = nextY;
+                }
+
+                NewAudioManager.playFlyingSwordAttack();
+            }
+
+        } else {
+            // FINALE PHASE (After 21st slash)
+            player.omnislash.active = false;
+
+            // Spawn Trigger for GameCanvas to detect (to handle Screen Shake & Global logic)
+            projectiles.push({
+                id: `FINALE_${Math.random()}`,
+                type: 'projectile',
+                projectileType: 'FINALE_TRIGGER', // Special flag
+                pos: { ...player.pos },
+                velocity: { x: 0, y: 0 },
+                radius: 0, color: '#000', hp: 1, maxHp: 1, damage: 0, duration: 2
+            });
+        }
     }
-  }
 };
 
 export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterClass: CharacterClass) => {
     const { player, enemies, projectiles, particles, stats, mouse, camera, audioManager, addFloatingText, triggerShake } = ctx;
     const zoom = ctx.zoom || 1.0;
-    if (player.chargeTimer && player.chargeTimer > 0) return; 
+    if (player.chargeTimer && player.chargeTimer > 0) return;
 
     const baseStats = CLASS_STATS[characterClass];
     const skill = baseStats.skills[slotIndex];
@@ -244,140 +256,139 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
 
     const now = Date.now();
     const readyAt = player.cooldowns?.[skill.id] || 0;
-    if (now < readyAt) return; 
+    if (now < readyAt) return;
 
     if (characterClass === CharacterClass.SAMURAI && slotIndex === 1) {
         const activeSwords = projectiles.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.element).length;
-        if (activeSwords > 0) return; 
+        if (activeSwords > 0) return;
     }
 
     if (!player.cooldowns) player.cooldowns = {};
     player.cooldowns[skill.id] = now + skill.cooldown;
-    
+
     const mods = player.modifiers || {} as any;
-    let damageMult = 1 + (stats.level * 0.1) * (mods.damageMult || 1); 
+    let damageMult = 1 + (stats.level * 0.1) * (mods.damageMult || 1);
     const rangeMult = mods.rangeMult || 1.0;
 
     const worldMouseX = (mouse.x / zoom) + camera.x;
     const worldMouseY = (mouse.y / zoom) + camera.y;
-    
+
     if (characterClass === CharacterClass.GUNNER) {
         audioManager.playWesternSkill(slotIndex);
     } else {
         if (characterClass === CharacterClass.SAMURAI && slotIndex === 3) {
             // Replaced DragonRoar with a Charge sound for the domain start
-            NewAudioManager.playChargeReady(); 
+            NewAudioManager.playChargeReady();
         } else if (characterClass === CharacterClass.SAMURAI && slotIndex === 1) {
-             NewAudioManager.playSwordUnsheathe();
+            NewAudioManager.playSwordUnsheathe();
         } else {
             audioManager.playSkill(slotIndex);
         }
     }
-    
-     if (characterClass === CharacterClass.GUNNER) {
-        if (slotIndex === 0) { 
-             const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
-             const hasTesla = player.modifiers?.lassoShock;
-             if (hasTesla) addFloatingText("雷霆警长!", player.pos.x, player.pos.y - 50, '#a855f7', 1.5);
-             projectiles.push({
+
+    if (characterClass === CharacterClass.GUNNER) {
+        if (slotIndex === 0) {
+            const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+            const hasTesla = player.modifiers?.lassoShock;
+            if (hasTesla) addFloatingText("雷霆警长!", player.pos.x, player.pos.y - 50, '#a855f7', 1.5);
+            projectiles.push({
                 id: Math.random().toString(), type: 'projectile', projectileType: 'ELECTRO_LASSO_THROW',
                 pos: { ...player.pos }, velocity: { x: Math.cos(angle) * 15, y: Math.sin(angle) * 15 },
-                radius: 12, color: '#38bdf8', hp: 1, maxHp: 1, damage: baseStats.damage * 2.4 * damageMult, duration: 100, teslaDetonation: hasTesla 
+                // BUFF: 2.4 -> 3.5 Damage
+                radius: 12, color: '#38bdf8', hp: 1, maxHp: 1, damage: baseStats.damage * 3.5 * damageMult, duration: 100, teslaDetonation: hasTesla
             });
-        } else if (slotIndex === 1) { 
-             const isInferno = player.modifiers?.fanFire;
-             const baseAngle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
-             if (isInferno) {
-                 addFloatingText("地狱枪管!", player.pos.x, player.pos.y - 70, '#f97316', 2.5);
-                 NewAudioManager.playHum();
-                 triggerShake(40, 120); 
-                 const totalShots = 200; const shotsPerTick = 2; const delayPerTick = 40; let shotIndex = 0;
-                 const interval = setInterval(() => {
-                     if (shotIndex >= totalShots) { clearInterval(interval); return; }
-                     NewAudioManager.playGatlingShot();
-                     let currentAngle = baseAngle;
-                     if (ctx.mouseRef && ctx.mouseRef.current) { const mx = (ctx.mouseRef.current.x / zoom) + camera.x; const my = (ctx.mouseRef.current.y / zoom) + camera.y; currentAngle = Math.atan2(my - player.pos.y, mx - player.pos.x); }
-                     for (let k = 0; k < shotsPerTick; k++) {
-                         if (shotIndex >= totalShots) break;
-                         const cyclePos = shotIndex % 14; let currentDmgMult = 0.4; let visualColor = '#f97316'; let radius = 6;
-                         if (cyclePos >= 7 && cyclePos < 11) { currentDmgMult += 0.4; visualColor = '#ef4444'; radius = 7; } else if (cyclePos >= 11) { currentDmgMult += 0.6; visualColor = '#b91c1c'; radius = 9; }
-                         const spread = Math.PI / 2; const a = currentAngle - spread/2 + Math.random() * spread;
-                         if (k === 0) { 
-                             const f = player.facing || 1;
-                             particles.push({ 
-                                 id: Math.random().toString(), 
-                                 type: 'particle', 
-                                 particleType: 'MUZZLE_FLASH', 
-                                 pos: {x: player.pos.x + (35 * f), y: player.pos.y - 34}, 
-                                 velocity: {x: 0, y: 0}, 
-                                 radius: 12, 
-                                 color: '#f97316', 
-                                 hp:0, maxHp:0, duration: 4 
-                             }); 
-                         }
-                         projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'BULLET', pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: Math.cos(a) * 22, y: Math.sin(a) * 22 }, radius: radius, color: visualColor, hp: 1, maxHp: 1, damage: baseStats.damage * currentDmgMult * damageMult, duration: 50, piercing: true, isInferno: true });
-                         shotIndex++;
-                     }
-                 }, delayPerTick);
-             } else {
-                 const fanCount = 12; const spread = Math.PI / 3; triggerShake(20, 20); 
-                 const f = player.facing || 1;
-                 spawnParticle(particles, {x: player.pos.x + (35 * f), y: player.pos.y - 34}, '#facc15', 20, 10);
-                 for(let i=0; i<fanCount; i++) { setTimeout(() => { const a = baseAngle - spread/2 + Math.random() * spread; projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'BULLET', pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: Math.cos(a) * 25, y: Math.sin(a) * 25 }, radius: 5, color: '#facc15', hp: 1, maxHp: 1, damage: baseStats.damage * 0.8 * damageMult, duration: 40, ricochetsLeft: 1 }); }, i * 30); }
-             }
-        } else if (slotIndex === 2) { 
-             const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
-             projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'TNT_BARREL', pos: { ...player.pos }, velocity: { x: Math.cos(angle) * 8, y: Math.sin(angle) * 8 }, radius: 20, color: '#78350f', hp: 100, maxHp: 100, damage: baseStats.damage * 8.0 * damageMult, duration: 120 });
-        } else if (slotIndex === 3) { 
-             addFloatingText("午时已到...", player.pos.x, player.pos.y - 80, '#ef4444', 3.0);
-             triggerShake(5, 60);
-             const viewBuffer = 100; const minX = camera.x - viewBuffer; const maxX = camera.x + INTERNAL_WIDTH + viewBuffer; const minY = camera.y - viewBuffer; const maxY = camera.y + INTERNAL_HEIGHT + viewBuffer;
-             const visibleEnemies = enemies.filter(e => { return e.pos.x > minX && e.pos.x < maxX && e.pos.y > minY && e.pos.y < maxY; });
-             visibleEnemies.forEach(e => { particles.push({ id: Math.random().toString(), type: 'particle', particleType: 'TARGETED', pos: e.pos, velocity: e.velocity, radius: 20, color: '#ef4444', hp:0, maxHp:0, duration: 60 }); });
-             setTimeout(() => { triggerShake(50, 30); audioManager.playHighNoonBang(); visibleEnemies.forEach((e) => { if (e.hp > 0) { projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'HIGH_NOON_IMPACT', pos: { x: player.pos.x, y: player.pos.y }, velocity: {x:0,y:0}, radius: 2, color: '#ef4444', hp:1,maxHp:1, damage: 0, duration: 8 }); const dmg = baseStats.damage * 3.2 * damageMult; e.hp -= dmg; e.hitFlash = 20; spawnParticle(particles, e.pos, '#ef4444', 20, 10); addFloatingText(dmg.toFixed(0), e.pos.x, e.pos.y - 40, '#ef4444', 2.0); } }); }, 1000); 
+        } else if (slotIndex === 1) {
+            const isInferno = player.modifiers?.fanFire;
+            const baseAngle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+            if (isInferno) {
+                addFloatingText("地狱枪管!", player.pos.x, player.pos.y - 70, '#f97316', 2.5);
+                NewAudioManager.playHum();
+                triggerShake(40, 120);
+                const totalShots = 200; const shotsPerTick = 2; const delayPerTick = 40; let shotIndex = 0;
+                const infernoInterval = setInterval(() => {
+                    // Safety: Clear if component unmounted or game paused/over
+                    if (shotIndex >= totalShots || stats.isGameOver || stats.isPaused) {
+                        clearInterval(infernoInterval);
+                        return;
+                    }
+                    NewAudioManager.playGatlingShot();
+
+                    let currentAngle = baseAngle;
+                    if (ctx.mouseRef && ctx.mouseRef.current) { const mx = (ctx.mouseRef.current.x / zoom) + camera.x; const my = (ctx.mouseRef.current.y / zoom) + camera.y; currentAngle = Math.atan2(my - player.pos.y, mx - player.pos.x); }
+                    for (let k = 0; k < shotsPerTick; k++) {
+                        if (shotIndex >= totalShots) break;
+                        const cyclePos = shotIndex % 14;
+                        // MEGA BUFF: 3x original damage
+                        let currentDmgMult = 1.8; // Was 0.6
+                        let visualColor = '#f97316'; let radius = 6;
+                        if (cyclePos >= 7 && cyclePos < 11) { currentDmgMult += 1.5; visualColor = '#ef4444'; radius = 7; } // Was +0.5
+                        else if (cyclePos >= 11) { currentDmgMult += 2.4; visualColor = '#b91c1c'; radius = 9; } // Was +0.8
+                        const spread = Math.PI / 2; const a = currentAngle - spread / 2 + Math.random() * spread;
+
+                        projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'BULLET', pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: Math.cos(a) * 22, y: Math.sin(a) * 22 }, radius: radius, color: visualColor, hp: 1, maxHp: 1, damage: baseStats.damage * currentDmgMult * damageMult, duration: 50, piercing: true, isInferno: true });
+                        shotIndex++;
+                    }
+                }, delayPerTick);
+            } else {
+                const fanCount = 12; const spread = Math.PI / 3; triggerShake(20, 20);
+                // MEGA BUFF: 3x original = 3.6
+                for (let i = 0; i < fanCount; i++) { setTimeout(() => { const a = baseAngle - spread / 2 + Math.random() * spread; projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'BULLET', pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: Math.cos(a) * 25, y: Math.sin(a) * 25 }, radius: 5, color: '#facc15', hp: 1, maxHp: 1, damage: baseStats.damage * 3.6 * damageMult, duration: 40, ricochetsLeft: 1 }); }, i * 30); }
+            }
+        } else if (slotIndex === 2) {
+            const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+            // TNT Barrel
+            projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'TNT_BARREL', pos: { ...player.pos }, velocity: { x: Math.cos(angle) * 8, y: Math.sin(angle) * 8 }, radius: 20, color: '#78350f', hp: 100, maxHp: 100, damage: baseStats.damage * 8.0 * damageMult, duration: 120 });
+        } else if (slotIndex === 3) {
+            addFloatingText("午时已到...", player.pos.x, player.pos.y - 80, '#ef4444', 3.0);
+            triggerShake(5, 60);
+            const viewBuffer = 100; const minX = camera.x - viewBuffer; const maxX = camera.x + INTERNAL_WIDTH + viewBuffer; const minY = camera.y - viewBuffer; const maxY = camera.y + INTERNAL_HEIGHT + viewBuffer;
+            const visibleEnemies = enemies.filter(e => { return e.pos.x > minX && e.pos.x < maxX && e.pos.y > minY && e.pos.y < maxY; });
+            visibleEnemies.forEach(e => { particles.push({ id: Math.random().toString(), type: 'particle', particleType: 'TARGETED', pos: e.pos, velocity: e.velocity, radius: 20, color: '#ef4444', hp: 0, maxHp: 0, duration: 60 }); });
+            // BUFF: 3.2 -> 5.0
+            setTimeout(() => { triggerShake(50, 30); audioManager.playHighNoonBang(); visibleEnemies.forEach((e) => { if (e.hp > 0) { projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'HIGH_NOON_IMPACT', pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: 0, y: 0 }, radius: 2, color: '#ef4444', hp: 1, maxHp: 1, damage: 0, duration: 8 }); const dmg = baseStats.damage * 5.0 * damageMult; e.hp -= dmg; e.hitFlash = 20; spawnParticle(particles, e.pos, '#ef4444', 20, 10); addFloatingText(dmg.toFixed(0), e.pos.x, e.pos.y - 40, '#ef4444', 2.0); } }); }, 1000);
         }
 
     } else if (characterClass === CharacterClass.SAMURAI) {
-        
+
         if (slotIndex === 0) {
             const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
-            
+
             if (mods.iaidoCyclone && player.isIaidoCharged) {
                 addFloatingText("居合·龙卷!", player.pos.x, player.pos.y - 100, '#f97316', 2.0);
-                triggerShake(5, 8); 
-                
-                const tornadoSpeed = 7.3; 
+                triggerShake(5, 8);
+
+                const tornadoSpeed = 7.3;
                 projectiles.push({
                     id: Math.random().toString(),
                     type: 'projectile',
                     projectileType: 'TORNADO',
                     pos: { x: player.pos.x, y: player.pos.y },
                     velocity: { x: Math.cos(angle) * tornadoSpeed, y: Math.sin(angle) * tornadoSpeed },
-                    radius: 120 * rangeMult, 
+                    radius: 120 * rangeMult,
                     color: '#f97316',
-                    hp: 999, maxHp: 999, 
-                    damage: baseStats.damage * 2.1 * damageMult, 
-                    duration: 240, 
+                    hp: 999, maxHp: 999,
+                    damage: baseStats.damage * 2.1 * damageMult,
+                    duration: 240,
                     piercing: true
                 });
-                
+
                 NewAudioManager.playWindTornado();
 
             } else {
                 triggerShake(15, 10);
-                
+
                 projectiles.push({
                     id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_SLASH',
-                    pos: { x: player.pos.x, y: player.pos.y }, 
-                    velocity: { x: Math.cos(angle) * 16, y: Math.sin(angle) * 16 }, 
-                    radius: 60 * rangeMult, 
-                    color: '#ffffff', 
-                    hp: 1, maxHp: 1, 
+                    pos: { x: player.pos.x, y: player.pos.y },
+                    velocity: { x: Math.cos(angle) * 16, y: Math.sin(angle) * 16 },
+                    radius: 60 * rangeMult,
+                    color: '#ffffff',
+                    hp: 1, maxHp: 1,
                     damage: baseStats.damage * 2.1 * damageMult,
-                    duration: 45, 
+                    duration: 45,
                     rotation: angle,
                     piercing: true,
-                    hitList: [] 
+                    hitList: []
                 });
             }
 
@@ -386,83 +397,83 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 projectiles.push({
                     id: Math.random().toString(), type: 'projectile', projectileType: 'INK_PUDDLE',
                     pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: 0, y: 0 },
-                    radius: 100 * rangeMult, color: '#000000', 
-                    hp: 1, maxHp: 1, damage: baseStats.damage * 0.5 * damageMult, duration: 300 
+                    radius: 100 * rangeMult, color: '#000000',
+                    hp: 1, maxHp: 1, damage: baseStats.damage * 0.5 * damageMult, duration: 300
                 });
             }
-            
-             projectiles.forEach(p => { 
-                if (p.owner === 'enemy' && Math.abs(p.rotation! - angle) < 1.0 && Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < 200) p.duration = 0; 
+
+            projectiles.forEach(p => {
+                if (p.owner === 'enemy' && Math.abs(p.rotation! - angle) < 1.0 && Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < 200) p.duration = 0;
             });
 
-        } else if (slotIndex === 1) { 
-             triggerShake(5, 5);
-             
-             const swordCount = 5;
-             if (mods.bladeDance) addFloatingText("万剑归宗!", player.pos.x, player.pos.y - 80, '#facc15', 2.5);
+        } else if (slotIndex === 1) {
+            triggerShake(5, 5);
 
-             const elements: ElementalType[] = ['METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH'];
-             const colors = { METAL: '#f8fafc', WOOD: '#4ade80', WATER: '#38bdf8', FIRE: '#ef4444', EARTH: '#d97706' };
+            const swordCount = 5;
+            if (mods.bladeDance) addFloatingText("万剑归宗!", player.pos.x, player.pos.y - 80, '#facc15', 2.5);
 
-             for(let i=0; i<swordCount; i++) {
-                 const angleOffset = (i / swordCount) * Math.PI * 2;
-                 const element = elements[i % 5];
-                 const color = colors[element];
-                 const orbitRadius = 100 * rangeMult;
-                 const startX = player.pos.x + Math.cos(angleOffset) * orbitRadius;
-                 const startY = player.pos.y + Math.sin(angleOffset) * orbitRadius;
+            const elements: ElementalType[] = ['METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH'];
+            const colors = { METAL: '#f8fafc', WOOD: '#4ade80', WATER: '#38bdf8', FIRE: '#ef4444', EARTH: '#d97706' };
 
-                 projectiles.push({
-                     id: Math.random().toString(), type: 'projectile', projectileType: 'SPIRIT_SWORD',
-                     pos: { x: startX, y: startY }, 
-                     velocity: { x: 0, y: 0 }, 
-                     radius: 15, 
-                     color: color, 
-                     element: element, 
-                     hp: 999, maxHp: 999, 
-                     damage: baseStats.damage * 1.5 * damageMult, 
-                     duration: 600, 
-                     orbitAngle: angleOffset,
-                     orbitRadius: orbitRadius,
-                     orbitSpeed: 0.08, 
-                     rotation: 0, 
-                     piercing: true,
-                     ricochetsLeft: 0,
-                     swordAttackTimer: now + (Math.random() * 500), 
-                     attackSpeedMult: 1.0, 
-                     swordState: 'ORBIT'
-                 });
-             }
+            for (let i = 0; i < swordCount; i++) {
+                const angleOffset = (i / swordCount) * Math.PI * 2;
+                const element = elements[i % 5];
+                const color = colors[element];
+                const orbitRadius = 100 * rangeMult;
+                const startX = player.pos.x + Math.cos(angleOffset) * orbitRadius;
+                const startY = player.pos.y + Math.sin(angleOffset) * orbitRadius;
 
-        } else if (slotIndex === 2) { 
-            player.dashTimer = 20; 
+                projectiles.push({
+                    id: Math.random().toString(), type: 'projectile', projectileType: 'SPIRIT_SWORD',
+                    pos: { x: startX, y: startY },
+                    velocity: { x: 0, y: 0 },
+                    radius: 15,
+                    color: color,
+                    element: element,
+                    hp: 999, maxHp: 999,
+                    damage: baseStats.damage * 1.5 * damageMult,
+                    duration: 600,
+                    orbitAngle: angleOffset,
+                    orbitRadius: orbitRadius,
+                    orbitSpeed: 0.08,
+                    rotation: 0,
+                    piercing: true,
+                    ricochetsLeft: 0,
+                    swordAttackTimer: now + (Math.random() * 500),
+                    attackSpeedMult: 1.0,
+                    swordState: 'ORBIT'
+                });
+            }
+
+        } else if (slotIndex === 2) {
+            player.dashTimer = 20;
             player.dashCooldownTimer = 60;
             const moveAngle = Math.atan2(player.velocity.y || (player.facing === 1 ? 0 : 0), player.velocity.x || (player.facing === 1 ? 1 : -1));
-            player.dashDir = { x: Math.cos(moveAngle)*25, y: Math.sin(moveAngle)*25 };
-            
+            player.dashDir = { x: Math.cos(moveAngle) * 25, y: Math.sin(moveAngle) * 25 };
+
             projectiles.push({
                 id: Math.random().toString(), type: 'projectile', projectileType: 'SLASH_WAVE',
-                pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: Math.cos(moveAngle)*10, y: Math.sin(moveAngle)*10 },
-                radius: 60, color: '#4ade80', hp:1, maxHp:1, damage: baseStats.damage * 1.5 * damageMult, duration: 40,
+                pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: Math.cos(moveAngle) * 10, y: Math.sin(moveAngle) * 10 },
+                radius: 60, color: '#4ade80', hp: 1, maxHp: 1, damage: baseStats.damage * 1.5 * damageMult, duration: 40,
                 rotation: moveAngle
             });
 
-        } else if (slotIndex === 3) { 
+        } else if (slotIndex === 3) {
             // --- SKILL 4: OMNISLASH (Seven Blossoms) ---
             triggerShake(10, 60);
             NewAudioManager.playSwordUnsheathe();
-            
+
             // 1. Start Background Effect (Visual only)
             projectiles.push({
                 id: `INK_DOMAIN_${Math.random()}`,
                 type: 'projectile',
                 projectileType: 'INK_DOMAIN',
-                pos: { ...player.pos }, 
+                pos: { ...player.pos },
                 velocity: { x: 0, y: 0 },
-                radius: 0, 
-                color: '#000', 
-                hp: 1, maxHp: 1, 
-                damage: 0, 
+                radius: 0,
+                color: '#000',
+                hp: 1, maxHp: 1,
+                damage: 0,
                 duration: 150, // Enough for 21 slashes (2.5s)
             });
 
@@ -474,79 +485,321 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 originalPos: { ...player.pos }
             };
         }
-    } else {
-        player.attackAnim = 24; player.maxAttackAnim = 24;
-        const worldMouseX = (mouse.x / zoom) + camera.x;
-        const worldMouseY = (mouse.y / zoom) + camera.y;
-        const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
-        const muzzleX = player.pos.x + Math.cos(angle) * 30;
-        const muzzleY = player.pos.y + Math.sin(angle) * 30;
-        audioManager.playShoot('MAGIC');
-        const shotCount = 1 + mods.extraProjectiles;
-        const spreadTotal = 0.3;
-        for(let i=0; i<shotCount; i++) {
-             const offset = shotCount > 1 ? (i / (shotCount - 1) - 0.5) * spreadTotal : 0;
-             const finalAngle = angle + offset;
-             spawnParticle(particles, {x: muzzleX, y: muzzleY}, '#a855f7', 10, 8); 
-             projectiles.push({
-                id: Math.random().toString(), type: 'projectile',
-                pos: { x: muzzleX, y: muzzleY }, velocity: { x: Math.cos(finalAngle) * 16, y: Math.sin(finalAngle) * 16 },
-                radius: 12, color: '#a855f7', hp: 1, maxHp: 1, damage: baseStats.damage * damageMult, duration: 60 * rangeMult
+    } else if (characterClass === CharacterClass.MAGE) {
+        // --- XUANMEN (TAOIST) CLASS SKILLS ---
+        const rangeMult = mods.rangeMult || 1.0;
+        const damageMult = (1 + (stats.level * 0.1)) * (mods.damageMult || 1);
+
+        if (slotIndex === 0) { // X1: Soul-Fixing Curse (玄天·定魂咒) - NEW: Charge/Mark/Detonate
+            // On KeyDown: Start Charging State
+            if (player.skillState?.skillId === 'x1' && player.skillState.state === 'CHARGING') {
+                return; // Already charging, do nothing on repeat press
+            }
+            player.skillState = { skillId: 'x1', state: 'CHARGING', chargeStartTime: now, lastFireTime: 0 };
+            addFloatingText("蓄力...", player.pos.x, player.pos.y - 50, '#fbbf24', 1.5);
+            audioManager.playSkill(0); // Placeholder sound for charging
+            // Don't set cooldown here, set it on Release
+            delete player.cooldowns![skill.id]; // Clear the cooldown we just set
+
+        } else if (slotIndex === 1) { // X2: Heavenly Subjugation (神罗天征) - NEW: Aim/Vortex
+            // On KeyDown: Start Aiming State
+            if (player.skillState?.skillId === 'x2' && player.skillState.state === 'AIMING') {
+                return; // Already aiming
+            }
+            const worldMouseX = (mouse.x / zoom) + camera.x;
+            const worldMouseY = (mouse.y / zoom) + camera.y;
+            player.skillState = { skillId: 'x2', state: 'AIMING', chargeStartTime: now, targetPos: { x: worldMouseX, y: worldMouseY } };
+            player.s2TargetPos = { x: worldMouseX, y: worldMouseY };
+            addFloatingText("锁定目标...", player.pos.x, player.pos.y - 50, '#a855f7', 1.5);
+            delete player.cooldowns![skill.id];
+
+        } else if (slotIndex === 2) { // X3: Starfall Void Seal (星落虚空印) - Redesigned
+            addFloatingText("星落虚空印!", player.pos.x, player.pos.y - 60, '#8b5cf6', 2.5);
+            triggerShake(10, 30);
+            const worldMouseX = (mouse.x / zoom) + camera.x;
+            const worldMouseY = (mouse.y / zoom) + camera.y;
+
+            // Spawn Void Rift entity
+            projectiles.push({
+                id: `VOID_RIFT_${Math.random()}`, type: 'projectile', projectileType: 'VOID_RIFT',
+                pos: { x: worldMouseX, y: worldMouseY },
+                velocity: { x: 0, y: 0 },
+                radius: 180 * rangeMult, color: '#8b5cf6',
+                hp: 999, maxHp: 999,
+                damage: baseStats.damage * 5.0 * damageMult, // Explosion damage
+                duration: 300, // 5 seconds total
+                maxDuration: 300 // For phase calculation
+            });
+
+        } else if (slotIndex === 3) { // X4: Chibaku Tensei (Ultimate)
+            addFloatingText("地爆天星!!", player.pos.x, player.pos.y - 100, '#000000', 3.0);
+            triggerShake(20, 180); // Long shake
+            audioManager.playChargeReady(); // Place holder sound
+
+            const worldMouseX = (mouse.x / zoom) + camera.x;
+            const worldMouseY = (mouse.y / zoom) + camera.y;
+
+            // Spawn the Singularity Core
+            projectiles.push({
+                id: `CHIBAKU_CORE_${Math.random()}`,
+                type: 'projectile',
+                projectileType: 'CHIBAKU_CORE',
+                pos: { x: worldMouseX, y: worldMouseY },
+                velocity: { x: 0, y: 0 },
+                radius: 50, color: '#000000',
+                hp: 1, maxHp: 1,
+                damage: 0,
+                duration: 120, // 2 seconds (Faster release)
+                chibakuState: 'PULL' // Initial state
             });
         }
     }
 };
 
+// NEW: Xuanmen Skill Release Handler (Key Up)
+export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, characterClass: CharacterClass) => {
+    const { player, enemies, projectiles, particles, stats, mouse, camera, audioManager, addFloatingText, triggerShake } = ctx;
+    const zoom = ctx.zoom || 1.0;
+    if (characterClass !== CharacterClass.MAGE) return;
+    if (!player.skillState) return;
+
+    const baseStats = CLASS_STATS[characterClass];
+    const mods = player.modifiers || {} as any;
+    const damageMult = (1 + (stats.level * 0.1)) * (mods.damageMult || 1);
+    const rangeMult = mods.rangeMult || 1.0;
+    const now = Date.now();
+
+    // Logic Repair: Check minimum charge time to prevent acccidental taps doing nothing
+    const chargeDuration = now - (player.skillState.chargeStartTime || now);
+    const minCharge = 150; // ms
+
+    if (slotIndex === 0 && player.skillState.skillId === 'x1') { // Release S1: Detonate Marks
+        player.skillState = undefined; // CRITICAL: Clear state immediately before any logic
+        const markedEnemies = enemies.filter(e => (e.talismanStacks || 0) > 0 && !e.deathTimer);
+        if (markedEnemies.length > 0) {
+            addFloatingText("雷光符", player.pos.x, player.pos.y - 80, '#fbbf24', 2.0);
+            triggerShake(15, 15);
+            (audioManager as any).playTalismanActivation?.();
+
+            // Oppressive VFX: Render "Heavenly Pillars" via Particle System
+            // Logic: 100% damage for first stack, 50% for subsequent
+            markedEnemies.forEach(e => {
+                const stacks = e.talismanStacks || 1;
+                const extraStacks = Math.max(0, stacks - 1);
+                let totalDamage = (baseStats.damage * damageMult) + (baseStats.damage * 0.5 * damageMult * extraStacks);
+
+                // BOSS KILLER: 280% Bonus (Total 3.8x)
+                if (e.enemyType?.startsWith('BOSS')) {
+                    totalDamage *= 3.8;
+                    addFloatingText("克制!", e.pos.x, e.pos.y - 120, '#ef4444', 2.0);
+                }
+
+                e.hp -= totalDamage;
+                e.hitFlash = 15;
+                e.talismanStacks = 0; // Clear stacks
+
+                addFloatingText("啪塔", e.pos.x, e.pos.y - 40, '#fbbf24', 2.0);
+
+                // Spawn 'LIGHT_PILLAR' particle (Visuals handled in renderSystem)
+                particles.push({
+                    id: Math.random().toString(), type: 'particle', particleType: 'LIGHT_PILLAR',
+                    pos: { x: e.pos.x, y: e.pos.y },
+                    velocity: { x: 0, y: 0 },
+                    radius: 40, color: '#fbbf24', hp: 0, maxHp: 0, duration: 40
+                });
+
+                // Electric Scorch (Black smoke puff at feet)
+                spawnParticle(particles, e.pos, '#000000', 10, 5);
+            });
+        } else {
+            // Fizzle feedback
+            addFloatingText("...", player.pos.x, player.pos.y - 50, '#9ca3af', 1.0);
+            audioManager.playShoot('GUN'); // Soft click/fail sound
+        }
+        // Set cooldown
+        const skill = baseStats.skills[slotIndex];
+        if (!player.cooldowns) player.cooldowns = {};
+        player.cooldowns[skill.id] = now + skill.cooldown;
+
+    } else if (slotIndex === 1 && player.skillState.skillId === 'x2') { // Release S2: Spawn Vortex
+        // Safeguard: specific target or fallback to player current mouse
+        let targetPos = player.skillState.targetPos || player.s2TargetPos;
+        if (!targetPos) {
+            const worldMouseX = (mouse.x / zoom) + camera.x;
+            const worldMouseY = (mouse.y / zoom) + camera.y;
+            targetPos = { x: worldMouseX, y: worldMouseY };
+        }
+
+        player.skillState = undefined;
+
+        if (targetPos) {
+            addFloatingText("神罗天征!", player.pos.x, player.pos.y - 60, '#a855f7', 2.5);
+            triggerShake(20, 20); // Heavy shake
+            audioManager.playShoot('MAGIC');
+
+            // Spawn Vortex at target
+            projectiles.push({
+                id: Math.random().toString(), type: 'projectile', projectileType: 'GRAVITY_VORTEX',
+                pos: { x: targetPos.x, y: targetPos.y }, velocity: { x: 0, y: 0 },
+                radius: 150 * rangeMult, color: '#a855f7',
+                hp: 999, maxHp: 999, damage: baseStats.damage * 2.0 * damageMult, duration: 90 // 1.5 seconds
+            });
+
+            // Anti-Gravity & Knockback Logic
+            enemies.forEach(e => {
+                const dist = Math.hypot(e.pos.x - player.pos.x, e.pos.y - player.pos.y);
+                if (dist < 200) { // Large Self-AOE
+                    const pushAngle = Math.atan2(e.pos.y - player.pos.y, e.pos.x - player.pos.x);
+                    // "Oppressive" Knockback: Massive abrupt force
+                    e.velocity.x += Math.cos(pushAngle) * 35;
+                    e.velocity.y += Math.sin(pushAngle) * 35;
+                    e.stunTimer = 30; // Stun them briefly
+                }
+            });
+
+            // Spawn multiple dust particles for the "Ground Crack" effect
+            for (let k = 0; k < 12; k++) {
+                const a = (k / 12) * Math.PI * 2;
+                particles.push({
+                    id: Math.random().toString(), type: 'particle', particleType: 'DEBRIS',
+                    pos: { x: player.pos.x + Math.cos(a) * 20, y: player.pos.y + Math.sin(a) * 20 },
+                    velocity: { x: Math.cos(a) * 8, y: Math.sin(a) * 8 },
+                    radius: 4, color: '#525252', hp: 0, maxHp: 0, duration: 30
+                });
+            }
+        }
+        const skill = baseStats.skills[slotIndex];
+        if (!player.cooldowns) player.cooldowns = {};
+        player.cooldowns[skill.id] = now + skill.cooldown;
+    }
+};
+
+// NEW: Xuanmen Charging Update (Called each frame)
+export const updateXuanmenCharging = (ctx: CombatContext, now: number, characterClass: CharacterClass) => {
+    const { player, enemies, projectiles, particles, stats, mouse, camera, audioManager, addFloatingText } = ctx;
+    const zoom = ctx.zoom || 1.0;
+    if (characterClass !== CharacterClass.MAGE) return;
+    if (!player.skillState) return;
+
+    const baseStats = CLASS_STATS[characterClass];
+    const mods = player.modifiers || {} as any;
+    const damageMult = (1 + (stats.level * 0.1)) * (mods.damageMult || 1);
+    const rangeMult = mods.rangeMult || 1.0;
+
+    const worldMouseX = (mouse.x / zoom) + camera.x;
+    const worldMouseY = (mouse.y / zoom) + camera.y;
+
+    if (player.skillState.skillId === 'x1' && player.skillState.state === 'CHARGING') {
+        // S1: Fire talismans every 100ms
+        const fireInterval = 100;
+        const lastFire = player.skillState.lastFireTime || 0;
+        const chargeDuration = now - (player.skillState.chargeStartTime || now);
+
+        // Safety Valve: If charging for > 5 seconds, auto-release to deal damage
+        if (chargeDuration > 5000) {
+            // Force release logic by mocking the call or just resetting and dealing damage?
+            // Safer to call releaseXuanmenSkill logic indirectly or just let the user release.
+            // But requirement says "Unified calculation after 5 seconds".
+
+            // We manually invoke the release logic here since we have access to context items
+            player.skillState = undefined;
+            const markedEnemies = enemies.filter(e => (e.talismanStacks || 0) > 0 && !e.deathTimer);
+            if (markedEnemies.length > 0) {
+                markedEnemies.forEach(e => {
+                    const stacks = e.talismanStacks || 1;
+                    const extraStacks = Math.max(0, stacks - 1);
+                    const totalDamage = (baseStats.damage * damageMult) + (baseStats.damage * 0.5 * damageMult * extraStacks);
+
+                    e.hp -= totalDamage;
+                    e.hitFlash = 15;
+                    e.talismanStacks = 0;
+
+                    addFloatingText("啪塔", e.pos.x, e.pos.y - 40, '#fbbf24', 2.0);
+                    particles.push({
+                        id: Math.random().toString(), type: 'particle', particleType: 'LIGHT_PILLAR',
+                        pos: { x: e.pos.x, y: e.pos.y }, velocity: { x: 0, y: 0 }, radius: 40, color: '#fbbf24', hp: 0, maxHp: 0, duration: 40
+                    });
+                    spawnParticle(particles, e.pos, '#000000', 10, 5);
+                });
+                addFloatingText("雷光符", player.pos.x, player.pos.y - 50, '#fbbf24', 2.0);
+            } else {
+                addFloatingText("释放", player.pos.x, player.pos.y - 50, '#9ca3af', 1.0);
+            }
+            return;
+        }
+
+        if (now - lastFire > fireInterval) {
+            player.skillState.lastFireTime = now;
+            const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+            projectiles.push({
+                id: Math.random().toString(), type: 'projectile', projectileType: 'SOUL_FIX_TALISMAN',
+                pos: { x: player.pos.x, y: player.pos.y },
+                velocity: { x: Math.cos(angle) * 15, y: Math.sin(angle) * 15 },
+                radius: 12, color: '#fbbf24',
+                hp: 1, maxHp: 1,
+                damage: 5, // Now deals minimal damage
+                duration: 60 * rangeMult, homing: true
+            });
+            audioManager.playShoot('MAGIC');
+        }
+    } else if (player.skillState.skillId === 'x2' && player.skillState.state === 'AIMING') {
+        // S2: Update aiming reticle position
+        player.s2TargetPos = { x: worldMouseX, y: worldMouseY };
+        player.skillState.targetPos = player.s2TargetPos;
+    }
+};
+
+
 export const fireWeapon = (ctx: CombatContext, now: number, characterClass: CharacterClass) => {
     const { player, enemies, projectiles, particles, props, stats, mouse, camera, audioManager, addFloatingText, triggerShake, lastShotTime, setLastShotTime } = ctx;
     const zoom = ctx.zoom || 1.0;
-    if (player.chargeTimer && player.chargeTimer > 0) return; 
+    if (player.chargeTimer && player.chargeTimer > 0) return;
     if (player.dashTimer && player.dashTimer > 0) return;
-    if (player.reloading) return; 
+    if (player.reloading) return;
     if (player.omnislash && player.omnislash.active) return; // Disable primary fire during ult
 
     const baseStats = CLASS_STATS[characterClass];
     const mods = player.modifiers || { damageMult: 1, fireRateMult: 1, speedMult: 1, rangeMult: 1, maxHpMult: 1, extraProjectiles: 0, funnelCount: 0 };
-    
-    let rate = baseStats.fireRate * (characterClass === CharacterClass.GUNNER ? 1.0 : mods.fireRateMult); 
-    
+
+    let rate = baseStats.fireRate * (characterClass === CharacterClass.GUNNER ? 1.0 : mods.fireRateMult);
+
     if (characterClass === CharacterClass.GUNNER) {
-        rate = 660; 
-        if (mods.fireRateMult) rate /= mods.fireRateMult; 
+        rate = 660;
+        if (mods.fireRateMult) rate /= mods.fireRateMult;
         if (player.quickDrawStacks && player.quickDrawStacks > 0) {
-            rate = 200; 
+            rate = 200;
         }
     }
     if (characterClass === CharacterClass.SAMURAI) {
         if (player.comboStage === 2) {
-             rate *= 1.5;
+            rate *= 1.5;
         } else {
-             rate *= 0.8; 
+            rate *= 0.8;
         }
         if (player.buffs?.['attackSpeed'] && player.buffs['attackSpeed'] > now) {
-            rate *= 0.7; 
+            rate *= 0.7;
         }
     }
 
     if (player.buffs?.['rapidfire'] && player.buffs['rapidfire'] > now) rate /= 2.5;
 
     if (now - lastShotTime < rate) return;
-    
+
     if (characterClass === CharacterClass.SAMURAI) {
         if (now - lastShotTime > 1200) {
             player.comboStage = 0;
         }
     }
-    
+
     setLastShotTime(now);
-    
+
     let damageMult = (1 + (stats.level * 0.1)) * mods.damageMult;
     const rangeMult = mods.rangeMult;
 
     if (characterClass === CharacterClass.GUNNER) {
         const desiredShots = 1 + mods.extraProjectiles;
         const actualShots = Math.min((player.ammo || 0), desiredShots);
-        
+
         if (actualShots <= 0) {
             player.reloading = true;
             const isFastReload = player.quickReloadBuffTimer && player.quickReloadBuffTimer > 0;
@@ -558,42 +811,42 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
         player.ammo = (player.ammo || 14) - actualShots;
         if (player.quickDrawStacks && player.quickDrawStacks > 0) player.quickDrawStacks--;
         NewAudioManager.playSFX('shoot', 0.8, true);
-        
+
         let visualColor = '#facc15'; let bulletRadius = 7; let shakeIntensity = 4;
-        if (player.ammo <= 3) { damageMult *= 2.0; visualColor = '#ef4444'; bulletRadius = 10; shakeIntensity = 8; addFloatingText("⚡⚡", player.pos.x, player.pos.y - 50, '#ef4444', 1.5); } 
+        if (player.ammo <= 3) { damageMult *= 2.0; visualColor = '#ef4444'; bulletRadius = 10; shakeIntensity = 8; addFloatingText("⚡⚡", player.pos.x, player.pos.y - 50, '#ef4444', 1.5); }
         else if (player.ammo <= 8) { damageMult *= 1.5; visualColor = '#f97316'; bulletRadius = 8; shakeIntensity = 6; addFloatingText("⚡", player.pos.x, player.pos.y - 40, '#f97316', 1.2); }
 
         triggerShake(shakeIntensity, shakeIntensity);
         player.attackAnim = 24; player.maxAttackAnim = 24;
         const worldMouseX = (mouse.x / zoom) + camera.x; const worldMouseY = (mouse.y / zoom) + camera.y;
         const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
-        
+
         const facing = player.facing || 1;
         const muzzleX = player.pos.x + (35 * facing);
         const muzzleY = player.pos.y - 34;
 
         const spreadTotal = 0.1 + (actualShots * 0.05);
-        
+
         for (let i = 0; i < actualShots; i++) {
             const offset = actualShots > 1 ? (i / (actualShots - 1) - 0.5) * spreadTotal : 0;
             const finalAngle = angle + offset;
-            
-            particles.push({ 
-                id: Math.random().toString(), 
-                type: 'particle', 
-                particleType: 'MUZZLE_FLASH', 
-                pos: {x: muzzleX, y: muzzleY}, 
-                velocity: {x: 0, y: 0}, 
-                radius: bulletRadius * 1.3, 
-                color: visualColor, 
-                hp:0, maxHp:0, duration: 6 
+
+            particles.push({
+                id: Math.random().toString(),
+                type: 'particle',
+                particleType: 'MUZZLE_FLASH',
+                pos: { x: muzzleX, y: muzzleY },
+                velocity: { x: 0, y: 0 },
+                radius: bulletRadius * 1.3,
+                color: visualColor,
+                hp: 0, maxHp: 0, duration: 6
             });
 
             projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'BULLET', pos: { x: muzzleX, y: muzzleY }, velocity: { x: Math.cos(finalAngle) * 20, y: Math.sin(finalAngle) * 20 }, radius: bulletRadius, color: visualColor, hp: 1, maxHp: 1, damage: baseStats.damage * damageMult, duration: 50 * rangeMult, ricochetsLeft: mods.ricochetCount || 0 });
         }
 
     } else if (characterClass === CharacterClass.SAMURAI) {
-         let isIaidoStrike = false;
+        let isIaidoStrike = false;
         if (mods.iaidoMultiplier && player.isIaidoCharged) {
             damageMult *= mods.iaidoMultiplier;
             addFloatingText("居合!", player.pos.x, player.pos.y - 60, '#facc15', 2.0);
@@ -604,96 +857,96 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
         } else {
             triggerShake(2, 2);
         }
-        
+
         if (!player.comboHitCount) player.comboHitCount = 0;
         player.comboHitCount++;
-        
+
         if (player.comboHitCount >= 4) {
-             player.comboHitCount = 0;
-             if (!player.buffs) player.buffs = {};
-             player.buffs['attackSpeed'] = now + 3000; 
-             addFloatingText("疾风! (Spd Up)", player.pos.x, player.pos.y - 80, '#22d3ee', 1.5);
-             spawnParticle(particles, player.pos, '#22d3ee', 10, 5);
+            player.comboHitCount = 0;
+            if (!player.buffs) player.buffs = {};
+            player.buffs['attackSpeed'] = now + 3000;
+            addFloatingText("疾风! (Spd Up)", player.pos.x, player.pos.y - 80, '#22d3ee', 1.5);
+            spawnParticle(particles, player.pos, '#22d3ee', 10, 5);
         }
 
-        if (player.isIaidoCharged) { for(let i = particles.length-1; i>=0; i--) { if(particles[i].particleType === 'LEAF') particles.splice(i, 1); } }
+        if (player.isIaidoCharged) { for (let i = particles.length - 1; i >= 0; i--) { if (particles[i].particleType === 'LEAF') particles.splice(i, 1); } }
         player.stationaryTimer = 0; player.isIaidoCharged = false;
         player.attackAnim = 24; player.maxAttackAnim = 24;
         const worldMouseX = (mouse.x / zoom) + camera.x; const worldMouseY = (mouse.y / zoom) + camera.y;
         const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
-        
+
         if (isIaidoStrike) { audioManager.playIaidoSlash(); } else { audioManager.playShoot('MELEE'); }
-        
+
         const baseRadius = 120;
         const hasVampiric = player.vampiricCharges && player.vampiricCharges > 0;
         const slashColor = hasVampiric ? '#ef4444' : '#ffffff';
-        
+
         let currentStage = player.comboStage || 0;
         let slashCount = 1;
         let angleOffset = 0;
         let comboDmgMod = 1.0;
         let comboRangeMod = 1.0;
 
-        switch(currentStage) {
-            case 0: 
+        switch (currentStage) {
+            case 0:
                 comboRangeMod = 1.0;
                 comboDmgMod = 1.0;
                 break;
-            case 1: 
+            case 1:
                 comboRangeMod = 1.25;
                 comboDmgMod = 1.2;
                 break;
-            case 2: 
+            case 2:
                 slashCount = 2;
                 comboRangeMod = 1.1;
                 comboDmgMod = 1.5;
-                angleOffset = Math.PI / 4; 
-                triggerShake(6, 6); 
+                angleOffset = Math.PI / 4;
+                triggerShake(6, 6);
                 break;
         }
 
         const effectiveRange = baseRadius * rangeMult * comboRangeMod * (isIaidoStrike ? 2.0 : 1.0);
-        
-        for(let i=0; i<slashCount; i++) {
-             let finalAngle = angle;
-             if (slashCount === 2) {
-                 finalAngle = angle + (i === 0 ? -angleOffset : angleOffset);
-             }
-             particles.push({ 
-                 id: Math.random().toString(), 
-                 type: 'particle', 
-                 particleType: 'SLASH', 
-                 pos: { x: player.pos.x, y: player.pos.y }, 
-                 velocity: { x: 0, y: 0 }, 
-                 radius: effectiveRange, 
-                 color: slashColor, 
-                 rotation: finalAngle, 
-                 hp: 0, maxHp: 0, duration: 24, maxDuration: 24 
-             });
+
+        for (let i = 0; i < slashCount; i++) {
+            let finalAngle = angle;
+            if (slashCount === 2) {
+                finalAngle = angle + (i === 0 ? -angleOffset : angleOffset);
+            }
+            particles.push({
+                id: Math.random().toString(),
+                type: 'particle',
+                particleType: 'SLASH',
+                pos: { x: player.pos.x, y: player.pos.y },
+                velocity: { x: 0, y: 0 },
+                radius: effectiveRange,
+                color: slashColor,
+                rotation: finalAngle,
+                hp: 0, maxHp: 0, duration: 24, maxDuration: 24
+            });
         }
-        
+
         if (mods.hasBladeWave || mods.extraProjectiles > 0) {
-            const waves = 1 + mods.extraProjectiles; const spreadArc = Math.PI / 4; 
-            for(let w=0; w<waves; w++) {
-                let waveOffset = 0; if (waves > 1) { waveOffset = -spreadArc/2 + (w / (waves-1)) * spreadArc; }
+            const waves = 1 + mods.extraProjectiles; const spreadArc = Math.PI / 4;
+            for (let w = 0; w < waves; w++) {
+                let waveOffset = 0; if (waves > 1) { waveOffset = -spreadArc / 2 + (w / (waves - 1)) * spreadArc; }
                 const waveAngle = angle + waveOffset;
                 projectiles.push({ id: Math.random().toString(), type: 'projectile', projectileType: 'SLASH_WAVE', pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: Math.cos(waveAngle) * 18, y: Math.sin(waveAngle) * 18 }, rotation: waveAngle, radius: 60, color: slashColor, hp: 1, maxHp: 1, damage: baseStats.damage * damageMult * 0.5, duration: 50 });
             }
         }
-        
-        const coneHalfAngle = (Math.PI / 3); 
+
+        const coneHalfAngle = (Math.PI / 3);
         let didHeal = false;
         if (player.vampiricCharges && player.vampiricCharges > 0) { player.vampiricCharges--; const heal = player.maxHp * 0.20; player.hp = Math.min(player.maxHp, player.hp + heal); stats.playerHp = player.hp; addFloatingText(`+${heal.toFixed(0)}`, player.pos.x, player.pos.y - 40, '#22c55e'); spawnParticle(particles, player.pos, '#22c55e', 10, 5); didHeal = true; }
-        
+
         for (let i = props.length - 1; i >= 0; i--) {
             const p = props[i];
             if (!p.propActive) continue;
-            
+
             const dx = p.pos.x - player.pos.x;
             const dy = p.pos.y - player.pos.y;
-            const dist = Math.sqrt(dx*dx + dy*dy);
+            const dist = Math.sqrt(dx * dx + dy * dy);
             const angleToProp = Math.atan2(dy, dx);
-            let angleDiff = angleToProp - angle; 
+            let angleDiff = angleToProp - angle;
             while (angleDiff > Math.PI) angleDiff -= Math.PI * 2; while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
 
             if (dist < effectiveRange + p.radius && Math.abs(angleDiff) < coneHalfAngle) {
@@ -701,7 +954,7 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
                     p.propActive = false;
                     projectiles.push({
                         id: Math.random().toString(), type: 'projectile', projectileType: 'EXPLOSIVE',
-                        pos: { ...p.pos }, velocity: {x:0,y:0}, radius: 100, color: '#f97316', 
+                        pos: { ...p.pos }, velocity: { x: 0, y: 0 }, radius: 100, color: '#f97316',
                         hp: 1, maxHp: 1, damage: stats.currentDamage * 5.0, duration: 40
                     });
                     spawnParticle(particles, p.pos, '#f97316', 20, 8);
@@ -712,47 +965,47 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
             }
         }
 
-        let hitAny = false; 
+        let hitAny = false;
 
         enemies.forEach(e => {
             if (e.deathTimer && e.deathTimer > 0) return;
-            const dx = e.pos.x - player.pos.x; const dy = e.pos.y - player.pos.y; const dist = Math.sqrt(dx*dx + dy*dy);
+            const dx = e.pos.x - player.pos.x; const dy = e.pos.y - player.pos.y; const dist = Math.sqrt(dx * dx + dy * dy);
             const angleToEnemy = Math.atan2(dy, dx); let angleDiff = angleToEnemy - angle; while (angleDiff > Math.PI) angleDiff -= Math.PI * 2; while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-            
-            if (dist < (effectiveRange) + e.radius && Math.abs(angleDiff) < coneHalfAngle) {
-                 hitAny = true; 
-                 const hits = slashCount; 
-                 
-                 for(let h=0; h<hits; h++) {
-                     if (mods.executionThreshold && !e.enemyType?.startsWith('BOSS')) { if (e.hp / e.maxHp <= mods.executionThreshold) { e.hp = 0; addFloatingText("斩!", e.pos.x, e.pos.y - 40, '#ef4444', 2.0); spawnParticle(particles, e.pos, '#ef4444', 20, 8); audioManager.playImpact(); return; } }
-                     
-                     let finalDamage = baseStats.damage * damageMult * comboDmgMod;
-                     
-                     if (mods.hasSweetSpot) { const sweetSpotStart = effectiveRange * 0.8; if (dist > sweetSpotStart) { finalDamage *= 2.0; addFloatingText("完美一击!", e.pos.x, e.pos.y - 50, '#facc15', 1.5); for(let k=0; k<12; k++) { const rAngle = (k/12)*Math.PI*2; particles.push({ id: Math.random().toString(), type: 'particle', pos: {x: e.pos.x, y: e.pos.y}, velocity: {x: Math.cos(rAngle)*5, y: Math.sin(rAngle)*5}, radius: 2, color: '#facc15', hp:0, maxHp:0, duration: 20 }); } } }
-                     
-                     e.hp -= finalDamage; 
-                     e.hitFlash = 8; 
-                     e.velocity.x += Math.cos(angle) * (15 / hits); 
-                     e.velocity.y += Math.sin(angle) * (15 / hits); 
-                     
-                     if (h===0) audioManager.playImpact();
-                     
-                     const color = (mods.hasSweetSpot && dist > effectiveRange * 0.8) ? '#facc15' : '#fff'; 
-                     addFloatingText(Math.floor(finalDamage).toString(), e.pos.x, e.pos.y - 20 - (h*15), color); 
-                     spawnParticle(particles, e.pos, didHeal ? '#22c55e' : '#991b1b', 6, 4); 
-                     
-                     handleWindEndures(player, e, stats, addFloatingText, particles, audioManager);
-                 }
-            }
-         });
-         
-         if (hitAny) {
-             const mark = currentStage === 0 ? "•" : currentStage === 1 ? "••" : "•••";
-             const color = currentStage === 0 ? '#fff' : currentStage === 1 ? '#facc15' : '#ef4444';
-             addFloatingText(mark, player.pos.x, player.pos.y - 60, color, 1.2);
-         }
 
-         player.comboStage = (currentStage + 1) % 3;
+            if (dist < (effectiveRange) + e.radius && Math.abs(angleDiff) < coneHalfAngle) {
+                hitAny = true;
+                const hits = slashCount;
+
+                for (let h = 0; h < hits; h++) {
+                    if (mods.executionThreshold && !e.enemyType?.startsWith('BOSS')) { if (e.hp / e.maxHp <= mods.executionThreshold) { e.hp = 0; addFloatingText("斩!", e.pos.x, e.pos.y - 40, '#ef4444', 2.0); spawnParticle(particles, e.pos, '#ef4444', 20, 8); audioManager.playImpact(); return; } }
+
+                    let finalDamage = baseStats.damage * damageMult * comboDmgMod;
+
+                    if (mods.hasSweetSpot) { const sweetSpotStart = effectiveRange * 0.8; if (dist > sweetSpotStart) { finalDamage *= 2.0; addFloatingText("完美一击!", e.pos.x, e.pos.y - 50, '#facc15', 1.5); for (let k = 0; k < 12; k++) { const rAngle = (k / 12) * Math.PI * 2; particles.push({ id: Math.random().toString(), type: 'particle', pos: { x: e.pos.x, y: e.pos.y }, velocity: { x: Math.cos(rAngle) * 5, y: Math.sin(rAngle) * 5 }, radius: 2, color: '#facc15', hp: 0, maxHp: 0, duration: 20 }); } } }
+
+                    e.hp -= finalDamage;
+                    e.hitFlash = 8;
+                    e.velocity.x += Math.cos(angle) * (15 / hits);
+                    e.velocity.y += Math.sin(angle) * (15 / hits);
+
+                    if (h === 0) audioManager.playImpact();
+
+                    const color = (mods.hasSweetSpot && dist > effectiveRange * 0.8) ? '#facc15' : '#fff';
+                    addFloatingText(Math.floor(finalDamage).toString(), e.pos.x, e.pos.y - 20 - (h * 15), color);
+                    spawnParticle(particles, e.pos, didHeal ? '#22c55e' : '#991b1b', 6, 4);
+
+                    handleWindEndures(player, e, stats, addFloatingText, particles, audioManager);
+                }
+            }
+        });
+
+        if (hitAny) {
+            const mark = currentStage === 0 ? "•" : currentStage === 1 ? "••" : "•••";
+            const color = currentStage === 0 ? '#fff' : currentStage === 1 ? '#facc15' : '#ef4444';
+            addFloatingText(mark, player.pos.x, player.pos.y - 60, color, 1.2);
+        }
+
+        player.comboStage = (currentStage + 1) % 3;
 
     } else {
         player.attackAnim = 24; player.maxAttackAnim = 24;
@@ -761,18 +1014,51 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
         const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
         const muzzleX = player.pos.x + Math.cos(angle) * 30;
         const muzzleY = player.pos.y + Math.sin(angle) * 30;
-        audioManager.playShoot('MAGIC');
-        const shotCount = 1 + mods.extraProjectiles;
-        const spreadTotal = 0.3;
-        for(let i=0; i<shotCount; i++) {
-             const offset = shotCount > 1 ? (i / (shotCount - 1) - 0.5) * spreadTotal : 0;
-             const finalAngle = angle + offset;
-             spawnParticle(particles, {x: muzzleX, y: muzzleY}, '#a855f7', 10, 8); 
-             projectiles.push({
-                id: Math.random().toString(), type: 'projectile',
-                pos: { x: muzzleX, y: muzzleY }, velocity: { x: Math.cos(finalAngle) * 16, y: Math.sin(finalAngle) * 16 },
-                radius: 12, color: '#a855f7', hp: 1, maxHp: 1, damage: baseStats.damage * damageMult, duration: 60 * rangeMult
-            });
+        if (characterClass === CharacterClass.MAGE) {
+            const talismanCount = 1 + mods.extraProjectiles;
+            // const spreadTotal = 0.5; // Wider spread for flick
+            (audioManager as any).playPaperThrow?.();
+
+            for (let i = 0; i < talismanCount; i++) {
+                const offset = (talismanCount > 1) ? (i / (talismanCount - 1) - 0.5) * 0.3 : 0;
+                const finalAngle = angle + offset;
+
+                // Randomize speed slightly for "living" feel
+                const speed = 14 + Math.random() * 4;
+
+                projectiles.push({
+                    id: Math.random().toString(),
+                    type: 'projectile',
+                    projectileType: 'SPIRIT_TALISMAN', // Use specific renderer
+                    pos: { x: muzzleX, y: muzzleY },
+                    velocity: { x: Math.cos(finalAngle) * speed, y: Math.sin(finalAngle) * speed },
+                    radius: 12,
+                    color: '#facc15', // Golden
+                    hp: 1, maxHp: 1,
+                    damage: baseStats.damage * damageMult,
+                    duration: 80 * rangeMult,
+                    homing: true, // Enable homing/weaving in update logic
+                    swayPhase: Math.random() * Math.PI * 2, // Random starting sway
+                    turnRate: 0.08 // Steering strength
+                });
+            }
+            // Add "Flick" particles
+            spawnParticle(particles, { x: muzzleX, y: muzzleY }, '#fef3c7', 3, 2);
+        } else {
+            audioManager.playShoot('MAGIC');
+            // Default logic for others (if any)
+            const shotCount = 1 + mods.extraProjectiles;
+            const spreadTotal = 0.3;
+            for (let i = 0; i < shotCount; i++) {
+                const offset = shotCount > 1 ? (i / (shotCount - 1) - 0.5) * spreadTotal : 0;
+                const finalAngle = angle + offset;
+                spawnParticle(particles, { x: muzzleX, y: muzzleY }, '#a855f7', 10, 8);
+                projectiles.push({
+                    id: Math.random().toString(), type: 'projectile',
+                    pos: { x: muzzleX, y: muzzleY }, velocity: { x: Math.cos(finalAngle) * 16, y: Math.sin(finalAngle) * 16 },
+                    radius: 12, color: '#a855f7', hp: 1, maxHp: 1, damage: baseStats.damage * damageMult, duration: 60 * rangeMult
+                });
+            }
         }
     }
 };

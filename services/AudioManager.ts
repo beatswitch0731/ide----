@@ -1,28 +1,66 @@
 
+// =====================================================================
+// BGM TRACK TYPES
+// =====================================================================
+export interface BgmTrack {
+    id: string;
+    filename: string;
+    name: string;
+    path: string;          // URL path for server tracks
+    blobUrl?: string;      // Blob URL for user-uploaded tracks
+    size: number;
+    sizeFormatted: string;
+    duration?: number;     // Duration in seconds (populated after loading)
+    isUserTrack?: boolean; // True if uploaded by user
+}
+
+interface PlaybackState {
+    trackId: string;
+    position: number;      // Playback position in seconds
+    savedAt: number;       // Timestamp
+}
+
 class AudioManager {
     private context: AudioContext | null = null;
     private buffers: Map<string, AudioBuffer> = new Map();
     private isMuted: boolean = false;
-    
+
     // Gain Nodes for mixing
     private masterGain: GainNode | null = null;
     private bgmGainNode: GainNode | null = null;
     private sfxGainNode: GainNode | null = null;
 
     private noiseBuffer: AudioBuffer | null = null;
-    
+
     // BGM Sequencing (Pentatonic Theme)
     private bgmInterval: number | null = null;
     private bgmStep: number = 0;
     private bgmTempo: number = 60; // Slower, contemplative tempo (Adagio)
-    
+
     // For stateful sounds like charge hum
     private chargeHum: { osc: AudioBufferSourceNode, gain: GainNode } | null = null;
+
+    // =====================================================================
+    // EXTERNAL BGM SYSTEM (Local Files)
+    // =====================================================================
+    private audioElement: HTMLAudioElement | null = null;
+    private externalTracks: BgmTrack[] = [];
+    private userTracks: BgmTrack[] = []; // User-uploaded tracks (stored in IndexedDB)
+    private currentTrackIndex: number = 0;
+    private isExternalBgmActive: boolean = false;
+    private shuffleMode: boolean = false;
+    private bgmVolume: number = 0.4;
+    private static readonly DB_NAME = 'GameAudioDB';
+    private static readonly STORE_NAME = 'userTracks';
+    private static readonly PLAYBACK_STATE_KEY = 'bgmPlaybackState';
+
+    // Callback for UI sync when track changes
+    private onTrackChangeCallback: ((index: number, name: string) => void) | null = null;
 
     // 单例模式
     private static instance: AudioManager;
 
-    private constructor() {}
+    private constructor() { }
 
     public static getInstance(): AudioManager {
         if (!AudioManager.instance) {
@@ -35,7 +73,7 @@ class AudioManager {
         if (!this.context) {
             const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
             this.context = new AudioContextClass();
-            
+
             // Create Mixer Structure
             this.masterGain = this.context.createGain();
             this.bgmGainNode = this.context.createGain();
@@ -45,11 +83,11 @@ class AudioManager {
             this.masterGain.connect(this.context.destination);
             this.bgmGainNode.connect(this.masterGain);
             this.sfxGainNode.connect(this.masterGain);
-            
+
             // Default Levels
             this.bgmGainNode.gain.value = 0.4;
-            this.sfxGainNode.gain.value = 0.5;
-            
+            this.sfxGainNode.gain.value = 0.3;
+
             this.generateHeavyMagnumSound();
             this.generateNoiseBuffer();
         }
@@ -70,10 +108,18 @@ class AudioManager {
     }
 
     public setBgmVolume(volume: number) {
+        this.bgmVolume = volume; // Store for later use
+
+        // Update internal BGM gain node
         if (this.bgmGainNode && this.context) {
             const t = this.context.currentTime;
             this.bgmGainNode.gain.cancelScheduledValues(t);
             this.bgmGainNode.gain.setTargetAtTime(volume, t, 0.1);
+        }
+
+        // Update external BGM audio element
+        if (this.audioElement) {
+            this.audioElement.volume = this.isMuted ? 0 : volume;
         }
     }
 
@@ -88,14 +134,14 @@ class AudioManager {
     // --- ASSETS ---
 
     private generateNoiseBuffer() {
-         if (!this.context) return;
-         const duration = 2.0;
-         const sampleRate = this.context.sampleRate;
-         this.noiseBuffer = this.context.createBuffer(1, sampleRate * duration, sampleRate);
-         const data = this.noiseBuffer.getChannelData(0);
-         for (let i = 0; i < sampleRate * duration; i++) {
-             data[i] = Math.random() * 2 - 1;
-         }
+        if (!this.context) return;
+        const duration = 2.0;
+        const sampleRate = this.context.sampleRate;
+        this.noiseBuffer = this.context.createBuffer(1, sampleRate * duration, sampleRate);
+        const data = this.noiseBuffer.getChannelData(0);
+        for (let i = 0; i < sampleRate * duration; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
     }
 
     private createNoiseNode(): AudioBufferSourceNode | null {
@@ -110,7 +156,7 @@ class AudioManager {
 
     public startChargeHum() {
         if (this.chargeHum || !this.context || !this.sfxGainNode || this.isMuted) return;
-        
+
         const t = this.context.currentTime;
         const osc = this.createNoiseNode()!;
         const gain = this.context.createGain();
@@ -118,7 +164,7 @@ class AudioManager {
 
         // Wind/Energy hum
         filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(400, t); 
+        filter.frequency.setValueAtTime(400, t);
         filter.Q.value = 1.5;
 
         // Oscillate frequency slightly
@@ -137,7 +183,7 @@ class AudioManager {
         filter.connect(gain);
         gain.connect(this.sfxGainNode);
         osc.start(t);
-        
+
         this.chargeHum = { osc, gain };
     }
 
@@ -157,10 +203,10 @@ class AudioManager {
     public startSunflowerBGM() {
         if (this.bgmInterval) return;
         if (!this.context) this.init();
-        
+
         // Slower tempo for Wuxia ambiance
         const stepTime = (60 / this.bgmTempo) / 4 * 1000;
-        
+
         this.bgmInterval = window.setInterval(() => {
             if (this.isMuted) return;
             this.playPentatonicBGMStep(this.bgmStep);
@@ -173,31 +219,444 @@ class AudioManager {
             clearInterval(this.bgmInterval);
             this.bgmInterval = null;
         }
+        // Also stop external BGM if playing
+        this.stopExternalBGM();
     }
+
+    // =====================================================================
+    // EXTERNAL BGM SYSTEM - FILE-BASED PLAYBACK
+    // =====================================================================
+
+    /**
+     * Fetch BGM list from server API (scans public/bgm folder)
+     */
+    public async fetchBgmList(): Promise<BgmTrack[]> {
+        try {
+            const response = await fetch('/api/bgm-list');
+            const data = await response.json();
+            this.externalTracks = data.tracks || [];
+
+            // Load user tracks from IndexedDB
+            await this.loadUserTracks();
+
+            return this.getAllTracks();
+        } catch (error) {
+            console.error('[AudioManager] Failed to fetch BGM list:', error);
+            return [];
+        }
+    }
+
+    /**
+     * Get all available tracks (server + user uploaded)
+     */
+    public getAllTracks(): BgmTrack[] {
+        return [...this.externalTracks, ...this.userTracks];
+    }
+
+    /**
+     * Start playing external BGM from file
+     */
+    public startExternalBGM() {
+        // Stop procedural BGM first
+        if (this.bgmInterval) {
+            clearInterval(this.bgmInterval);
+            this.bgmInterval = null;
+        }
+
+        const allTracks = this.getAllTracks();
+        if (allTracks.length === 0) {
+            console.warn('[AudioManager] No tracks available');
+            return;
+        }
+
+        // Restore previous playback state
+        const savedState = this.loadPlaybackState();
+        if (savedState) {
+            const savedIndex = allTracks.findIndex(t => t.id === savedState.trackId);
+            if (savedIndex !== -1) {
+                this.currentTrackIndex = savedIndex;
+            }
+        }
+
+        this.isExternalBgmActive = true;
+        this.playCurrentTrack(savedState?.position);
+    }
+
+    /**
+     * Stop external BGM playback
+     */
+    public stopExternalBGM() {
+        if (this.audioElement) {
+            this.savePlaybackState();
+            this.audioElement.pause();
+            this.audioElement.src = '';
+            this.audioElement = null;
+        }
+        this.isExternalBgmActive = false;
+    }
+
+    /**
+     * Play the current track
+     */
+    private playCurrentTrack(startPosition?: number) {
+        const allTracks = this.getAllTracks();
+        if (allTracks.length === 0 || this.currentTrackIndex >= allTracks.length) return;
+
+        const track = allTracks[this.currentTrackIndex];
+        const src = track.blobUrl || track.path;
+
+        // IMPORTANT: Stop any existing playback first to prevent overlapping
+        if (this.audioElement) {
+            this.audioElement.pause();
+            this.audioElement.currentTime = 0;
+        }
+
+        if (!this.audioElement) {
+            this.audioElement = new Audio();
+            this.audioElement.volume = this.bgmVolume;
+
+            // Auto-play next track when current ends
+            this.audioElement.addEventListener('ended', () => {
+                if (this.shuffleMode) {
+                    this.playRandomTrack();
+                } else {
+                    this.nextTrack();
+                }
+            });
+
+            // Save progress periodically
+            this.audioElement.addEventListener('timeupdate', () => {
+                if (this.audioElement && Math.floor(this.audioElement.currentTime) % 10 === 0) {
+                    this.savePlaybackState();
+                }
+            });
+
+            // Get duration when metadata loads
+            this.audioElement.addEventListener('loadedmetadata', () => {
+                if (this.audioElement) {
+                    track.duration = this.audioElement.duration;
+                }
+            });
+        }
+
+        this.audioElement.src = src;
+        this.audioElement.volume = this.isMuted ? 0 : this.bgmVolume;
+
+        if (startPosition && startPosition > 0) {
+            this.audioElement.currentTime = startPosition;
+        }
+
+        this.audioElement.play().catch(err => {
+            console.error('[AudioManager] Playback failed:', err);
+        });
+
+        // Notify UI of track change
+        this.notifyTrackChange();
+    }
+
+    /**
+     * Play next track
+     */
+    public nextTrack() {
+        const allTracks = this.getAllTracks();
+        if (allTracks.length === 0) return;
+
+        this.currentTrackIndex = (this.currentTrackIndex + 1) % allTracks.length;
+        if (this.isExternalBgmActive) {
+            this.playCurrentTrack();
+        }
+    }
+
+    /**
+     * Play previous track
+     */
+    public prevTrack() {
+        const allTracks = this.getAllTracks();
+        if (allTracks.length === 0) return;
+
+        this.currentTrackIndex = (this.currentTrackIndex - 1 + allTracks.length) % allTracks.length;
+        if (this.isExternalBgmActive) {
+            this.playCurrentTrack();
+        }
+    }
+
+    /**
+     * Play a random track (for shuffle mode)
+     */
+    private playRandomTrack() {
+        const allTracks = this.getAllTracks();
+        if (allTracks.length <= 1) {
+            this.playCurrentTrack();
+            return;
+        }
+
+        let newIndex = this.currentTrackIndex;
+        while (newIndex === this.currentTrackIndex) {
+            newIndex = Math.floor(Math.random() * allTracks.length);
+        }
+        this.currentTrackIndex = newIndex;
+        this.playCurrentTrack();
+    }
+
+    /**
+     * Play a specific track by index
+     */
+    public playTrackByIndex(index: number) {
+        const allTracks = this.getAllTracks();
+        if (index >= 0 && index < allTracks.length) {
+            this.currentTrackIndex = index;
+            if (this.isExternalBgmActive) {
+                this.playCurrentTrack();
+            }
+        }
+    }
+
+    /**
+     * Get current track name
+     */
+    public getCurrentTrackName(): string {
+        const allTracks = this.getAllTracks();
+        if (allTracks.length === 0 || this.currentTrackIndex >= allTracks.length) {
+            return '无歌曲';
+        }
+        return allTracks[this.currentTrackIndex].name;
+    }
+
+    /**
+     * Get current track info
+     */
+    public getCurrentTrack(): BgmTrack | null {
+        const allTracks = this.getAllTracks();
+        if (allTracks.length === 0 || this.currentTrackIndex >= allTracks.length) {
+            return null;
+        }
+        return allTracks[this.currentTrackIndex];
+    }
+
+    /**
+     * Get current track index
+     */
+    public getCurrentTrackIndex(): number {
+        return this.currentTrackIndex;
+    }
+
+    /**
+     * Set callback for when track changes (for UI sync)
+     */
+    public setOnTrackChange(callback: ((index: number, name: string) => void) | null) {
+        this.onTrackChangeCallback = callback;
+    }
+
+    /**
+     * Notify UI of track change
+     */
+    private notifyTrackChange() {
+        if (this.onTrackChangeCallback) {
+            const name = this.getCurrentTrackName();
+            this.onTrackChangeCallback(this.currentTrackIndex, name);
+        }
+    }
+
+    /**
+     * Toggle shuffle mode
+     */
+    public setShuffleMode(enabled: boolean) {
+        this.shuffleMode = enabled;
+    }
+
+    public getShuffleMode(): boolean {
+        return this.shuffleMode;
+    }
+
+    // =====================================================================
+    // INDEXEDDB - USER UPLOADED TRACKS STORAGE
+    // =====================================================================
+
+    private async openDB(): Promise<IDBDatabase> {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(AudioManager.DB_NAME, 1);
+
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => resolve(request.result);
+
+            request.onupgradeneeded = (event) => {
+                const db = (event.target as IDBOpenDBRequest).result;
+                if (!db.objectStoreNames.contains(AudioManager.STORE_NAME)) {
+                    db.createObjectStore(AudioManager.STORE_NAME, { keyPath: 'id' });
+                }
+            };
+        });
+    }
+
+    /**
+     * Add a user-uploaded track
+     */
+    public async addUserTrack(file: File): Promise<BgmTrack> {
+        const id = 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        const blobUrl = URL.createObjectURL(file);
+
+        const track: BgmTrack = {
+            id,
+            filename: file.name,
+            name: file.name.replace(/\.[^/.]+$/, ''), // Remove extension
+            path: '',
+            blobUrl,
+            size: file.size,
+            sizeFormatted: this.formatFileSize(file.size),
+            isUserTrack: true
+        };
+
+        // Store in IndexedDB (store the file blob, not URL)
+        const db = await this.openDB();
+        const tx = db.transaction(AudioManager.STORE_NAME, 'readwrite');
+        const store = tx.objectStore(AudioManager.STORE_NAME);
+
+        // Store track metadata + file blob
+        await new Promise<void>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = async () => {
+                const storeRequest = store.put({
+                    ...track,
+                    fileData: reader.result // ArrayBuffer
+                });
+                storeRequest.onsuccess = () => resolve();
+                storeRequest.onerror = () => reject(storeRequest.error);
+            };
+            reader.onerror = () => reject(reader.error);
+            reader.readAsArrayBuffer(file);
+        });
+
+        this.userTracks.push(track);
+        return track;
+    }
+
+    /**
+     * Load user tracks from IndexedDB
+     */
+    private async loadUserTracks(): Promise<void> {
+        try {
+            const db = await this.openDB();
+            const tx = db.transaction(AudioManager.STORE_NAME, 'readonly');
+            const store = tx.objectStore(AudioManager.STORE_NAME);
+
+            const tracks: BgmTrack[] = await new Promise((resolve, reject) => {
+                const request = store.getAll();
+                request.onsuccess = () => {
+                    const results = request.result.map((item: any) => {
+                        // Create blob URL from stored ArrayBuffer
+                        const blob = new Blob([item.fileData], { type: 'audio/mpeg' });
+                        const blobUrl = URL.createObjectURL(blob);
+                        return {
+                            id: item.id,
+                            filename: item.filename,
+                            name: item.name,
+                            path: '',
+                            blobUrl,
+                            size: item.size,
+                            sizeFormatted: item.sizeFormatted,
+                            isUserTrack: true
+                        };
+                    });
+                    resolve(results);
+                };
+                request.onerror = () => reject(request.error);
+            });
+
+            this.userTracks = tracks;
+        } catch (error) {
+            console.error('[AudioManager] Failed to load user tracks:', error);
+            this.userTracks = [];
+        }
+    }
+
+    /**
+     * Remove a user-uploaded track
+     */
+    public async removeUserTrack(trackId: string): Promise<void> {
+        const db = await this.openDB();
+        const tx = db.transaction(AudioManager.STORE_NAME, 'readwrite');
+        const store = tx.objectStore(AudioManager.STORE_NAME);
+
+        await new Promise<void>((resolve, reject) => {
+            const request = store.delete(trackId);
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+        });
+
+        // Revoke blob URL
+        const track = this.userTracks.find(t => t.id === trackId);
+        if (track?.blobUrl) {
+            URL.revokeObjectURL(track.blobUrl);
+        }
+
+        this.userTracks = this.userTracks.filter(t => t.id !== trackId);
+    }
+
+    private formatFileSize(bytes: number): string {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    // =====================================================================
+    // PLAYBACK STATE PERSISTENCE (localStorage)
+    // =====================================================================
+
+    private savePlaybackState() {
+        if (!this.audioElement) return;
+
+        const allTracks = this.getAllTracks();
+        if (allTracks.length === 0) return;
+
+        const state: PlaybackState = {
+            trackId: allTracks[this.currentTrackIndex].id,
+            position: this.audioElement.currentTime,
+            savedAt: Date.now()
+        };
+
+        localStorage.setItem(AudioManager.PLAYBACK_STATE_KEY, JSON.stringify(state));
+    }
+
+    private loadPlaybackState(): PlaybackState | null {
+        try {
+            const saved = localStorage.getItem(AudioManager.PLAYBACK_STATE_KEY);
+            if (saved) {
+                const state = JSON.parse(saved) as PlaybackState;
+                // Only restore if saved within last 24 hours
+                if (Date.now() - state.savedAt < 24 * 60 * 60 * 1000) {
+                    return state;
+                }
+            }
+        } catch (error) {
+            console.error('[AudioManager] Failed to load playback state:', error);
+        }
+        return null;
+    }
+
 
     private playPentatonicBGMStep(step: number) {
         if (!this.context || !this.bgmGainNode) return;
         const t = this.context.currentTime;
-        
+
         // Pentatonic Scale (Gong, Shang, Jue, Zhi, Yu) - C, D, E, G, A
         // We'll use D Minor Pentatonic roughly for a slightly melancholic hero feel: D, F, G, A, C
         const scale = [146.83, 174.61, 196.00, 220.00, 261.63, 293.66, 349.23, 392.00, 440.00, 523.25];
-        
+
         // 1. GUQIN (Plucked Zither) - Bass/Root
         // Plays on Beat 1 of each bar (every 16 steps)
         if (step % 16 === 0) {
             const rootIdx = Math.floor(Math.random() * 3); // Low notes
             const freq = scale[rootIdx];
-            
+
             const osc = this.context.createOscillator();
             osc.type = 'triangle'; // Richer than sine, softer than saw
             osc.frequency.setValueAtTime(freq, t);
-            
+
             const gain = this.context.createGain();
             gain.gain.setValueAtTime(0, t);
             gain.gain.linearRampToValueAtTime(0.4, t + 0.05); // Pluck attack
             gain.gain.exponentialRampToValueAtTime(0.001, t + 3.0); // Long decay
-            
+
             // Lowpass to simulate wood resonance
             const filter = this.context.createBiquadFilter();
             filter.type = 'lowpass';
@@ -213,11 +672,11 @@ class AudioManager {
         if (step % 8 === 0 && Math.random() > 0.4) {
             const noteIdx = 4 + Math.floor(Math.random() * 5); // Mid-High notes
             const freq = scale[noteIdx];
-            
+
             const osc = this.context.createOscillator();
             osc.type = 'sine'; // Flute is mostly sine
             osc.frequency.setValueAtTime(freq, t);
-            
+
             // Add slight vibrato
             const vib = this.context.createOscillator();
             vib.frequency.value = 5;
@@ -226,13 +685,13 @@ class AudioManager {
             vib.connect(vibGain);
             vibGain.connect(osc.frequency);
             vib.start(t);
-            
+
             const gain = this.context.createGain();
             gain.gain.setValueAtTime(0, t);
             gain.gain.linearRampToValueAtTime(0.2, t + 0.2); // Soft breathy attack
             gain.gain.linearRampToValueAtTime(0.15, t + 0.5); // Sustain
             gain.gain.linearRampToValueAtTime(0, t + 1.5); // Fade
-            
+
             osc.connect(gain); gain.connect(this.bgmGainNode);
             osc.start(t); osc.stop(t + 1.5);
             vib.stop(t + 1.5);
@@ -245,11 +704,11 @@ class AudioManager {
             const osc = this.context.createOscillator();
             osc.frequency.setValueAtTime(80, t);
             osc.frequency.exponentialRampToValueAtTime(30, t + 0.2);
-            
+
             const gain = this.context.createGain();
             gain.gain.setValueAtTime(0.6, t);
             gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
-            
+
             osc.connect(gain); gain.connect(this.bgmGainNode);
             osc.start(t); osc.stop(t + 0.3);
         } else if (step % 4 === 0 && Math.random() > 0.7) {
@@ -257,16 +716,16 @@ class AudioManager {
             const osc = this.context.createOscillator();
             osc.type = 'square';
             osc.frequency.setValueAtTime(800, t);
-            
+
             const filter = this.context.createBiquadFilter();
             filter.type = 'bandpass';
             filter.Q.value = 5;
             filter.frequency.value = 1200;
-            
+
             const gain = this.context.createGain();
             gain.gain.setValueAtTime(0.1, t);
             gain.gain.exponentialRampToValueAtTime(0.01, t + 0.05); // Short click
-            
+
             osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
             osc.start(t); osc.stop(t + 0.05);
         }
@@ -280,12 +739,12 @@ class AudioManager {
                 filter.type = 'bandpass';
                 filter.frequency.setValueAtTime(400, t);
                 filter.frequency.linearRampToValueAtTime(800, t + 2.0);
-                
+
                 const gain = this.context.createGain();
                 gain.gain.setValueAtTime(0, t);
                 gain.gain.linearRampToValueAtTime(0.1, t + 1.0);
                 gain.gain.linearRampToValueAtTime(0, t + 4.0);
-                
+
                 noise.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
                 noise.start(t); noise.stop(t + 4.0);
             }
@@ -294,11 +753,11 @@ class AudioManager {
 
     private generateHeavyMagnumSound() {
         if (!this.context) return;
-        const duration = 0.4; 
+        const duration = 0.4;
         const sampleRate = this.context.sampleRate;
         const buffer = this.context.createBuffer(1, sampleRate * duration, sampleRate);
         const data = buffer.getChannelData(0);
-        const delaySamples = Math.floor(sampleRate * 0.012); 
+        const delaySamples = Math.floor(sampleRate * 0.012);
         const delayBuffer = new Float32Array(delaySamples).fill(0);
         let delayIndex = 0;
         let hpIn = 0, hpOut = 0;
@@ -309,34 +768,34 @@ class AudioManager {
             let click = 0;
             if (t < 0.002) click = Math.sin(t * 15000) * 0.5;
             const white = Math.random() * 2 - 1;
-            const env = Math.exp(-t * 50); 
+            const env = Math.exp(-t * 50);
             let signal = (white * 0.7 + click * 0.3) * env;
-            
+
             // Highpass
-            const hpCoeff = 0.9; 
+            const hpCoeff = 0.9;
             hpOut = hpCoeff * (hpOut + signal - hpIn);
             hpIn = signal;
-            
+
             // Feedback Delay
             const delayed = delayBuffer[delayIndex];
-            signal += delayed * 0.4; 
-            delayBuffer[delayIndex] = signal * 0.4; 
-            
+            signal += delayed * 0.4;
+            delayBuffer[delayIndex] = signal * 0.4;
+
             delayIndex++;
             if (delayIndex >= delaySamples) delayIndex = 0;
-            
+
             // Lowpass Smoothing
             smooth += (signal - smooth) * 0.4;
             signal = smooth;
-            
+
             // Volume Reduction
-            signal *= 0.8; 
-            
+            signal *= 0.8;
+
             // Soft Clip
             if (signal > 0.9) signal = 0.9;
             if (signal < -0.9) signal = -0.9;
-            
-            data[i] = signal * (1 - t/duration);
+
+            data[i] = signal * (1 - t / duration);
         }
         this.buffers.set('shoot', buffer);
     }
@@ -360,18 +819,18 @@ class AudioManager {
         const source = this.context.createBufferSource();
         source.buffer = buffer;
         if (randomPitch) {
-            const drift = 0.08; 
+            const drift = 0.08;
             source.playbackRate.value = 1.0 - drift + Math.random() * (drift * 2);
         }
         const gainNode = this.context.createGain();
         gainNode.gain.value = volume;
         source.connect(gainNode);
-        gainNode.connect(this.sfxGainNode); 
+        gainNode.connect(this.sfxGainNode);
         source.start(0);
     }
 
     public playCoinPing() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const osc = this.context.createOscillator(); const gain = this.context.createGain(); osc.connect(gain); gain.connect(this.sfxGainNode); osc.type = 'sine'; osc.frequency.setValueAtTime(2000, t); osc.frequency.exponentialRampToValueAtTime(3000, t + 0.1); gain.gain.setValueAtTime(0.3, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5); osc.start(t); osc.stop(t + 0.5); }
-    
+
     // Updated: Deep Adult Male "Hmph" (Sawtooth + Lowpass)
     public playHum() {
         if (!this.context || this.isMuted || !this.sfxGainNode) return;
@@ -381,7 +840,7 @@ class AudioManager {
         const osc = this.context.createOscillator();
         osc.type = 'sawtooth';
         // Pitch: Deep male range (around 90Hz), slight drop for assertiveness
-        osc.frequency.setValueAtTime(90, t); 
+        osc.frequency.setValueAtTime(90, t);
         osc.frequency.exponentialRampToValueAtTime(70, t + 0.3);
 
         // 2. Throat Filter (Lowpass) - Muffled "Mmm" sound
@@ -406,7 +865,7 @@ class AudioManager {
 
         // 4. Breath/Exhale for texture
         const noise = this.createNoiseNode();
-        if(noise) {
+        if (noise) {
             const nFilter = this.context.createBiquadFilter();
             nFilter.type = 'bandpass';
             nFilter.frequency.value = 1200;
@@ -420,37 +879,37 @@ class AudioManager {
             noise.stop(t + 0.1);
         }
     }
-    
+
     // New: Sharp metallic unsheathe for Wuxia
     public playSwordUnsheathe() {
         if (!this.context || this.isMuted || !this.sfxGainNode) return;
         const t = this.context.currentTime;
-        
+
         // High frequency scrape (Noise)
         const noise = this.createNoiseNode();
-        if(noise) {
+        if (noise) {
             const f = this.context.createBiquadFilter();
             f.type = 'highpass'; f.frequency.value = 3000;
             const g = this.context.createGain();
             g.gain.setValueAtTime(0, t);
-            g.gain.linearRampToValueAtTime(0.5, t+0.05);
-            g.gain.exponentialRampToValueAtTime(0.01, t+0.3);
+            g.gain.linearRampToValueAtTime(0.5, t + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
             noise.connect(f); f.connect(g); g.connect(this.sfxGainNode);
-            noise.start(t); noise.stop(t+0.3);
+            noise.start(t); noise.stop(t + 0.3);
         }
-        
+
         // Metallic Ring (Sine)
         const osc = this.context.createOscillator();
         osc.frequency.setValueAtTime(2000, t);
-        osc.frequency.exponentialRampToValueAtTime(4000, t+0.1);
+        osc.frequency.exponentialRampToValueAtTime(4000, t + 0.1);
         const g2 = this.context.createGain();
         g2.gain.setValueAtTime(0, t);
-        g2.gain.linearRampToValueAtTime(0.3, t+0.02);
-        g2.gain.exponentialRampToValueAtTime(0.01, t+0.2);
+        g2.gain.linearRampToValueAtTime(0.3, t + 0.02);
+        g2.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
         osc.connect(g2); g2.connect(this.sfxGainNode);
-        osc.start(t); osc.stop(t+0.2);
+        osc.start(t); osc.stop(t + 0.2);
     }
-    
+
     // New: Dragon Roar (Deep Wind + Growl)
     public playDragonRoar() {
         if (!this.context || this.isMuted || !this.sfxGainNode) return;
@@ -460,28 +919,28 @@ class AudioManager {
         const osc = this.context.createOscillator();
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(100, t);
-        osc.frequency.exponentialRampToValueAtTime(20, t+1.5);
+        osc.frequency.exponentialRampToValueAtTime(20, t + 1.5);
         const g = this.context.createGain();
         g.gain.setValueAtTime(0.5, t);
-        g.gain.exponentialRampToValueAtTime(0.01, t+1.5);
+        g.gain.exponentialRampToValueAtTime(0.01, t + 1.5);
         osc.connect(g); g.connect(this.sfxGainNode);
-        osc.start(t); osc.stop(t+1.5);
-        
+        osc.start(t); osc.stop(t + 1.5);
+
         // Wind Noise
         const noise = this.createNoiseNode();
-        if(noise) {
+        if (noise) {
             const f = this.context.createBiquadFilter();
-            f.type = 'lowpass'; 
+            f.type = 'lowpass';
             f.frequency.setValueAtTime(400, t);
-            f.frequency.linearRampToValueAtTime(1000, t+0.5);
-            f.frequency.linearRampToValueAtTime(200, t+2.0);
-            
+            f.frequency.linearRampToValueAtTime(1000, t + 0.5);
+            f.frequency.linearRampToValueAtTime(200, t + 2.0);
+
             const g2 = this.context.createGain();
             g2.gain.setValueAtTime(0.6, t);
-            g2.gain.linearRampToValueAtTime(0, t+2.0);
-            
+            g2.gain.linearRampToValueAtTime(0, t + 2.0);
+
             noise.connect(f); f.connect(g2); g2.connect(this.sfxGainNode);
-            noise.start(t); noise.stop(t+2.0);
+            noise.start(t); noise.stop(t + 2.0);
         }
     }
 
@@ -489,44 +948,44 @@ class AudioManager {
         if (!this.context || this.isMuted || !this.sfxGainNode) return;
         const t = this.context.currentTime;
         const duration = 2.5;
-    
+
         // Create the noise source
         const noise = this.createNoiseNode();
         if (!noise) return;
-    
+
         // Main gain for overall volume control and fade out
         const mainGain = this.context.createGain();
         mainGain.gain.setValueAtTime(0, t);
         mainGain.gain.linearRampToValueAtTime(0.5, t + 0.2); // Fade in
         mainGain.gain.linearRampToValueAtTime(0, t + duration); // Fade out
-    
+
         // Create a filter to shape the noise into wind
         const filter = this.context.createBiquadFilter();
         filter.type = 'bandpass'; // Bandpass is great for wind sounds
         filter.Q.value = 0.8; // Not too narrow, not too wide
-    
+
         // LFO to modulate the filter frequency for the "whoosh"
         const lfo = this.context.createOscillator();
         lfo.type = 'sine';
         lfo.frequency.value = 6; // How fast the whoosh is
-    
+
         // LFO Gain to control the depth of the frequency modulation
         const lfoGain = this.context.createGain();
         lfoGain.gain.setValueAtTime(400, t); // Modulation depth in Hz
         lfoGain.gain.linearRampToValueAtTime(800, t + duration); // Make it more intense over time
-    
+
         // Set the base frequency of the wind sound
         filter.frequency.setValueAtTime(800, t); // Start in the mids
-    
+
         // Connect the nodes: LFO -> LFO Gain -> Filter Frequency
         lfo.connect(lfoGain);
         lfoGain.connect(filter.frequency);
-        
+
         // Connect the main audio path: Noise -> Filter -> Main Gain -> SFX Output
         noise.connect(filter);
         filter.connect(mainGain);
         mainGain.connect(this.sfxGainNode);
-    
+
         // Start oscillators
         noise.start(t);
         noise.stop(t + duration);
@@ -534,21 +993,21 @@ class AudioManager {
         lfo.stop(t + duration);
     }
 
-    public playWaterBalloonPop() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const noise = this.createNoiseNode(); if(noise){ const g = this.context.createGain(); const f = this.context.createBiquadFilter(); f.type='bandpass'; f.frequency.value=800; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(2.0, t+0.01); g.gain.exponentialRampToValueAtTime(0.01, t+0.15); noise.connect(f); f.connect(g); g.connect(this.sfxGainNode); noise.start(t); noise.stop(t+0.15); } }
-    public playGatlingShot() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const noise = this.createNoiseNode(); if(noise) { const g = this.context.createGain(); const f = this.context.createBiquadFilter(); f.type='highpass'; f.frequency.value=1000; g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.01, t+0.08); noise.connect(f); f.connect(g); g.connect(this.sfxGainNode); noise.start(t); noise.stop(t+0.08); } }
-    public playHighNoonBang() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const kick = this.context.createOscillator(); const kg = this.context.createGain(); kick.frequency.setValueAtTime(120, t); kick.frequency.exponentialRampToValueAtTime(40, t+0.1); kg.gain.setValueAtTime(2.0, t); kg.gain.exponentialRampToValueAtTime(0.01, t+0.3); kick.connect(kg); kg.connect(this.sfxGainNode); kick.start(t); kick.stop(t+0.3); }
-    public playLassoImpact() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const n = this.createNoiseNode(); if(n){ const g = this.context.createGain(); g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.01, t+0.1); n.connect(g); g.connect(this.sfxGainNode); n.start(t); n.stop(t+0.1); } }
-    public playWesternSkill(index: number) { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); } 
-    public playUiSelect() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const o = this.context.createOscillator(); const g = this.context.createGain(); o.type='sine'; o.frequency.setValueAtTime(1200, t); g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.01, t+0.1); o.connect(g); g.connect(this.sfxGainNode); o.start(t); o.stop(t+0.1); }
+    public playWaterBalloonPop() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const noise = this.createNoiseNode(); if (noise) { const g = this.context.createGain(); const f = this.context.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 800; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(2.0, t + 0.01); g.gain.exponentialRampToValueAtTime(0.01, t + 0.15); noise.connect(f); f.connect(g); g.connect(this.sfxGainNode); noise.start(t); noise.stop(t + 0.15); } }
+    public playGatlingShot() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const noise = this.createNoiseNode(); if (noise) { const g = this.context.createGain(); const f = this.context.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1000; g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.08); noise.connect(f); f.connect(g); g.connect(this.sfxGainNode); noise.start(t); noise.stop(t + 0.08); } }
+    public playHighNoonBang() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const kick = this.context.createOscillator(); const kg = this.context.createGain(); kick.frequency.setValueAtTime(120, t); kick.frequency.exponentialRampToValueAtTime(40, t + 0.1); kg.gain.setValueAtTime(2.0, t); kg.gain.exponentialRampToValueAtTime(0.01, t + 0.3); kick.connect(kg); kg.connect(this.sfxGainNode); kick.start(t); kick.stop(t + 0.3); }
+    public playLassoImpact() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const n = this.createNoiseNode(); if (n) { const g = this.context.createGain(); g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.1); n.connect(g); g.connect(this.sfxGainNode); n.start(t); n.stop(t + 0.1); } }
+    public playWesternSkill(index: number) { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); }
+    public playUiSelect() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const o = this.context.createOscillator(); const g = this.context.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1200, t); g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.1); o.connect(g); g.connect(this.sfxGainNode); o.start(t); o.stop(t + 0.1); }
     public playUpgradeSelect() { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); }
     public playPortal() { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); }
-    public playExplosion() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const n = this.createNoiseNode(); if(n){ const g = this.context.createGain(); g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.01, t+0.8); n.connect(g); g.connect(this.sfxGainNode); n.start(t); n.stop(t+0.8); } }
+    public playExplosion() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const n = this.createNoiseNode(); if (n) { const g = this.context.createGain(); g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.8); n.connect(g); g.connect(this.sfxGainNode); n.start(t); n.stop(t + 0.8); } }
     public playChargeReady() { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); }
     public playElectricImpact() { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); }
-    public playShoot(mode: 'GUN' | 'MAGIC' | 'MELEE' = 'GUN') { if(mode==='GUN') this.playSFX('shoot', 1.0, true); else this.playIaidoSlash(); }
-    public playIaidoSlash() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const n = this.createNoiseNode(); if(n){ const g = this.context.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.01, t+0.3); n.connect(g); g.connect(this.sfxGainNode); n.start(t); n.stop(t+0.3); } }
+    public playShoot(mode: 'GUN' | 'MAGIC' | 'MELEE' = 'GUN') { if (mode === 'GUN') this.playSFX('shoot', 1.0, true); else this.playIaidoSlash(); }
+    public playIaidoSlash() { if (!this.context || this.isMuted || !this.sfxGainNode) return; const t = this.context.currentTime; const n = this.createNoiseNode(); if (n) { const g = this.context.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.3); n.connect(g); g.connect(this.sfxGainNode); n.start(t); n.stop(t + 0.3); } }
     public playImpact() { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); }
-    
+
     // UPDATED: Much quieter and softer parry sound
     public playParry() {
         if (!this.context || this.isMuted || !this.sfxGainNode) return;
@@ -587,7 +1046,7 @@ class AudioManager {
         gain3.connect(this.sfxGainNode);
         osc3.type = 'square';
         osc3.frequency.setValueAtTime(300, t);
-        osc3.frequency.exponentialRampToValueAtTime(1500, t + 0.05); 
+        osc3.frequency.exponentialRampToValueAtTime(1500, t + 0.05);
         gain3.gain.setValueAtTime(0.05, t); // Reduced from 0.2
         gain3.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
         osc3.start(t);
@@ -599,39 +1058,121 @@ class AudioManager {
     public playLevelUp() { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); }
     public playSkill(index: number) { if (!this.context || this.isMuted || !this.sfxGainNode) return; this.playUiSelect(); }
 
+    // NEW: Taoist Paper Sounds
+    public playPaperThrow() {
+        if (!this.context || this.isMuted || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // High pass noise for "swish"
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const f = this.context.createBiquadFilter();
+            f.type = 'highpass';
+            f.frequency.setValueAtTime(2000, t);
+
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0.08, t); // Very quiet
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.1); // Short
+
+            noise.connect(f); f.connect(g); g.connect(this.sfxGainNode);
+            noise.start(t); noise.stop(t + 0.1);
+        }
+    }
+
+    public playPaperHit() {
+        if (!this.context || this.isMuted || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // "Pupu" - Bandpassed noise burst
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const f = this.context.createBiquadFilter();
+            f.type = 'bandpass';
+            f.frequency.setValueAtTime(400, t); // Lower freq for body
+            f.Q.value = 1.0;
+
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0.2, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.08); // Very short "bap"
+
+            noise.connect(f); f.connect(g); g.connect(this.sfxGainNode);
+            noise.start(t); noise.stop(t + 0.08);
+        }
+    }
+
+    public playTalismanActivation() {
+        if (!this.context || this.isMuted || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Sharp "Snap" (Paper tearing/cracking)
+        // 1. Crack (High frequency burst)
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const f = this.context.createBiquadFilter();
+            f.type = 'highpass';
+            f.frequency.setValueAtTime(5000, t);
+
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0.15, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+            noise.connect(f); f.connect(g); g.connect(this.sfxGainNode);
+            noise.start(t); noise.stop(t + 0.05);
+        }
+
+        // 2. Tonal "Ding" (Subtle magic resonance) - much softer than explosion
+        const osc = this.context.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1500, t);
+        osc.frequency.exponentialRampToValueAtTime(500, t + 0.2);
+
+        const g2 = this.context.createGain();
+        g2.gain.setValueAtTime(0.1, t);
+        g2.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+
+        osc.connect(g2); g2.connect(this.sfxGainNode);
+        osc.start(t); osc.stop(t + 0.2);
+    }
+
     // New: Flying Sword "Xiu" Attack (Fast, sharp wind cut)
     public playFlyingSwordAttack() {
         if (!this.context || this.isMuted || !this.sfxGainNode) return;
         const t = this.context.currentTime;
-        
+
         // 1. The "Xiu" - High pitch sine sweep
         const osc = this.context.createOscillator();
         osc.frequency.setValueAtTime(2500, t);
         osc.frequency.exponentialRampToValueAtTime(1000, t + 0.15); // Drop pitch fast
-        
+
         const g = this.context.createGain();
         g.gain.setValueAtTime(0.15, t); // Lower volume
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        
+
         osc.connect(g); g.connect(this.sfxGainNode);
-        osc.start(t); osc.stop(t+0.15);
+        osc.start(t); osc.stop(t + 0.15);
 
         // 2. Air Cut - filtered noise
         const noise = this.createNoiseNode();
-        if(noise) {
+        if (noise) {
             const f = this.context.createBiquadFilter();
             f.type = 'bandpass';
             f.frequency.setValueAtTime(3000, t); // High freq wind
-            
+
             const ng = this.context.createGain();
             ng.gain.setValueAtTime(0.2, t); // Lower volume
-            ng.gain.linearRampToValueAtTime(0, t+0.1); // Short duration
-            
+            ng.gain.linearRampToValueAtTime(0, t + 0.1); // Short duration
+
             noise.connect(f); f.connect(ng); ng.connect(this.sfxGainNode);
-            noise.start(t); noise.stop(t+0.1);
+            noise.start(t); noise.stop(t + 0.1);
         }
+    }
+
+    public playHeartbeat(active: boolean) {
+        // Placeholder for heartbeat loop
+        // In a full implementation, this would start/stop a looped audio source
+        console.log(`Heartbeat: ${active}`);
     }
 }
 
-export const audioManager = AudioManager.getInstance(); 
+export const audioManager = AudioManager.getInstance();
 export default AudioManager.getInstance();

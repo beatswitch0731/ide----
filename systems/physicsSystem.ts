@@ -5,23 +5,23 @@ import { Entity, TileType, MapType, Vector2 } from '../types';
 import { canWalk } from './storyMapSystem';
 
 export const updatePlayerMovement = (
-  player: Entity,
-  keysRef: React.MutableRefObject<Set<string>>,
-  mouseRef: React.MutableRefObject<Vector2>,
-  cameraRef: React.MutableRefObject<Vector2>,
-  map: TileType[][],
-  currentMapType: MapType,
-  decorations: Entity[], // trees
-  boat: Entity | null, // Legacy param kept for signature compatibility but ignored
-  puddles: {x:number, y:number, w:number, h:number}[],
-  ripples: any[],
-  timeRef: number,
-  timeScale: number,
-  projectiles: Entity[],
-  audioManager: any,
-  stats: any,
-  isStoryMode: boolean = false, // Added parameter
-  zoom: number = 1.0 // Added zoom parameter
+    player: Entity,
+    keysRef: React.MutableRefObject<Set<string>>,
+    mouseRef: React.MutableRefObject<Vector2>,
+    cameraRef: React.MutableRefObject<Vector2>,
+    map: TileType[][],
+    currentMapType: MapType,
+    decorations: Entity[], // trees
+    boat: Entity | null, // Legacy param kept for signature compatibility but ignored
+    puddles: { x: number, y: number, w: number, h: number }[],
+    ripples: any[],
+    timeRef: number,
+    timeScale: number,
+    projectiles: Entity[],
+    audioManager: any,
+    stats: any,
+    isStoryMode: boolean = false, // Added parameter
+    zoom: number = 1.0 // Added zoom parameter
 ) => {
     // 1. Dash Logic
     if (player.dashTimer && player.dashTimer > 0) {
@@ -29,12 +29,12 @@ export const updatePlayerMovement = (
         player.velocity = { ...player.dashDir! };
         // Dash particle logic handled in combat/render usually, but velocity is set here
     } else if (!player.chargeTimer || player.chargeTimer <= 0) {
-        
+
         if (player.onBoat) {
             // --- ARCADE BOAT PHYSICS (Directional Steering) ---
             // Input determines TARGET direction. Boat rotates towards it.
             // No reversing logic for simplicity and stability - boat always moves forward towards input.
-            
+
             let inputX = 0;
             let inputY = 0;
             if (keysRef.current.has('KeyW') || keysRef.current.has('ArrowUp')) inputY -= 1;
@@ -53,56 +53,56 @@ export const updatePlayerMovement = (
             if (hasInput) {
                 // Calculate target angle based on input vector
                 const targetAngle = Math.atan2(inputY, inputX);
-                
+
                 // Smoothly rotate player.rotation towards targetAngle
                 // Shortest angle difference logic
                 let diff = targetAngle - player.rotation;
                 while (diff < -Math.PI) diff += Math.PI * 2;
                 while (diff > Math.PI) diff -= Math.PI * 2;
-                
+
                 // Apply rotation
                 if (Math.abs(diff) < turnSpeed * timeScale) {
                     player.rotation = targetAngle;
                 } else {
                     player.rotation += Math.sign(diff) * turnSpeed * timeScale;
                 }
-                
+
                 // Apply Thrust in the direction the BOAT IS FACING (not input direction directly, gives weight)
                 player.velocity.x += Math.cos(player.rotation) * acceleration * timeScale;
                 player.velocity.y += Math.sin(player.rotation) * acceleration * timeScale;
             }
 
             // --- HYDRODYNAMICS (STABILITY) ---
-            const currentSpeed = Math.sqrt(player.velocity.x**2 + player.velocity.y**2);
-            
+            const currentSpeed = Math.sqrt(player.velocity.x ** 2 + player.velocity.y ** 2);
+
             if (currentSpeed > 0.001) {
                 // Decompose velocity into Forward and Lateral components
                 const moveAngle = Math.atan2(player.velocity.y, player.velocity.x);
                 const angleToBoat = moveAngle - player.rotation;
-                
+
                 const forwardSpeed = currentSpeed * Math.cos(angleToBoat);
                 const sideSpeed = currentSpeed * Math.sin(angleToBoat); // Drift
-                
+
                 // Drag Factors
                 // Forward: Low drag (glides)
                 // Lateral: EXTREME drag (prevents drifting/wobbling, keeps boat on rails)
-                const forwardDrag = 0.96; 
+                const forwardDrag = 0.96;
                 const sideDrag = 0.6; // Kills sideways drift very fast
-                
+
                 const newForwardSpeed = forwardSpeed * Math.pow(forwardDrag, timeScale);
                 const newSideSpeed = sideSpeed * Math.pow(sideDrag, timeScale);
-                
+
                 // Reconstruct Velocity relative to boat facing
                 const forwardDir = { x: Math.cos(player.rotation), y: Math.sin(player.rotation) };
-                const rightDir = { x: Math.cos(player.rotation + Math.PI/2), y: Math.sin(player.rotation + Math.PI/2) };
-                
+                const rightDir = { x: Math.cos(player.rotation + Math.PI / 2), y: Math.sin(player.rotation + Math.PI / 2) };
+
                 player.velocity.x = forwardDir.x * newForwardSpeed + rightDir.x * newSideSpeed;
                 player.velocity.y = forwardDir.y * newForwardSpeed + rightDir.y * newSideSpeed;
             } else {
                 player.velocity.x = 0;
                 player.velocity.y = 0;
             }
-            
+
             // Speed Cap
             const finalSpeed = Math.hypot(player.velocity.x, player.velocity.y);
             if (finalSpeed > maxBoatSpeed) {
@@ -118,30 +118,30 @@ export const updatePlayerMovement = (
             if (keysRef.current.has('KeyA') || keysRef.current.has('ArrowLeft')) dx -= 1;
             if (keysRef.current.has('KeyD') || keysRef.current.has('ArrowRight')) dx += 1;
 
-            const pTileX = Math.floor(player.pos.x/TILE_SIZE); 
-            const pTileY = Math.floor(player.pos.y/TILE_SIZE); 
+            const pTileX = Math.floor(player.pos.x / TILE_SIZE);
+            const pTileY = Math.floor(player.pos.y / TILE_SIZE);
             const tile = map[pTileY]?.[pTileX];
-            
+
             // ICE PHYSICS: Sliding
             const isIce = tile === TileType.ICE;
-            
+
             if (dx !== 0 || dy !== 0) {
                 let speed = stats.speed * (player.modifiers?.speedMult || 1);
                 // Reduce control authority on ice (harder to turn/stop instantly)
-                const acceleration = isIce ? 0.15 : 1.0; 
-                
+                const acceleration = isIce ? 0.15 : 1.0;
+
                 // Blizzard Slow
                 const inBlizzard = projectiles.some(p => p.projectileType === 'BLIZZARD' && Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < p.radius);
                 if (inBlizzard) speed *= 0.5;
 
                 const length = Math.sqrt(dx * dx + dy * dy);
                 const inputDir = { x: (dx / length), y: (dy / length) };
-                
+
                 // Apply input as acceleration rather than setting velocity directly if on ice
                 if (isIce) {
                     player.velocity.x += inputDir.x * acceleration * speed * timeScale;
                     player.velocity.y += inputDir.y * acceleration * speed * timeScale;
-                    
+
                     // Cap speed
                     const currentSpeed = Math.hypot(player.velocity.x, player.velocity.y);
                     if (currentSpeed > speed * 1.5) { // Allow slight overspeed on ice
@@ -184,13 +184,13 @@ export const updatePlayerMovement = (
 
     // 3. Apply Velocity & Collision
     if (player.velocity.x !== 0 || player.velocity.y !== 0) {
-        const nextX = player.pos.x + player.velocity.x * timeScale;
-        const nextY = player.pos.y + player.velocity.y * timeScale;
+        let nextX = player.pos.x + player.velocity.x * timeScale;
+        let nextY = player.pos.y + player.velocity.y * timeScale;
         const tileX = Math.floor(nextX / TILE_SIZE);
         const tileY = Math.floor(nextY / TILE_SIZE);
 
         let collides = false;
-        
+
         // Edge check allowed if on boat (to trigger map transition)
         // If NOT on boat, strictly bound to map
         if (!player.onBoat) {
@@ -208,12 +208,12 @@ export const updatePlayerMovement = (
             } else {
                 // --- ROGUE MODE TILE COLLISION ---
                 const tile = map[tileY]?.[tileX];
-                
+
                 if (tile !== undefined) {
                     if (player.onBoat) {
                         // Boat logic: Can collide with Land
                         // Allowed: Water, Ice (Deep Water)
-                        const isWater = tile === TileType.WATER || tile === TileType.ICE; 
+                        const isWater = tile === TileType.WATER || tile === TileType.ICE;
                         if (!isWater) collides = true;
                     } else {
                         // Land Logic
@@ -230,17 +230,25 @@ export const updatePlayerMovement = (
             }
         }
 
-        // Decoration/Prop collision (Trees, etc.) - Only apply if NOT Story Mode or if Story Mode also uses physical prop objects?
-        // Let's keep it for now as props might be dynamic.
+        // Decoration/Prop collision (Trees, etc.) - 使用推开机制而不是简单停止
+        // 这可以防止玩家卡在树上
         if (!collides && !player.onBoat && !isStoryMode) {
             const playerRad = player.radius * 0.8;
             for (let i = 0; i < decorations.length; i++) {
                 const t = decorations[i];
                 const dx = nextX - t.pos.x;
                 const dy = nextY - t.pos.y;
-                if (dx * dx + dy * dy < (playerRad + t.radius) * (playerRad + t.radius)) {
-                    collides = true;
-                    break;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const minDist = playerRad + t.radius;
+
+                if (dist < minDist && dist > 0.001) {
+                    // 推开机制：将玩家沿着碰撞法线方向推出障碍物
+                    const overlap = minDist - dist;
+                    const pushX = (dx / dist) * (overlap + 1);
+                    const pushY = (dy / dist) * (overlap + 1);
+                    nextX += pushX;
+                    nextY += pushY;
+                    // 不设置 collides = true，让玩家可以滑动
                 }
             }
         }
@@ -249,8 +257,8 @@ export const updatePlayerMovement = (
             player.pos.x = nextX;
             player.pos.y = nextY;
         } else {
-            // Stop velocity on collision (especially important for ice sliding)
-            player.velocity = {x: 0, y: 0};
+            // 只有在地形碰撞(墙/水)时才完全停止速度
+            player.velocity = { x: 0, y: 0 };
         }
     }
 
@@ -260,14 +268,14 @@ export const updatePlayerMovement = (
     else player.facing = 1;
 
     // 5. Environmental Effects (Ripples)
-    const pTileX = Math.floor(player.pos.x/TILE_SIZE);
-    const pTileY = Math.floor(player.pos.y/TILE_SIZE);
+    const pTileX = Math.floor(player.pos.x / TILE_SIZE);
+    const pTileY = Math.floor(player.pos.y / TILE_SIZE);
     const inWater = map[pTileY]?.[pTileX] === TileType.WATER;
-    const inPuddle = !inWater && puddles.some(p => player.pos.x > p.x && player.pos.x < p.x+p.w && player.pos.y > p.y && player.pos.y < p.y+p.h);
-    
+    const inPuddle = !inWater && puddles.some(p => player.pos.x > p.x && player.pos.x < p.x + p.w && player.pos.y > p.y && player.pos.y < p.y + p.h);
+
     // Boat wake or footsteps
     if ((inWater || inPuddle || player.onBoat) && (Math.abs(player.velocity.x) > 0.1 || Math.abs(player.velocity.y) > 0.1) && Math.floor(timeRef) % 5 === 0) {
         const rSize = player.onBoat ? 20 : 10;
-        ripples.push({x: player.pos.x, y: player.pos.y + 10, r: 0, maxR: rSize, life: 30});
+        ripples.push({ x: player.pos.x, y: player.pos.y + 10, r: 0, maxR: rSize, life: 30 });
     }
 };
