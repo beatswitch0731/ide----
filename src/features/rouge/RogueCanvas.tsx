@@ -129,7 +129,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
         return () => { NewAudioManager.stopBGM(); };
     }, []);
 
-    useEffect(() => { if (bgmSource === 'INTERNAL') NewAudioManager.startSunflowerBGM(); else NewAudioManager.stopBGM(); }, [bgmSource]);
+    useEffect(() => { if (bgmSource === 'INTERNAL') NewAudioManager.startTianYaBGM(); else NewAudioManager.stopBGM(); }, [bgmSource]);
     useEffect(() => { NewAudioManager.setMuted(isMuted); }, [isMuted]);
     useEffect(() => { NewAudioManager.setSfxVolume(sfxVolume); }, [sfxVolume]);
     useEffect(() => { NewAudioManager.setBgmVolume(bgmVolume); }, [bgmVolume]);
