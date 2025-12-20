@@ -125,60 +125,115 @@ const App: React.FC = () => {
             )}
 
             {phase === AppPhase.LOADING && (
-                <div className="relative flex flex-col items-center justify-center h-full w-full overflow-hidden bg-[#1c1917]">
+                <div className="relative h-full w-full overflow-hidden bg-[#1c1917]">
+                    {/* Background Image - HD & Bright */}
                     <div
-                        className="absolute inset-0 z-0 bg-cover bg-center transition-all duration-1000 scale-105 opacity-40"
+                        className="absolute inset-0 z-0 bg-cover bg-center transition-all duration-1000 scale-105"
                         style={{
-                            backgroundImage: `url(${getBriefingBackground(selectedClass)})`,
-                            filter: 'grayscale(80%) sepia(20%) contrast(1.2)'
+                            backgroundImage: `url(/background/1.jpg)`,
+                            filter: 'brightness(1.1) contrast(1.1) saturate(1.1)',
                         }}
                     />
-                    <div className="absolute inset-0 z-10 bg-gradient-to-t from-[#1c1917] via-transparent to-[#1c1917]/80" />
+                    {/* Vignette Overlay */}
+                    <div className="absolute inset-0 z-10 bg-radial-gradient from-transparent via-black/20 to-black/60" />
 
-                    <div className="relative z-20 flex flex-col items-center justify-start text-center p-8 max-w-4xl w-full pt-24">
-                        <div className="flex flex-col items-center mb-12 opacity-80">
-                            <div className="relative mb-32 h-20 w-full flex items-center justify-center">
-                                <div className='loader scale-75'>
-                                    <span><span></span><span></span><span></span><span></span></span>
-                                    <div className='base'><span></span><div className='face'></div></div>
-                                </div>
-                                <div className='longfazers opacity-30'>
-                                    <span></span><span></span><span></span><span></span>
-                                </div>
-                            </div>
-                            <div className="text-[#a8a29e] font-serif tracking-[0.5em] text-lg animate-pulse border-b border-[#a8a29e]/30 pb-2">
-                                {gameMode === GameMode.STORY ? "江 湖 载 入 中" : "天 道 筹 谋 中"}
-                            </div>
+                    {/* Left Side: Loader & Status */}
+                    <div className="absolute bottom-16 left-16 z-20 flex flex-col items-start gap-6">
+                        <div className='loader scale-75 origin-left'>
+                            <span><span></span><span></span><span></span><span></span></span>
+                            <div className='base'><span></span><div className='face'></div></div>
                         </div>
-
-                        <div className="relative w-full group">
-                            <div
-                                className="relative bg-[#eaddcf] text-slate-900 p-10 md:p-16 shadow-2xl animate-in slide-in-from-bottom-8 duration-1000 overflow-hidden rounded-sm border-y-4 border-[#78350f]"
-                                style={{
-                                    boxShadow: '0 20px 50px -12px rgba(0, 0, 0, 0.7)',
-                                    backgroundImage: "url('https://www.transparenttextures.com/patterns/rice-paper.png')"
-                                }}
-                            >
-                                <div className="absolute top-6 right-6 opacity-20 border-2 border-red-900 p-1 rotate-12">
-                                    <div className="w-12 h-12 border border-red-900 flex items-center justify-center text-red-900 font-black text-xs">机密</div>
-                                </div>
-
-                                <div className="flex justify-center items-center mb-8 pb-4 border-b border-slate-900/10">
-                                    <div className="flex flex-col items-center text-center">
-                                        <span className="text-xs text-slate-500 uppercase tracking-[0.4em] mb-2 font-bold">Classified Archive</span>
-                                        <h2 className="text-4xl font-black text-slate-900 tracking-widest flex items-center gap-3">
-                                            <Scroll size={28} className="text-[#b45309]" />
-                                            <span>{gameMode === GameMode.STORY ? "江湖卷宗" : "任务简报"}</span>
-                                            <Scroll size={28} className="text-[#b45309] scale-x-[-1]" />
-                                        </h2>
-                                    </div>
-                                </div>
-                                <div className="relative z-10 min-h-[120px] flex items-center justify-center">
-                                    <p className="font-serif text-xl md:text-2xl text-slate-800 leading-[3rem] whitespace-pre-line text-center tracking-wider">{lore}</p>
-                                </div>
-                            </div>
+                        <div className="text-white/80 font-serif tracking-[0.5em] text-xl animate-pulse flex items-center gap-4">
+                            <span className="h-px w-12 bg-white/50 inline-block"></span>
+                            {gameMode === GameMode.STORY ? "江湖载入中" : "天道筹谋中"}
                         </div>
                     </div>
+
+                    {/* Right Side: Calligraphy Scroll Briefing */}
+                    <div className="absolute top-0 right-16 z-30 h-[95vh] w-[420px] pt-8 drop-shadow-2xl flex flex-col items-center">
+
+                        {/* Scroll Rollers & Body Container - Animate "Unrolling" */}
+                        <div className="relative w-full h-full flex flex-col animate-in slide-in-from-top duration-[1500ms] ease-out origin-top">
+
+                            {/* Top Roller */}
+                            <div className="h-6 w-[106%] -ml-[3%] bg-gradient-to-r from-[#50301e] via-[#784421] to-[#50301e] rounded-full shadow-lg relative z-20 flex items-center justify-center">
+                                <div className="w-[98%] h-[2px] bg-[#9a6b38]/50"></div>
+                            </div>
+
+                            {/* Scroll Body (Rice Paper) */}
+                            <div
+                                className="flex-1 w-full bg-[#f2e6d8] relative overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] flex flex-col"
+                                style={{
+                                    backgroundImage: "url('https://www.transparenttextures.com/patterns/rice-paper.png')",
+                                }}
+                            >
+                                {/* Decorative Borders */}
+                                <div className="absolute top-0 bottom-0 left-2 w-px bg-black/10"></div>
+                                <div className="absolute top-0 bottom-0 right-2 w-px bg-black/10"></div>
+                                <div className="absolute top-0 bottom-0 left-3 w-px bg-black/5"></div>
+                                <div className="absolute top-0 bottom-0 right-3 w-px bg-black/5"></div>
+
+                                {/* Content Content */}
+                                <div className="p-12 flex-1 flex flex-col items-center relative z-10">
+
+                                    {/* Header Stamp */}
+                                    <div className="w-20 h-20 border-4 border-red-900/80 rotate-3 flex items-center justify-center text-red-900 font-serif font-black text-2xl mb-8 mix-blend-multiply opacity-80">
+                                        <div className="border border-red-900 p-2 w-full h-full flex items-center justify-center">
+                                            机密
+                                        </div>
+                                    </div>
+
+                                    {/* Title (Vertical) */}
+                                    <h2 className="text-5xl font-black text-slate-900 tracking-widest writing-vertical-rl mb-10 border-l px-4 border-slate-900/20">
+                                        {gameMode === GameMode.STORY ? "江湖卷宗" : "任务简报"}
+                                    </h2>
+
+                                    {/* Divider */}
+                                    <div className="w-full h-px bg-slate-900/20 mb-10 scale-x-75"></div>
+
+                                    {/* Lore Text */}
+                                    <div className="flex-1 w-full overflow-y-auto pr-2 custom-scrollbar">
+                                        <p className="font-serif text-xl text-slate-800 leading-[2.5rem] tracking-widest whitespace-pre-line text-vertical-mixed">
+                                            {lore}
+                                        </p>
+                                    </div>
+
+                                </div>
+
+                                {/* Bottom Fading / Texture overlay */}
+                                <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-[#f2e6d8] to-transparent pointer-events-none z-20"></div>
+                            </div>
+
+                            {/* Bottom Roller */}
+                            <div className="h-6 w-[106%] -ml-[3%] bg-gradient-to-r from-[#50301e] via-[#784421] to-[#50301e] rounded-full shadow-lg relative z-20 mt-[-10px] flex items-center justify-center">
+                                <div className="w-[98%] h-[2px] bg-[#9a6b38]/50"></div>
+                                {/* Tassels (Optional) */}
+                                <div className="absolute top-full left-8 w-1 h-24 bg-red-900/80 shadow-sm origin-top animate-swing"></div>
+                                <div className="absolute top-full right-8 w-1 h-20 bg-red-900/80 shadow-sm origin-top animate-swing delay-300"></div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <style jsx global>{`
+                        .writing-vertical-rl {
+                            writing-mode: vertical-rl;
+                        }
+                        .text-vertical-mixed {
+                             /* Optimizing for vertical scroll feeling, mostly standard text but centered/justified nicely */
+                             text-align: justify;
+                        }
+                        @keyframes swing {
+                            0%, 100% { transform: rotate(-2deg); }
+                            50% { transform: rotate(2deg); }
+                        }
+                        .animate-swing {
+                            animation: swing 4s ease-in-out infinite;
+                        }
+                        .bg-radial-gradient {
+                            background-image: radial-gradient(circle at center, var(--tw-gradient-stops));
+                        }
+                    `}</style>
                 </div>
             )}
 

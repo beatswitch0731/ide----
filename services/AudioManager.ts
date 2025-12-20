@@ -506,6 +506,9 @@ class AudioManager {
             isUserTrack: true
         };
 
+        // Read the file into an ArrayBuffer FIRST (before starting transaction)
+        const fileData = await file.arrayBuffer();
+
         // Store in IndexedDB (store the file blob, not URL)
         const db = await this.openDB();
         const tx = db.transaction(AudioManager.STORE_NAME, 'readwrite');
@@ -513,20 +516,16 @@ class AudioManager {
 
         // Store track metadata + file blob
         await new Promise<void>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = async () => {
-                const storeRequest = store.put({
-                    ...track,
-                    fileData: reader.result // ArrayBuffer
-                });
-                storeRequest.onsuccess = () => resolve();
-                storeRequest.onerror = () => reject(storeRequest.error);
-            };
-            reader.onerror = () => reject(reader.error);
-            reader.readAsArrayBuffer(file);
+            const storeRequest = store.put({
+                ...track,
+                fileData // ArrayBuffer is already ready
+            });
+            storeRequest.onsuccess = () => resolve();
+            storeRequest.onerror = () => reject(storeRequest.error);
         });
 
         this.userTracks.push(track);
+        console.log('[AudioManager] User track added:', track.name);
         return track;
     }
 
