@@ -1,19 +1,19 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { CharacterClass, GameState, WeatherType, MapType, Entity, TileType, QuestStep, DialogueLine, InteractionMenuState, InteractionOption, StoryRegion, StoryNPC, PlayerProfile, GameMode, FloatingText, DecorationType, BuildingType } from '../../types';
-import { generateMapData } from '../../systems/mapSystem';
-import * as RenderSystem from '../../systems/renderSystem';
-import * as PhysicsSystem from '../../systems/physicsSystem';
-import * as CombatSystem from '../../systems/combatSystem';
-import { updateNPCBehavior } from '../../systems/aiSystem';
-import { worldTime } from '../../services/worldTime';
-import { useGameInput } from '../../hooks/useGameInput';
-import { audioManager } from '../../services/audioSystem';
-import { npcManager } from '../../services/npcManager';
-import { storyAgent } from '../../services/storyAgent';
-import { saveManager } from '../../services/saveManager';
-import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, CLASS_STATS, MAP_PALETTES, SPRITE_PALETTES } from '../../constants';
-import { CAMPAIGN_STEPS, LOCATIONS } from '../../data/storyCampaign';
+import { CharacterClass, GameState, WeatherType, MapType, Entity, TileType, QuestStep, DialogueLine, InteractionMenuState, InteractionOption, StoryRegion, StoryNPC, PlayerProfile, GameMode, FloatingText, DecorationType, BuildingType } from '../../../types';
+import { generateMapData } from '../../../systems/mapSystem';
+import * as RenderSystem from '../../../systems/renderSystem';
+import * as PhysicsSystem from '../../../systems/physicsSystem';
+import * as CombatSystem from '../../../systems/combatSystem';
+import { updateNPCBehavior } from '../../../systems/aiSystem';
+import { worldTime } from '../../../services/worldTime';
+import { useGameInput } from '../../../hooks/useGameInput';
+import { audioManager } from '../../../services/audioSystem';
+import { npcManager } from '../../../services/npcManager';
+import { storyAgent } from '../../../services/storyAgent';
+import { saveManager } from '../../../services/saveManager';
+import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, CLASS_STATS, MAP_PALETTES, SPRITE_PALETTES } from '../../../constants';
+import { CAMPAIGN_STEPS, LOCATIONS } from '../../../data/storyCampaign';
 import { Play, Scroll, Clock, Sun, Moon, Loader2, Save, Trash2, Pause, LogOut, ChevronRight, Eye } from 'lucide-react';
 
 // --- STORY MODE SPECIFIC BALANCING ---
