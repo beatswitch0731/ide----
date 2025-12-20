@@ -58,8 +58,8 @@ const App: React.FC = () => {
     });
 
     useEffect(() => {
-        initCollisionMask('/map_story_01_mask.png');
-        loadStoryBackground('/map_story_01.jpg');
+        initCollisionMask('/galmaps/map_story_01_mask.png');
+        loadStoryBackground('/galmaps/map_story_01.jpg');
     }, []);
 
     useEffect(() => {

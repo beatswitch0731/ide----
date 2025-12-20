@@ -232,7 +232,7 @@ class AudioManager {
      */
     public async fetchBgmList(): Promise<BgmTrack[]> {
         try {
-            const response = await fetch('/api/bgm-list');
+            const response = await fetch('/bgm-list.json');
             const data = await response.json();
             this.externalTracks = data.tracks || [];
 

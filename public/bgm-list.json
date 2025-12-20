@@ -1,0 +1,60 @@
+{
+  "tracks": [
+    {
+      "id": "5LiN5YehLm1wMw==",
+      "filename": "不凡.mp3",
+      "name": "不凡",
+      "path": "/bgm/%E4%B8%8D%E5%87%A1.mp3",
+      "size": 6072643,
+      "sizeFormatted": "5.8 MB",
+      "modifiedAt": "2025-12-03T21:04:44.000Z"
+    },
+    {
+      "id": "57qi5bCY5a6i5qCIIOWRqOadsOS8pi5tcDM=",
+      "filename": "红尘客栈 周杰伦.mp3",
+      "name": "红尘客栈 周杰伦",
+      "path": "/bgm/%E7%BA%A2%E5%B0%98%E5%AE%A2%E6%A0%88%20%E5%91%A8%E6%9D%B0%E4%BC%A6.mp3",
+      "size": 11029101,
+      "sizeFormatted": "10.5 MB",
+      "modifiedAt": "2025-12-19T21:37:47.454Z"
+    },
+    {
+      "id": "5aSp5rav6L+H5a6iLeWTjuWRpu+8jOS4jemUmeWTpi5tcDM=",
+      "filename": "天涯过客-哎呦，不错哦.mp3",
+      "name": "天涯过客-哎呦，不错哦",
+      "path": "/bgm/%E5%A4%A9%E6%B6%AF%E8%BF%87%E5%AE%A2-%E5%93%8E%E5%91%A6%EF%BC%8C%E4%B8%8D%E9%94%99%E5%93%A6.mp3",
+      "size": 10131411,
+      "sizeFormatted": "9.7 MB",
+      "modifiedAt": "2025-12-19T21:37:18.390Z"
+    },
+    {
+      "id": "6Zuo5LiL5LiA5pW05pmaLm1wMw==",
+      "filename": "雨下一整晚.mp3",
+      "name": "雨下一整晚",
+      "path": "/bgm/%E9%9B%A8%E4%B8%8B%E4%B8%80%E6%95%B4%E6%99%9A.mp3",
+      "size": 10735531,
+      "sizeFormatted": "10.2 MB",
+      "modifiedAt": "2025-12-19T21:36:51.005Z"
+    },
+    {
+      "id": "R0FJ5ZGo5bu2IC0g5pWF5rmY77yM6aOOKExpdmUpLm1wMw==",
+      "filename": "GAI周延 - 故湘，风(Live).mp3",
+      "name": "GAI周延 - 故湘，风(Live)",
+      "path": "/bgm/GAI%E5%91%A8%E5%BB%B6%20-%20%E6%95%85%E6%B9%98%EF%BC%8C%E9%A3%8E(Live).mp3",
+      "size": 12343595,
+      "sizeFormatted": "11.8 MB",
+      "modifiedAt": "2025-12-17T16:52:11.500Z"
+    },
+    {
+      "id": "cG9zdCBtYWxvbmUtc3dhZSBsZWUtc3VuZmxvd2VyKDEpLm1wMw==",
+      "filename": "post malone-swae lee-sunflower(1).mp3",
+      "name": "post malone-swae lee-sunflower(1)",
+      "path": "/bgm/post%20malone-swae%20lee-sunflower(1).mp3",
+      "size": 6349166,
+      "sizeFormatted": "6.1 MB",
+      "modifiedAt": "2025-12-03T21:04:44.000Z"
+    }
+  ],
+  "count": 6,
+  "generatedAt": "2025-12-20T09:46:56.274Z"
+}
