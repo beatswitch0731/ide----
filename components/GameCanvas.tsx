@@ -409,6 +409,42 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             return;
         }
 
+        // [NEW] LEVEL UP ALTAR INTERACTION
+        const nearbyAltar = propsRef.current.find(p =>
+            p.subtype === DecorationType.LEVEL_ALTAR &&
+            Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y) < 80
+        );
+
+        if (nearbyAltar) {
+            if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
+                // ===== BREAKTHROUGH EFFECTS =====
+                NewAudioManager.stopChargeHum();
+                NewAudioManager.startChargeHum();
+                setTimeout(() => NewAudioManager.stopChargeHum(), 2500);
+                audioManager.playLevelUp();
+
+                // Visuals: Multi-layer particles
+                spawnParticle(player.pos, '#22d3ee', 80, 30);
+                spawnParticle(player.pos, '#5eead4', 60, 25);
+                for (let i = 0; i < 12; i++) {
+                    const angle = (i / 12) * Math.PI * 2;
+                    const p = { x: player.pos.x + Math.cos(angle) * 30, y: player.pos.y + Math.sin(angle) * 15 };
+                    spawnParticle(p, '#a5f3fc', 3 + Math.random() * 3, 8);
+                }
+                spawnParticle(player.pos, '#ffffff', 20, 15);
+                triggerShake(25, 30);
+
+                addFloatingText("境界突破!", player.pos.x, player.pos.y - 80, '#22d3ee', 3.5);
+                addFloatingText("✦", player.pos.x - 40, player.pos.y - 60, '#5eead4', 2.0);
+                addFloatingText("✦", player.pos.x + 40, player.pos.y - 60, '#5eead4', 2.0);
+
+                triggerLevelUp();
+            } else {
+                addFloatingText("修为不足...", player.pos.x, player.pos.y - 60, '#94a3b8', 1.5);
+                audioManager.playUiSelect();
+            }
+            return;
+        }
         // BOAT LOGIC (Boarding/Dismounting)
         if (player.onBoat) {
             const checkDist = 40;
@@ -2671,7 +2707,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
             }
 
-            if (statsRef.current.xp >= statsRef.current.xpToNextLevel) { triggerLevelUp(); }
+            // [MODIFIED] Altar Leveling System: Disable Auto Level Up
+            // if (statsRef.current.xp >= statsRef.current.xpToNextLevel) { triggerLevelUp(); }
+            if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
+                if (Math.floor(now / 5000) > Math.floor(lastTimeRef.current / 5000)) { // Notify every ~5s
+                    addFloatingText("修为已满! 前往祭坛突破!", player.pos.x, player.pos.y - 100, '#06b6d4', 2.5);
+                }
+            }
 
             const targetCamX = player.pos.x - INTERNAL_WIDTH / 2; const targetCamY = player.pos.y - INTERNAL_HEIGHT / 2; cameraRef.current.x += (targetCamX - cameraRef.current.x) * 0.1 * timeScale; cameraRef.current.y += (targetCamY - cameraRef.current.y) * 0.1 * timeScale; cameraRef.current.x = Math.max(0, Math.min(cameraRef.current.x, MAP_WIDTH * TILE_SIZE - INTERNAL_WIDTH)); cameraRef.current.y = Math.max(0, Math.min(cameraRef.current.y, MAP_HEIGHT * TILE_SIZE - INTERNAL_HEIGHT));
 
@@ -2807,6 +2849,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 else if (e.type === 'player' && player.modifiers?.hasFiveElements) {
                     RenderSystem.drawFiveElementsSpirit(ctx, e, timeRef.current, player.fiveElementsPhase || 0);
                     RenderSystem.drawPixelSprite(ctx, e, currentPalette, timeRef.current, characterClass);
+                }
+                else if (e.type === 'prop' && e.subtype === DecorationType.LEVEL_ALTAR) {
+                    // [NEW] Level Up Altar Rendering
+                    RenderSystem.drawLevelAltar(ctx, e.pos.x, e.pos.y, timeRef.current);
                 }
                 else if (e.subtype === DecorationType.BOSS_ALTAR) {
                     const bossState = bossManagerStateRef.current;

@@ -1,6 +1,6 @@
 
 import React, { useEffect, useRef } from 'react';
-import { TileType, Entity, MapType, WeatherType } from '../../types';
+import { TileType, Entity, MapType, WeatherType, PropType, DecorationType } from '../../types';
 import { TILE_SIZE, MAP_PALETTES } from '../../constants';
 
 interface MiniMapProps {
@@ -9,12 +9,13 @@ interface MiniMapProps {
     playerPos: { x: number; y: number };
     bossEntities: Entity[];
     decorations: Entity[];
+    props: Entity[]; // [NEW] Added props to render altars
     mapType: MapType;
     weather: WeatherType;
     onClose: () => void;
 }
 
-const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntities, decorations, mapType, weather, onClose }) => {
+const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntities, decorations, props, mapType, weather, onClose }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
@@ -159,7 +160,59 @@ const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntiti
         ctx.arc(px, py, radius, 0, Math.PI * 2);
         ctx.stroke();
 
-    }, [isVisible, map, playerPos, bossEntities, decorations, mapType, weather]); // Re-run when these change
+        // Draw Level Altars (Enhanced - Larger Pulsing Diamond Icons)
+        if (props && props.length > 0) {
+            const time = Date.now() * 0.003; // For animation
+            const pulse = Math.sin(time) * 0.5 + 1.5; // Pulsing scale 1.0 - 2.0
+
+            props.forEach(p => {
+                if (p.subtype === DecorationType.LEVEL_ALTAR) {
+                    const ax = p.pos.x / TILE_SIZE;
+                    const ay = p.pos.y / TILE_SIZE;
+
+                    // Outer Glow Ring (Pulsing)
+                    ctx.strokeStyle = 'rgba(34, 211, 238, 0.4)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(ax, ay, 5 * pulse, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // Diamond Icon (Larger)
+                    ctx.shadowColor = '#22d3ee';
+                    ctx.shadowBlur = 10;
+                    ctx.fillStyle = '#22d3ee'; // Bright Cyan
+                    ctx.beginPath();
+                    ctx.moveTo(ax, ay - 4);      // Top
+                    ctx.lineTo(ax + 3, ay);      // Right
+                    ctx.lineTo(ax, ay + 4);      // Bottom
+                    ctx.lineTo(ax - 3, ay);      // Left
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Inner Highlight
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.moveTo(ax, ay - 2);
+                    ctx.lineTo(ax + 1.5, ay);
+                    ctx.lineTo(ax, ay + 2);
+                    ctx.lineTo(ax - 1.5, ay);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Label "祭" (Altar character)
+                    ctx.font = 'bold 4px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowColor = '#000';
+                    ctx.shadowBlur = 2;
+                    ctx.fillText('祭', ax, ay + 8);
+
+                    ctx.shadowBlur = 0;
+                }
+            });
+        }
+
+    }, [isVisible, map, playerPos, bossEntities, decorations, props, mapType, weather]); // Re-run when these change
 
     if (!isVisible) return null;
 

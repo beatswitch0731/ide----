@@ -53,11 +53,13 @@ const ProTipDanmaku: React.FC<ProTipDanmakuProps> = ({ characterClass, isActive 
                         top: `${top}px`,
                         right: '-100%', // Start off-screen
                         whiteSpace: 'nowrap',
-                        fontSize: '18px',
+                        fontSize: tip.isSlowTip ? '20px' : '18px', // Slightly larger for important tips
                         fontWeight: 'bold',
                         color: tip.color,
-                        textShadow: '0 0 8px rgba(0,0,0,0.8), 0 0 3px rgba(0,0,0,0.9)',
-                        animation: `danmaku-scroll 12s linear ${delay}s forwards`,
+                        textShadow: tip.isSlowTip
+                            ? '0 0 12px rgba(0,0,0,0.9), 0 0 5px rgba(0,0,0,0.95), 0 0 20px rgba(34,211,238,0.4)'
+                            : '0 0 8px rgba(0,0,0,0.8), 0 0 3px rgba(0,0,0,0.9)',
+                        animation: `danmaku-scroll ${tip.isSlowTip ? '18s' : '12s'} linear ${delay}s forwards`, // 50% slower for isSlowTip
                         opacity: 0,
                     }}
                 >

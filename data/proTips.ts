@@ -4,10 +4,12 @@ export interface ProTip {
     text: string;
     color: string;
     characterClass?: CharacterClass; // If undefined, it's a general tip
+    isSlowTip?: boolean; // [NEW] For special tips that scroll 50% slower
 }
 
 // General Tips (shown to all players)
 const GENERAL_TIPS: ProTip[] = [
+    { text: "🏛️ 经验满级后需前往【圣坛】突破等级! (按M查看地图)", color: '#22d3ee', isSlowTip: true }, // [NEW] Altar Tip
     { text: "💡 设置面板可切换外部BGM播放器，支持自定义歌单!", color: '#60a5fa' },
     { text: "🏠 渔夫小屋可以完全恢复生命值，记得寻找!", color: '#22c55e' },
     { text: "👹 清完波次后Boss会在Boss祭坛刷新，靠近交互召唤!", color: '#ef4444' },

@@ -56,6 +56,7 @@ export enum DecorationType {
     BERRY_BUSH = 'BERRY_BUSH', // [NEW] 浆果丛
     ROSE_BUSH = 'ROSE_BUSH',   // [NEW] 玫瑰丛
     BOSS_ALTAR = 'BOSS_ALTAR',
+    LEVEL_ALTAR = 'LEVEL_ALTAR', // [NEW] Experience Level Up Altar
     DOCK = 'DOCK',
     ICE_CRYSTAL = 'ICE_CRYSTAL',
     RUIN_PILLAR = 'RUIN_PILLAR',

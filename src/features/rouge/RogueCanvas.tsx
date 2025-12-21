@@ -12,6 +12,7 @@ import * as RenderSystem from '../../../systems/renderSystem';
 import * as CombatSystem from '../../../systems/combatSystem';
 import { handleWindEndures } from '../../../systems/combatSystem';
 import UIOverlay from '../../../components/UIOverlay';
+import MiniMap from '../../../components/game/MiniMap'; // [NEW] Import MiniMap
 
 // New Systems
 import { useGameInput } from '../../../hooks/useGameInput';
@@ -66,6 +67,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
     const [pendingLevelUps, setPendingLevelUps] = useState(0); // New state for batched leveling
     const [playerAmmo, setPlayerAmmo] = useState<number>(14);
     const [isReloading, setIsReloading] = useState<boolean>(false);
+    const [showMiniMap, setShowMiniMap] = useState(false); // [NEW] MiniMap Toggle State
 
     // Transition State
     const [transition, setTransition] = useState<{ active: boolean, opacity: number, text: string }>({ active: false, opacity: 0, text: '' });
@@ -384,6 +386,55 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
             return;
         }
 
+        // [NEW] Level Up Altar
+        const nearbyAltar = propsRef.current.find(p =>
+            p.subtype === DecorationType.LEVEL_ALTAR &&
+            Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y) < 80
+        );
+
+        if (nearbyAltar) {
+            if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
+                // ===== BREAKTHROUGH EFFECTS (Enhanced) =====
+
+                // Audio: Deep Resonance Hum + Level Up Chime
+                NewAudioManager.stopChargeHum();
+                NewAudioManager.startChargeHum();
+                setTimeout(() => NewAudioManager.stopChargeHum(), 2500); // Longer hum
+                audioManager.playLevelUp();
+
+                // Visual Layer 1: Ground Shockwave (Expanding Ring)
+                spawnParticle(player.pos, '#22d3ee', 80, 30); // Larger cyan ring
+                spawnParticle(player.pos, '#5eead4', 60, 25); // Secondary teal ring
+
+                // Visual Layer 2: Upward Particles (Spirit Energy Rising)
+                for (let i = 0; i < 12; i++) {
+                    const angle = (i / 12) * Math.PI * 2;
+                    const p = {
+                        x: player.pos.x + Math.cos(angle) * 30,
+                        y: player.pos.y + Math.sin(angle) * 15 // Isometric
+                    };
+                    spawnParticle(p, '#a5f3fc', 3 + Math.random() * 3, 8);
+                }
+
+                // Visual Layer 3: Center Flash
+                spawnParticle(player.pos, '#ffffff', 20, 15);
+
+                // Screen Shake (Powerful but not nauseating)
+                triggerShake(25, 30);
+
+                // Floating Text
+                addFloatingText("境界突破!", player.pos.x, player.pos.y - 80, '#22d3ee', 3.5);
+                addFloatingText("✦", player.pos.x - 40, player.pos.y - 60, '#5eead4', 2.0);
+                addFloatingText("✦", player.pos.x + 40, player.pos.y - 60, '#5eead4', 2.0);
+
+                triggerLevelUp();
+            } else {
+                addFloatingText("修为不足...", player.pos.x, player.pos.y - 60, '#94a3b8', 1.5);
+                audioManager.playUiSelect(); // Generic interact sound
+            }
+            return;
+        }
+
         // Boss Altar
         const tileX = Math.floor(player.pos.x / TILE_SIZE);
         const tileY = Math.floor(player.pos.y / TILE_SIZE);
@@ -571,8 +622,15 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
         NewAudioManager.playCoinPing();
     };
 
-    // Initial Map - 只在角色类型改变时生成地图，避免暂停/升级时重复生成
-    useEffect(() => { generateMap(MapType.GRASSLAND); lastTimeRef.current = Date.now(); }, [characterClass]);
+    // Initial Map
+    useEffect(() => {
+        generateMap(MapType.GRASSLAND);
+        lastTimeRef.current = Date.now();
+        // [NEW] Start-up Notification
+        setTimeout(() => {
+            addFloatingText("提示: 经验值满后需前往祭坛提升等级", playerRef.current.pos.x, playerRef.current.pos.y - 100, '#facc15', 5.0);
+        }, 3000);
+    }, [characterClass]);
 
     useEffect(() => {
         const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext('2d', { alpha: false }); if (!ctx) return; canvas.width = INTERNAL_WIDTH; canvas.height = INTERNAL_HEIGHT; let animationFrameId: number; lastTimeRef.current = Date.now();
@@ -1204,7 +1262,13 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                 }
             }
 
-            if (statsRef.current.xp >= statsRef.current.xpToNextLevel) { triggerLevelUp(); }
+            // [MODIFIED] Altar Leveling System: Disable Auto Level Up
+            // if (statsRef.current.xp >= statsRef.current.xpToNextLevel) { triggerLevelUp(); }
+            if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
+                if (Math.floor(now / 5000) > Math.floor(lastTimeRef.current / 5000)) { // Notify every ~5s
+                    addFloatingText("修为已满! 前往祭坛突破!", player.pos.x, player.pos.y - 100, '#06b6d4', 2.5);
+                }
+            }
 
             const targetCamX = player.pos.x - INTERNAL_WIDTH / 2; const targetCamY = player.pos.y - INTERNAL_HEIGHT / 2; cameraRef.current.x += (targetCamX - cameraRef.current.x) * 0.1 * timeScale; cameraRef.current.y += (targetCamY - cameraRef.current.y) * 0.1 * timeScale; cameraRef.current.x = Math.max(0, Math.min(cameraRef.current.x, MAP_WIDTH * TILE_SIZE - INTERNAL_WIDTH)); cameraRef.current.y = Math.max(0, Math.min(cameraRef.current.y, MAP_HEIGHT * TILE_SIZE - INTERNAL_HEIGHT));
 
@@ -1273,6 +1337,17 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                 );
             });
 
+            <MiniMap
+                isVisible={showMiniMap}
+                map={mapRef.current}
+                playerPos={playerRef.current.pos}
+                bossEntities={enemiesRef.current.filter(e => e.bossType && e.bossType !== BossType.NONE)}
+                decorations={decorationsRef.current}
+                props={propsRef.current} // [NEW] Pass props for Altars
+                mapType={statsRef.current.currentMapType}
+                weather={statsRef.current.weather}
+                onClose={() => setShowMiniMap(false)}
+            />
             // ============================================
             // PHASE 2: RENDER NON-WATER TILES (Layer 1 - Ground)
             // ============================================
@@ -1317,6 +1392,10 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
             renderList.forEach(e => {
                 if (e.type === 'tree') RenderSystem.drawDetailedTree(ctx, e, currentPalette, timeRef.current, statsRef.current.currentMapType, assets);
                 else if (e.type === 'shrine') RenderSystem.drawShrine(ctx, e, timeRef.current);
+                else if (e.type === 'prop' && e.subtype === DecorationType.LEVEL_ALTAR) {
+                    // [NEW] Level Up Altar Rendering
+                    RenderSystem.drawLevelAltar(ctx, e.pos.x, e.pos.y, timeRef.current);
+                }
                 else if (e.type === 'player' && inkDomain) {
                     // --- VOID FORM RENDER ---
                     // Render as Void Dash always if moving or slashing

@@ -165,6 +165,55 @@ export const generateRogueGrassland = (weather: WeatherType) => {
         propActive: true, // Always active as an entity
         bossTriggerState: BossTriggerState.IDLE
     });
+
+    // --- LEVEL UP ALTARS (6 evenly distributed) ---
+    // Hexagon pattern around center
+    const centerX = MAP_WIDTH / 2;
+    const centerY = MAP_HEIGHT / 2;
+    const altarRadius = Math.min(MAP_WIDTH, MAP_HEIGHT) * 0.35; // 35% of map size
+
+    for (let i = 0; i < 6; i++) {
+        const angle = (i * 60) * (Math.PI / 180);
+        const ax = Math.floor(centerX + Math.cos(angle) * altarRadius);
+        const ay = Math.floor(centerY + Math.sin(angle) * altarRadius);
+
+        // Ensure valid bounds
+        const safeAx = Math.max(5, Math.min(MAP_WIDTH - 5, ax));
+        const safeAy = Math.max(5, Math.min(MAP_HEIGHT - 5, ay));
+
+        props.push({
+            id: `LEVEL_ALTAR_${i}`,
+            type: 'prop',
+            subtype: DecorationType.LEVEL_ALTAR,
+            pos: { x: safeAx * TILE_SIZE + TILE_SIZE / 2, y: safeAy * TILE_SIZE + TILE_SIZE / 2 },
+            velocity: { x: 0, y: 0 },
+            radius: 50,
+            color: '#06b6d4', // Cyan
+            hp: 9999,
+            maxHp: 9999,
+            propType: PropType.ALTAR,
+            propActive: true
+        });
+
+        // Clear ground for Altar
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                if (map[safeAy + dy]?.[safeAx + dx]) {
+                    map[safeAy + dy][safeAx + dx] = TileType.STONE_FLOOR;
+                    // Remove existing decorations/trees there
+                    const gDecor = groundDetails[safeAy + dy][safeAx + dx];
+                    if (gDecor) { gDecor.type = DecorationType.PEBBLE; gDecor.scale = 0; }
+                }
+            }
+        }
+        // Remove trees in vicinity
+        const altarPos = { x: safeAx * TILE_SIZE, y: safeAy * TILE_SIZE };
+        for (let k = trees.length - 1; k >= 0; k--) {
+            if (Math.hypot(trees[k].pos.x - altarPos.x, trees[k].pos.y - altarPos.y) < 100) {
+                trees.splice(k, 1);
+            }
+        }
+    }
     // Ensure ground below is valid
     if (map[altarY] && map[altarY][altarX]) {
         map[altarY][altarX] = TileType.STONE_FLOOR;

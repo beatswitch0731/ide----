@@ -972,6 +972,156 @@ export const drawBossAltar = (ctx: CanvasRenderingContext2D, x: number, y: numbe
     ctx.restore();
 };
 
+// =====================================================================
+// [NEW] LEVEL UP ALTAR (Jade/Cyan Style - 2.5D)
+// Interactive altar for player level ups
+// =====================================================================
+export const drawLevelAltar = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Color Palette: Jade/Cyan/White
+    const C_JADE_DARK = '#0d4f4f';
+    const C_JADE_MID = '#0d9488';
+    const C_JADE_LIGHT = '#5eead4';
+    const C_GOLD = '#fcd34d';
+    const C_WHITE = '#f0fdfa';
+    const C_STONE = '#64748b';
+    const C_STONE_DARK = '#334155';
+
+    // 1. Ground Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(0, 35, 55, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Stone Base (3 Stepped Layers)
+    for (let i = 0; i < 3; i++) {
+        const w = 60 - i * 12;
+        const h = 35 - i * 8;
+        const yOff = 25 - i * 15;
+
+        // Top Face (Ellipse)
+        ctx.fillStyle = i === 2 ? C_JADE_MID : (i % 2 === 0 ? C_STONE : C_STONE_DARK);
+        ctx.beginPath();
+        ctx.ellipse(0, yOff, w, h / 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Side Face (Thickness) - Only visible layers
+        if (i < 2) {
+            ctx.fillStyle = C_STONE_DARK;
+            ctx.beginPath();
+            ctx.moveTo(-w, yOff);
+            ctx.lineTo(-w, yOff + 10);
+            ctx.lineTo(0, yOff + 18);
+            ctx.lineTo(w, yOff + 10);
+            ctx.lineTo(w, yOff);
+            ctx.ellipse(0, yOff, w, h / 2.5, 0, Math.PI, 0, true);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+
+    // 3. Inner Jade Ring (Top Platform)
+    ctx.strokeStyle = C_JADE_LIGHT;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -5, 28, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rune Markings (4 glowing symbols)
+    const runeGlow = Math.sin(time * 0.005) * 0.3 + 0.7;
+    ctx.shadowColor = C_JADE_LIGHT;
+    ctx.shadowBlur = 10 * runeGlow;
+    ctx.fillStyle = C_JADE_LIGHT;
+    ctx.font = 'bold 12px serif';
+    ctx.textAlign = 'center';
+    const runes = ['☰', '☵', '☲', '☳'];
+    runes.forEach((r, i) => {
+        const angle = (i * Math.PI / 2) + time * 0.0005;
+        const rx = Math.cos(angle) * 22;
+        const ry = Math.sin(angle) * 8 - 5;
+        ctx.fillText(r, rx, ry + 4);
+    });
+    ctx.shadowBlur = 0;
+
+    // 4. Central Pillar (Jade Column)
+    const pillarH = 50;
+    // Pillar Body
+    ctx.fillStyle = C_JADE_DARK;
+    ctx.fillRect(-8, -pillarH - 5, 16, pillarH);
+    // Pillar Highlight (Left Edge)
+    ctx.fillStyle = C_JADE_MID;
+    ctx.fillRect(-8, -pillarH - 5, 4, pillarH);
+    // Pillar Rim Light (Top)
+    ctx.fillStyle = C_JADE_LIGHT;
+    ctx.fillRect(-8, -pillarH - 5, 16, 3);
+    // Pillar Base Ring
+    ctx.fillStyle = C_JADE_MID;
+    ctx.beginPath();
+    ctx.ellipse(0, -5, 12, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Floating Crystal (Levitating Gem)
+    const hover = Math.sin(time * 0.003) * 6;
+    const crystalY = -pillarH - 25 + hover;
+
+    // Crystal Glow Aura
+    const glowPulse = Math.sin(time * 0.008) * 10 + 15;
+    ctx.shadowColor = '#22d3ee';
+    ctx.shadowBlur = glowPulse;
+
+    // Crystal Body (Diamond Shape)
+    ctx.fillStyle = C_JADE_LIGHT;
+    ctx.beginPath();
+    ctx.moveTo(0, crystalY - 15); // Top
+    ctx.lineTo(10, crystalY);      // Right
+    ctx.lineTo(0, crystalY + 12);  // Bottom
+    ctx.lineTo(-10, crystalY);     // Left
+    ctx.closePath();
+    ctx.fill();
+
+    // Crystal Inner Highlight
+    ctx.fillStyle = C_WHITE;
+    ctx.beginPath();
+    ctx.moveTo(0, crystalY - 10);
+    ctx.lineTo(5, crystalY - 2);
+    ctx.lineTo(0, crystalY + 5);
+    ctx.lineTo(-3, crystalY - 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // 6. Orbiting Particles (Spirit Energy)
+    const numOrbs = 4;
+    for (let i = 0; i < numOrbs; i++) {
+        const angle = time * 0.002 + (i * Math.PI * 2 / numOrbs);
+        const orbR = 25;
+        const ox = Math.cos(angle) * orbR;
+        const oy = Math.sin(angle) * (orbR * 0.4) + crystalY; // Isometric tilt
+
+        ctx.fillStyle = `rgba(94, 234, 212, ${0.6 + Math.sin(time * 0.01 + i) * 0.3})`;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 7. Light Rays (Upward)
+    ctx.globalCompositeOperation = 'lighter';
+    const rayAlpha = 0.1 + Math.sin(time * 0.004) * 0.05;
+    ctx.fillStyle = `rgba(94, 234, 212, ${rayAlpha})`;
+    ctx.beginPath();
+    ctx.moveTo(-5, crystalY - 15);
+    ctx.lineTo(-12, crystalY - 80);
+    ctx.lineTo(12, crystalY - 80);
+    ctx.lineTo(5, crystalY - 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+
+    ctx.shadowBlur = 0;
+    ctx.restore();
+};
+
 const drawDock = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
     ctx.save();
     ctx.translate(x, y);
