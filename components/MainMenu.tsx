@@ -191,6 +191,10 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
             可在游戏内左下角设置内<br />
             <span className="text-[#b91c1c] font-bold text-5xl" style={{ fontFamily: '"Ma Shan Zheng", cursive' }}>「开挂」</span>
           </div>
+          <div className="text-sm text-slate-500 tracking-wider ml-2 mt-3 border-l-2 border-slate-300 pl-3" style={{ fontFamily: '"Noto Serif SC", serif' }}>
+            剧情模式<br />
+            <span className="text-xs text-slate-400">（江湖绘卷未完成待开发）</span>
+          </div>
         </div>
 
         {/* --- RETRO TV COMPONENT --- */}
