@@ -108,13 +108,18 @@ class AudioManager {
     }
 
     public setBgmVolume(volume: number) {
+        console.log('[AudioManager] Setting BGM Volume:', volume);
         this.bgmVolume = volume; // Store for later use
 
         // Update internal BGM gain node
         if (this.bgmGainNode && this.context) {
             const t = this.context.currentTime;
             this.bgmGainNode.gain.cancelScheduledValues(t);
-            this.bgmGainNode.gain.setTargetAtTime(volume, t, 0.1);
+            // Use linear ramp for reliable volume change, checking for finite values
+            if (Number.isFinite(volume)) {
+                this.bgmGainNode.gain.setValueAtTime(this.bgmGainNode.gain.value, t);
+                this.bgmGainNode.gain.linearRampToValueAtTime(volume, t + 0.1);
+            }
         }
 
         // Update external BGM audio element
@@ -196,6 +201,165 @@ class AudioManager {
         this.chargeHum.osc.stop(t + 0.3);
 
         this.chargeHum = null;
+    }
+
+    /**
+     * Standard utility to play an external MP3/WAV file as an SFX
+     */
+    public async playUrlSFX(url: string, volume: number = 1.0) {
+        if (!this.context) this.init();
+        if (this.isMuted || !this.context || !this.sfxGainNode) return;
+
+        try {
+            // Use cached buffer if available
+            let buffer = this.buffers.get(url);
+            if (!buffer) {
+                const response = await fetch(url);
+                const arrayBuffer = await response.arrayBuffer();
+                buffer = await this.context.decodeAudioData(arrayBuffer);
+                this.buffers.set(url, buffer);
+            }
+
+            const source = this.context.createBufferSource();
+            source.buffer = buffer;
+            const gain = this.context.createGain();
+            gain.gain.value = volume;
+
+            source.connect(gain);
+            gain.connect(this.sfxGainNode);
+            source.start(0);
+        } catch (e) {
+            console.error(`[AudioManager] Failed to play SFX: ${url}`, e);
+        }
+    }
+
+    public playShinraTensei() {
+        this.playUrlSFX('/aaa/神罗天征.mp3', 1.2);
+    }
+
+    public playChibakuTensei() {
+        this.playUrlSFX('/aaa/音频编辑_爱给网_aigei_com.mp3', 1.0);
+    }
+
+    // =====================================================================
+    // SHENRA TENSEI (S2) AUDIO
+    // =====================================================================
+
+    /** 
+     * S2 Phase 1: Gathering (0s - 1.9s)
+     * "Deep gravitational hum rising in intensity"
+     */
+    public playShenraGather() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // 1. Drone Oscillator (Sawtooth -> Lowpassed)
+        const osc = this.context.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(50, t); // Start low (50Hz)
+        osc.frequency.exponentialRampToValueAtTime(150, t + 1.9); // Rise to 150Hz over 1.9s
+
+        // 2. Filter (Closed -> Slightly Opening)
+        const filter = this.context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.value = 2.0;
+        filter.frequency.setValueAtTime(100, t);
+        filter.frequency.linearRampToValueAtTime(400, t + 1.9);
+
+        // 3. Tremolo (Amplitude Modulation) - "Unstable Energy"
+        const lfo = this.context.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(8, t); // 8Hz flutter
+        lfo.frequency.linearRampToValueAtTime(15, t + 1.9); // Speed up
+
+        const lfoGain = this.context.createGain();
+        lfoGain.gain.value = 0.3; // Modulation depth
+        lfo.connect(lfoGain);
+
+        const vca = this.context.createGain();
+        vca.gain.setValueAtTime(0.7, t);
+        lfoGain.connect(vca.gain); // AM Synthesis
+
+        // 4. Main Envelope
+        const masterGain = this.context.createGain();
+        masterGain.gain.setValueAtTime(0, t);
+        masterGain.gain.linearRampToValueAtTime(0.4, t + 0.5); // Fade in
+        masterGain.gain.linearRampToValueAtTime(0.8, t + 1.8); // Peak tension
+        masterGain.gain.setValueAtTime(0, t + 1.9); // CUT OFF ABRUPTLY at 1.9s
+
+        // Graph
+        osc.connect(filter);
+        filter.connect(vca);
+        vca.connect(masterGain);
+        masterGain.connect(this.sfxGainNode);
+
+        lfo.start(t);
+        osc.start(t);
+        lfo.stop(t + 1.9);
+        osc.stop(t + 1.9);
+    }
+
+    /**
+     * S2 Phase 2: The Vacuum Ping (At 1.9s)
+     * "Tiny sliver of silence/high pitch before the drop"
+     */
+    public playShenraPing() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        const osc = this.context.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2000, t);
+
+        const gain = this.context.createGain();
+        gain.gain.setValueAtTime(0.3, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15); // Very short blip
+
+        osc.connect(gain);
+        gain.connect(this.sfxGainNode);
+        osc.start(t);
+        osc.stop(t + 0.2);
+    }
+
+    /**
+     * S2 Phase 3: The Burst (1.9s+)
+     * "Massive Air Displacement" (Sub-bass + Thud, NO High Noise)
+     */
+    public playShenraBurst() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Layer 1: Sub-Bass Drop (The "Boom")
+        const subOsc = this.context.createOscillator();
+        subOsc.type = 'sine';
+        subOsc.frequency.setValueAtTime(120, t);
+        subOsc.frequency.exponentialRampToValueAtTime(30, t + 0.6); // Drop fast
+
+        const subGain = this.context.createGain();
+        subGain.gain.setValueAtTime(0.8, t);
+        subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+
+        subOsc.connect(subGain);
+        subGain.connect(this.sfxGainNode);
+        subOsc.start(t); subOsc.stop(t + 0.8);
+
+        // Layer 2: Air Impact (Filtered Noise "Thump")
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const filter = this.context.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(150, t); // Very low cutoff, no sizzle
+            filter.Q.value = 1.0;
+
+            const noiseGain = this.context.createGain();
+            noiseGain.gain.setValueAtTime(0.8, t);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.4); // Short thump
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(this.sfxGainNode);
+            noise.start(t); noise.stop(t + 0.4);
+        }
     }
 
 
@@ -544,34 +708,37 @@ class AudioManager {
             if (bar >= 4) playPad = true; // Enter at bar 5
 
             // Progression
-            if (bar === 4 || bar === 8 || bar === 12 || bar === 15) padNote = D2; // Dmin
-            if (bar === 5 || bar === 9 || bar === 13) padNote = Bb2; // Bb
-            if (bar === 6 || bar === 10 || bar === 14) padNote = C3; // C
-            if (bar === 7 || bar === 11) padNote = A2; // Am
+            // Progression
+            if (bar === 4 || bar === 12 || bar === 15) padNote = D2; // Dmin (Build/Outro)
+            if (bar === 5 || bar === 13) padNote = Bb2; // Bb
+            if (bar === 6 || bar === 14) padNote = C3; // C
+            if (bar === 7) padNote = A2; // Am
+
+            // SECOND HALF (Bars 8-11): "Lively/Uplifting" Progression (Bb - C - F - Dm)
+            if (bar === 8) padNote = Bb2; // Bb (Major feel start)
+            if (bar === 9) padNote = C3;  // C
+            if (bar === 10) padNote = F3; // F (Resolution!)
+            if (bar === 11) padNote = D2; // Dm (Turnaround)
 
             if (playPad) {
+                // CHANGED: Use Sine instead of Sawtooth for less "buzz/whine"
                 const osc = this.context.createOscillator();
-                osc.type = 'sawtooth';
+                osc.type = 'sine';
                 osc.frequency.setValueAtTime(padNote, t);
 
-                // Lowpass filter for "dark" distance sound
+                // CHANGED: Raise filter slightly for "air" instead of "mud"
                 const filter = this.context.createBiquadFilter();
                 filter.type = 'lowpass';
-                filter.frequency.setValueAtTime(180, t);
+                filter.frequency.setValueAtTime(300, t); // Was 180 (too muffled/moaning)
 
                 const gain = this.context.createGain();
                 gain.gain.setValueAtTime(0, t);
-                gain.gain.linearRampToValueAtTime(0.15, t + 2.0); // Slow swell
-                gain.gain.setValueAtTime(0.15, t + 3.0);
-                gain.gain.linearRampToValueAtTime(0, t + 4.0); // Fade out
+                // CHANGED: Lower volume (0.15 -> 0.08) to be background only
+                gain.gain.linearRampToValueAtTime(0.08, t + 2.0);
+                gain.gain.setValueAtTime(0.08, t + 3.0);
+                gain.gain.linearRampToValueAtTime(0, t + 4.0);
 
-                // Subtle modulation
-                const lfo = this.context.createOscillator();
-                lfo.frequency.value = 0.5;
-                const lfoGain = this.context.createGain();
-                lfoGain.gain.value = 50;
-                lfo.connect(lfoGain); lfoGain.connect(filter.frequency);
-                lfo.start(t);
+                // REMOVED: LFO Modulation (caused the "uwwuww" moaning effect)
 
                 osc.connect(filter); filter.connect(gain); gain.connect(this.bgmGainNode);
                 osc.start(t); osc.stop(t + 4.0);
@@ -673,11 +840,19 @@ class AudioManager {
             // Dm | Bb | C | Am (or Dm)
             const prog = [0, 1, 2, 0]; // default
             if (bar >= 4) {
-                // Bars 4-7: Dm Bb C Am
-                if (bar % 4 === 0) chord = [D3, F3, A3];
-                if (bar % 4 === 1) chord = [Bb3, D3, F3];
-                if (bar % 4 === 2) chord = [C4, E4, G4];
-                if (bar % 4 === 3) chord = [A3, C4, E4];
+                // Bars 8-11: Uplifting Progression (Bb - C - F - Dm)
+                if (bar >= 8 && bar < 12) {
+                    if (bar % 4 === 0) chord = [Bb3, D4, F4]; // Bb Major
+                    if (bar % 4 === 1) chord = [C4, E4, G4];  // C Major
+                    if (bar % 4 === 2) chord = [F3, A3, C4];  // F Major
+                    if (bar % 4 === 3) chord = [D3, F3, A3];  // D Minor
+                } else {
+                    // Bars 4-7: Tragic/Epic Dm Bb C Am
+                    if (bar % 4 === 0) chord = [D3, F3, A3];
+                    if (bar % 4 === 1) chord = [Bb3, D3, F3];
+                    if (bar % 4 === 2) chord = [C4, E4, G4];
+                    if (bar % 4 === 3) chord = [A3, C4, E4];
+                }
             } else {
                 // Intro: Just Dm / F
                 if (bar % 2 === 0) chord = [D3, F3, A3];
@@ -689,16 +864,33 @@ class AudioManager {
                 const arpNote = chord[Math.floor(arpIndex)];
 
                 const osc = this.context.createOscillator();
-                osc.type = 'triangle';
+                // CHANGED: Use Sawtooth (Pipa) for lively section (Bars 8-11), Triangle (Guzheng) for others
+                const isLively = (bar >= 8 && bar < 12);
+                osc.type = isLively ? 'sawtooth' : 'triangle';
                 osc.frequency.setValueAtTime(arpNote, t);
 
                 const gain = this.context.createGain();
                 gain.gain.setValueAtTime(0, t);
-                gain.gain.linearRampToValueAtTime(0.08, t + 0.01); // Sharp pluck
-                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
 
-                osc.connect(gain); gain.connect(this.bgmGainNode);
-                osc.start(t); osc.stop(t + 0.8);
+                // Pipa Envelope: Sharp attack, short decay
+                const attack = isLively ? 0.005 : 0.01;
+                const decay = isLively ? 0.3 : 0.8;
+                const vol = isLively ? 0.06 : 0.08;
+
+                gain.gain.linearRampToValueAtTime(vol, t + attack);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + decay);
+
+                // Filter for Pipa (Bandpass to emphasize pluck)
+                if (isLively) {
+                    const f = this.context.createBiquadFilter();
+                    f.type = 'bandpass'; f.frequency.value = 2000; f.Q.value = 1.0;
+                    osc.connect(f); f.connect(gain);
+                } else {
+                    osc.connect(gain);
+                }
+
+                gain.connect(this.bgmGainNode);
+                osc.start(t); osc.stop(t + decay);
             }
         }
 
@@ -756,6 +948,165 @@ class AudioManager {
     // =====================================================================
     // PROCEDURAL BGM: SUNFLOWER (G MAJOR - POP STYLE)
     // =====================================================================
+    // =====================================================================
+    // PROCEDURAL BGM: SPIRIT OF THE SWORD (JIAN HUN)
+    // "Passionately Ethereal" (110 BPM, D Pentatonic)
+    // =====================================================================
+    public startSpiritOfSwordBGM() {
+        if (this.bgmInterval) return;
+        if (!this.context) this.init();
+
+        this.bgmTempo = 110; // "Marching/Galloping" speed
+        const stepTime = (60 / this.bgmTempo) / 4 * 1000; // 16th notes
+        this.bgmStep = 0;
+
+        this.bgmInterval = window.setInterval(() => {
+            if (this.isMuted) return;
+            this.playSpiritStep(this.bgmStep);
+            this.bgmStep = (this.bgmStep + 1) % 256; // 16 Bar Loop (16 * 16 steps)
+        }, stepTime);
+    }
+
+    private playSpiritStep(step: number) {
+        if (!this.context || !this.bgmGainNode) return;
+        const t = this.context.currentTime;
+
+        // SCALE: D Pentatonic (Zhi Mode) - D F G A C
+        // Fundamental D3 = 146.83
+        const D3 = 146.83, F3 = 174.61, G3 = 196.00, A3 = 220.00, C4 = 261.63;
+        const D4 = 293.66, F4 = 349.23, G4 = 392.00, A4 = 440.00, C5 = 523.25;
+        const D5 = 587.33, F5 = 698.46, G5 = 783.99, A5 = 880.00, C6 = 1046.50;
+        const D6 = 1174.66;
+
+        const s = step % 16; // 1 Bar (16th notes)
+        const bar = Math.floor((step % 256) / 16); // 0-15
+
+        // PHASES
+        // 0-3:   Intro ("The Wind Rises") - Arp + Light Perc
+        // 4-7:   Build ("Sword Drawn") - Melody + Bass
+        // 8-11:  Climax ("Battle Dance") - Full Drums + High Lead
+        // 12-15: Outro ("Afterimage") - Decay
+        const phase = Math.floor(bar / 4);
+
+        // 1. GUZHENG ARPEGGIOS (The "Ethereal" Rain)
+        // Constant driving force. Ping-pong stereo effect.
+        if (step % 2 === 0) { // 8th notes
+            let notes = [D5, A4, D5, G5]; // Default D
+            if (bar % 4 === 1) notes = [F5, C5, F5, A5]; // F
+            if (bar % 4 === 2) notes = [G5, D5, G5, C6]; // G
+            if (bar % 4 === 3) notes = [C6, G5, C6, D6]; // C
+
+            const n = notes[(step / 2) % 4];
+
+            // Plucked String Synth
+            const osc = this.context.createOscillator();
+            osc.type = 'triangle'; // Clearer pluck
+            osc.frequency.setValueAtTime(n, t);
+
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.15, t + 0.005); // Fast attack
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); // Short decay
+
+            // Panner for "Rain" effect
+            const panner = this.context.createStereoPanner();
+            panner.pan.value = (step % 4 === 0) ? -0.4 : 0.4;
+
+            osc.connect(g); g.connect(panner); panner.connect(this.bgmGainNode);
+            osc.start(t); osc.stop(t + 0.3);
+        }
+
+        // 2. ERHU LEAD (The "Sword")
+        // Enters in Phase 1, Peaks in Phase 2
+        if (phase >= 1 && phase < 3) {
+            // Simple heroic melody
+            let note = 0;
+            let len = 0.4;
+            // Bar 0 of phrase
+            if (bar % 4 === 0) {
+                if (s === 0) { note = D5; len = 1.0; } // Long root
+                if (s === 12) note = F5;
+            }
+            // Bar 1
+            if (bar % 4 === 1) {
+                if (s === 0) { note = G5; len = 0.8; }
+                if (s === 12) note = A5;
+            }
+            // Bar 2
+            if (bar % 4 === 2) {
+                if (s === 0) { note = D6; len = 0.5; } // High climax
+                if (s === 6) note = C6;
+                if (s === 12) note = A5;
+            }
+            // Bar 3
+            if (bar % 4 === 3) {
+                if (s === 0) { note = G5; len = 1.2; } // Resolve
+            }
+
+            if (note > 0) {
+                const osc = this.context.createOscillator();
+                osc.type = 'sawtooth'; // Erhu texture
+                // Slight slide (Portamento)
+                osc.frequency.setValueAtTime(note * 0.95, t);
+                osc.frequency.linearRampToValueAtTime(note, t + 0.1);
+
+                // Vibrato
+                const vib = this.context.createOscillator();
+                vib.frequency.value = 5;
+                const vibG = this.context.createGain();
+                vibG.gain.value = 6;
+                vib.connect(vibG); vibG.connect(osc.frequency);
+                vib.start(t);
+
+                const g = this.context.createGain();
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(0.15, t + 0.1);
+                g.gain.exponentialRampToValueAtTime(0.001, t + len);
+
+                const f = this.context.createBiquadFilter(); // Formant filter
+                f.type = 'bandpass'; f.frequency.value = 2000; f.Q.value = 1.0;
+
+                osc.connect(f); f.connect(g); g.connect(this.bgmGainNode);
+                osc.start(t); osc.stop(t + len + 0.1);
+            }
+        }
+
+        // 3. WAR DRUMS (The "Heartbeat")
+        // Light in Intro/Outro, Heavy in Middle
+        const drumIntensity = (phase === 2) ? 1.2 : ((phase === 1) ? 0.8 : 0.3);
+
+        if (drumIntensity > 0) {
+            // Kick (Taiko)
+            // Pattern: X . . X . . X . (Gallop)
+            if (s === 0 || s === 6 || s === 10) {
+                const osc = this.context.createOscillator();
+                osc.frequency.setValueAtTime(80, t);
+                osc.frequency.exponentialRampToValueAtTime(30, t + 0.15);
+                const g = this.context.createGain();
+                g.gain.setValueAtTime(0.6 * drumIntensity, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+                osc.connect(g); g.connect(this.bgmGainNode);
+                osc.start(t); osc.stop(t + 0.2);
+            }
+
+            // Snare/Clap (Wood block)
+            if (s === 8) {
+                const n = this.createNoiseNode();
+                if (n) {
+                    const f = this.context.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1000;
+                    const g = this.context.createGain();
+                    g.gain.setValueAtTime(0.3 * drumIntensity, t);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+                    n.connect(f); f.connect(g); g.connect(this.bgmGainNode);
+                    n.start(t); n.stop(t + 0.1);
+                }
+            }
+        }
+    }
+
+    // =====================================================================
+    // PROCEDURAL BGM: SUNFLOWER (G MAJOR - POP STYLE)
+    // =====================================================================
     public startSunflowerBGM() {
         if (this.bgmInterval) return;
         if (!this.context) this.init();
@@ -777,7 +1128,7 @@ class AudioManager {
 
         // Key: G Major (Bright, Sunny)
         const G2 = 98.00, D3 = 146.83, E3 = 164.81, C3 = 130.81;
-        const G3 = 196.00, B3 = 246.94, D4 = 293.66, E4 = 329.63, Fs4 = 369.99, G4 = 392.00, A4 = 440.00, B4 = 493.88, C5 = 523.25, D5 = 587.33, E5 = 659.25, Fs5 = 739.99, G5 = 783.99, A5 = 880.00, B5 = 987.77, C6 = 1046.50, D6 = 1174.66, E6 = 1318.51;
+        const G3 = 196.00, B3 = 246.94, C4 = 261.63, D4 = 293.66, E4 = 329.63, Fs4 = 369.99, G4 = 392.00, A4 = 440.00, B4 = 493.88, C5 = 523.25, D5 = 587.33, E5 = 659.25, Fs5 = 739.99, G5 = 783.99, A5 = 880.00, B5 = 987.77, C6 = 1046.50, D6 = 1174.66, E6 = 1318.51;
 
         const s = step % 16;
         const bar = Math.floor((step % 128) / 16); // 0-7
@@ -1394,36 +1745,6 @@ class AudioManager {
         }
     }
 
-    // New: Sharp metallic unsheathe for Wuxia
-    public playSwordUnsheathe() {
-        if (!this.context || this.isMuted || !this.sfxGainNode) return;
-        const t = this.context.currentTime;
-
-        // High frequency scrape (Noise)
-        const noise = this.createNoiseNode();
-        if (noise) {
-            const f = this.context.createBiquadFilter();
-            f.type = 'highpass'; f.frequency.value = 3000;
-            const g = this.context.createGain();
-            g.gain.setValueAtTime(0, t);
-            g.gain.linearRampToValueAtTime(0.5, t + 0.05);
-            g.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
-            noise.connect(f); f.connect(g); g.connect(this.sfxGainNode);
-            noise.start(t); noise.stop(t + 0.3);
-        }
-
-        // Metallic Ring (Sine)
-        const osc = this.context.createOscillator();
-        osc.frequency.setValueAtTime(2000, t);
-        osc.frequency.exponentialRampToValueAtTime(4000, t + 0.1);
-        const g2 = this.context.createGain();
-        g2.gain.setValueAtTime(0, t);
-        g2.gain.linearRampToValueAtTime(0.3, t + 0.02);
-        g2.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
-        osc.connect(g2); g2.connect(this.sfxGainNode);
-        osc.start(t); osc.stop(t + 0.2);
-    }
-
     // New: Dragon Roar (Deep Wind + Growl)
     public playDragonRoar() {
         if (!this.context || this.isMuted || !this.sfxGainNode) return;
@@ -1679,6 +2000,58 @@ class AudioManager {
             noise.connect(f); f.connect(ng); ng.connect(this.sfxGainNode);
             noise.start(t); noise.stop(t + 0.1);
         }
+    }
+
+    public playThunder() {
+        if (!this.context || this.isMuted || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // 1. Rumble (Low Noise)
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const f = this.context.createBiquadFilter();
+            f.type = 'lowpass';
+            f.frequency.setValueAtTime(200, t);
+            f.frequency.linearRampToValueAtTime(100, t + 1.0);
+
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0.5, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+
+            noise.connect(f); f.connect(g); g.connect(this.sfxGainNode);
+            noise.start(t); noise.stop(t + 1.2);
+        }
+
+        // 2. Crack (High explosive)
+        const osc = this.context.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(100, t);
+        osc.frequency.exponentialRampToValueAtTime(20, t + 0.3);
+
+        const g2 = this.context.createGain();
+        g2.gain.setValueAtTime(0.3, t);
+        g2.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+
+        osc.connect(g2); g2.connect(this.sfxGainNode);
+        osc.start(t); osc.stop(t + 0.3);
+    }
+
+    public playSwordUnsheathe() {
+        if (!this.context || this.isMuted || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Metallic Slide (Sine + Triangle mix, pitch rising)
+        const osc = this.context.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(800, t);
+        osc.frequency.linearRampToValueAtTime(1500, t + 0.3);
+
+        const g = this.context.createGain();
+        g.gain.setValueAtTime(0.1, t);
+        g.gain.linearRampToValueAtTime(0.001, t + 0.3);
+
+        osc.connect(g); g.connect(this.sfxGainNode);
+        osc.start(t); osc.stop(t + 0.3);
     }
 
     public playHeartbeat(active: boolean) {

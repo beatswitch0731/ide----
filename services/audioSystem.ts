@@ -389,6 +389,285 @@ export class AudioSystem {
         osc.stop(t + 0.1);
     }
 
+    playUiConfirm() {
+        if (!this.ctx || this.isMuted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.masterGain!);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, t);
+        osc.frequency.linearRampToValueAtTime(1000, t + 0.1);
+        gain.gain.setValueAtTime(0.2, t);
+        gain.gain.linearRampToValueAtTime(0, t + 0.1);
+        osc.start(t);
+        osc.stop(t + 0.1);
+    }
+
+    // =====================================================================
+    // SHENRA TENSEI (S2) AUDIO
+    // =====================================================================
+    private chargeHum: { osc: OscillatorNode, gain: GainNode } | null = null;
+
+    /** 
+     * S2 Phase 1: Gathering (0s - 1.9s)
+     * "Deep gravitational hum rising in intensity"
+     */
+    public playShenraGather() {
+        if (!this.ctx || !this.masterGain) return;
+        const t = this.ctx.currentTime;
+
+        // 1. Drone Oscillator
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(50, t);
+        osc.frequency.exponentialRampToValueAtTime(150, t + 1.9);
+
+        // 2. Filter
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.value = 2.0;
+        filter.frequency.setValueAtTime(100, t);
+        filter.frequency.linearRampToValueAtTime(400, t + 1.9);
+
+        // 3. Tremolo
+        const lfo = this.ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(8, t);
+        lfo.frequency.linearRampToValueAtTime(15, t + 1.9);
+
+        const lfoGain = this.ctx.createGain();
+        lfoGain.gain.value = 0.3;
+        lfo.connect(lfoGain);
+
+        const vca = this.ctx.createGain();
+        vca.gain.setValueAtTime(0.7, t);
+        lfoGain.connect(vca.gain);
+
+        // 4. Main Envelope
+        const masterGain = this.ctx.createGain();
+        masterGain.gain.setValueAtTime(0, t);
+        masterGain.gain.linearRampToValueAtTime(0.4, t + 0.5);
+        masterGain.gain.linearRampToValueAtTime(0.8, t + 1.8);
+        masterGain.gain.setValueAtTime(0, t + 1.9);
+
+        osc.connect(filter);
+        filter.connect(vca);
+        vca.connect(masterGain);
+        masterGain.connect(this.masterGain);
+
+        lfo.start(t);
+        osc.start(t);
+        lfo.stop(t + 1.9);
+        osc.stop(t + 1.9);
+    }
+
+    /**
+     * S2 Phase 2: The Vacuum Ping (At 1.9s)
+     */
+    public playShenraPing() {
+        if (!this.ctx || !this.masterGain) return;
+        const t = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2000, t);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.3, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(t);
+        osc.stop(t + 0.2);
+    }
+
+    /**
+     * S2 Phase 3: The Burst (1.9s+)
+     */
+    public playShenraBurst() {
+        if (!this.ctx || !this.masterGain) return;
+        const t = this.ctx.currentTime;
+
+        // Layer 1: Sub-Bass Drop
+        const subOsc = this.ctx.createOscillator();
+        subOsc.type = 'sine';
+        subOsc.frequency.setValueAtTime(120, t);
+        subOsc.frequency.exponentialRampToValueAtTime(30, t + 0.6);
+
+        const subGain = this.ctx.createGain();
+        subGain.gain.setValueAtTime(0.8, t);
+        subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+
+        subOsc.connect(subGain);
+        subGain.connect(this.masterGain);
+        subOsc.start(t); subOsc.stop(t + 0.8);
+
+        // Layer 2: Air Impact
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(150, t);
+            filter.Q.value = 1.0;
+
+            const noiseGain = this.ctx.createGain();
+            noiseGain.gain.setValueAtTime(0.8, t);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(this.masterGain);
+            noise.start(t); noise.stop(t + 0.4);
+        }
+    }
+
+    // =====================================================================
+    // VOID RIFT (S3) AUDIO
+    // =====================================================================
+
+    /**
+     * S3 Phase 1: The Rift Opens (Instant)
+     * "Tearing the fabric of space"
+     */
+    public playVoidOpen() {
+        console.log('[AUDIO DEBUG] playVoidOpen called, ctx:', !!this.ctx, 'masterGain:', !!this.masterGain);
+        if (!this.ctx || !this.masterGain) return;
+        const t = this.ctx.currentTime;
+
+        // 1. Tearing Noise (Filtered Pink Noise)
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(8000, t); // Start very high (thin)
+            filter.frequency.exponentialRampToValueAtTime(500, t + 0.4); // Sweep down (tearing open)
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.6, t);
+            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
+
+            // Stereo Widening (Optional simple delay trick)
+            const panner = this.ctx.createStereoPanner();
+            panner.pan.setValueAtTime(0, t);
+            // Randomly pan slightly to suggest location
+            panner.pan.value = (Math.random() * 2 - 1) * 0.3;
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(panner);
+            panner.connect(this.masterGain);
+            noise.start(t); noise.stop(t + 0.5);
+        }
+
+        // 2. Sharp "Crack" (Sine Sweep)
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(4000, t);
+        osc.frequency.exponentialRampToValueAtTime(100, t + 0.1); // Zip down
+
+        const oscGain = this.ctx.createGain();
+        oscGain.gain.setValueAtTime(0.3, t);
+        oscGain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+
+        osc.connect(oscGain);
+        oscGain.connect(this.masterGain);
+        osc.start(t); osc.stop(t + 0.1);
+    }
+
+    /**
+     * S3 Phase 2: The Hand Descends (Loop/Long)
+     * "Divine Pressure & Static"
+     */
+    public playVoidGrasp() {
+        if (!this.ctx || !this.masterGain) return;
+        const t = this.ctx.currentTime;
+        const duration = 1.2; // Typical flight time
+
+        // 1. Detuned Drone (Beating Effect)
+        // Oscillator A
+        const osc1 = this.ctx.createOscillator();
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(65, t); // Low C
+
+        // Oscillator B (Detuned)
+        const osc2 = this.ctx.createOscillator();
+        osc2.type = 'sawtooth';
+        osc2.frequency.setValueAtTime(70, t); // 5Hz difference = 5 beats/sec
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.4, t + 0.2); // Fade in
+        gain.gain.linearRampToValueAtTime(0, t + duration); // Fade out
+
+        // Lowpass to smooth the sawtooth
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 300;
+
+        osc1.connect(gain);
+        osc2.connect(filter); filter.connect(gain);
+        gain.connect(this.masterGain);
+
+        osc1.start(t); osc1.stop(t + duration);
+        osc2.start(t); osc2.stop(t + duration);
+    }
+
+    /**
+     * S3 Phase 3: The Impact (Celestial Gong)
+     * "Massive Bell/Gong resonance"
+     */
+    public playVoidImpact() {
+        console.log('[AUDIO DEBUG] playVoidImpact called, ctx:', !!this.ctx, 'masterGain:', !!this.masterGain);
+        if (!this.ctx || !this.masterGain) return;
+        const t = this.ctx.currentTime;
+
+        // 1. FM Gong Setup
+        const carrier = this.ctx.createOscillator();
+        const modulator = this.ctx.createOscillator();
+        const modGain = this.ctx.createGain();
+        const master = this.ctx.createGain();
+
+        // Ratios: C = Freq, M = Freq * Ratio
+        // Ratio 1:1.41 creates discordant metallic sounds
+        const freq = 150;
+        carrier.frequency.value = freq;
+        modulator.frequency.value = freq * 1.45; // slightly inharmonic
+
+        // Modulation Intensity Envelope
+        modGain.gain.setValueAtTime(800, t); // High modulation index (Crash)
+        modGain.gain.exponentialRampToValueAtTime(100, t + 2.0); // Ringing out
+
+        modulator.connect(modGain);
+        modGain.connect(carrier.frequency); // FM Synthesis
+
+        carrier.connect(master);
+        master.connect(this.masterGain);
+
+        // Amplitude Envelope (Long tail)
+        master.gain.setValueAtTime(0.8, t);
+        master.gain.exponentialRampToValueAtTime(0.01, t + 3.0); // 3s decay
+
+        carrier.start(t); carrier.stop(t + 3.0);
+        modulator.start(t); modulator.stop(t + 3.0);
+
+        // 2. Sub-Bass Thud (Physical Impact)
+        const sub = this.ctx.createOscillator();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(80, t);
+        sub.frequency.exponentialRampToValueAtTime(20, t + 0.5);
+
+        const subGain = this.ctx.createGain();
+        subGain.gain.setValueAtTime(1.0, t); // Heavy impact
+        subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+
+        sub.connect(subGain);
+        subGain.connect(this.masterGain);
+        sub.start(t); sub.stop(t + 0.5);
+    }
+
     playParry() {
         if (!this.ctx || this.isMuted) return;
         const t = this.ctx.currentTime;

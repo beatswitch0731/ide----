@@ -267,7 +267,24 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
     player.cooldowns[skill.id] = now + skill.cooldown;
 
     const mods = player.modifiers || {} as any;
-    let damageMult = 1 + (stats.level * 0.1) * (mods.damageMult || 1);
+    let modMult = (mods.damageMult || 1);
+
+    // NEW: Mantra Chanting (Passive)
+    if (mods.hasMantraChanting && player.stationaryTimer && player.stationaryTimer > 60) {
+        modMult += 0.5; // +50% Damage while channelled
+    }
+    // NEW: Five Elements Cycle
+    if (mods.hasFiveElements && player.fiveElementsPhase !== undefined) {
+        if (player.fiveElementsPhase === 0) modMult += 0.2; // Metal: Sharpness
+        if (player.fiveElementsPhase === 3) modMult += 0.3; // Fire: Explosion
+    }
+    // NEW: Soul Harvest (Passive)
+    if (mods.hasSoulHarvest && mods.soulCount) {
+        const soulBonus = Math.min(0.5, Math.floor(mods.soulCount / 10) * 0.01);
+        modMult += soulBonus;
+    }
+
+    let damageMult = (1 + (stats.level * 0.1)) * modMult;
     const rangeMult = mods.rangeMult || 1.0;
 
     const worldMouseX = (mouse.x / zoom) + camera.x;
@@ -521,12 +538,50 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
             delete player.cooldowns![skill.id];
 
         } else if (slotIndex === 2) { // X3: Starfall Void Seal (星落虚空印) - Redesigned
+            // MAGE EVO: Dimension Rift (Teleport Mode)
+            const existingRift = projectiles.find(p => p.projectileType === 'VOID_RIFT');
+            if (mods.hasDimensionRift && existingRift) {
+                const oldPos = { ...player.pos };
+                player.pos = { ...existingRift.pos };
+
+                // Spatial Slice (Line between old and new pos)
+                const dist = Math.hypot(player.pos.x - oldPos.x, player.pos.y - oldPos.y);
+                const angle = Math.atan2(player.pos.y - oldPos.y, player.pos.x - oldPos.x);
+
+                projectiles.push({
+                    id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_SLASH',
+                    pos: { x: (oldPos.x + player.pos.x) / 2, y: (oldPos.y + player.pos.y) / 2 },
+                    velocity: { x: 0, y: 0 },
+                    radius: dist / 2, // Covers the length
+                    color: '#c084fc',
+                    hp: 1, maxHp: 1,
+                    damage: baseStats.damage * 5.0 * damageMult,
+                    duration: 15,
+                    rotation: angle,
+                    piercing: true
+                });
+
+                // Performance & Visuals
+                addFloatingText("次元跃迁!", player.pos.x, player.pos.y - 80, '#c084fc', 2.0);
+                triggerShake(30, 15);
+                NewAudioManager.playSwordUnsheathe();
+
+                // Spawn particles at both ends
+                spawnParticle(particles, oldPos, '#c084fc', 10, 5);
+                spawnParticle(particles, player.pos, '#c084fc', 10, 5);
+
+                // Consume Rift
+                existingRift.duration = 0;
+                return;
+            }
+
             addFloatingText("星落虚空印!", player.pos.x, player.pos.y - 60, '#8b5cf6', 2.5);
             triggerShake(10, 30);
             const worldMouseX = (mouse.x / zoom) + camera.x;
             const worldMouseY = (mouse.y / zoom) + camera.y;
 
             // Spawn Void Rift entity
+            console.log('[COMBAT] Creating VOID_RIFT projectile at', worldMouseX, worldMouseY);
             projectiles.push({
                 id: `VOID_RIFT_${Math.random()}`, type: 'projectile', projectileType: 'VOID_RIFT',
                 pos: { x: worldMouseX, y: worldMouseY },
@@ -537,13 +592,14 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 duration: 300, // 5 seconds total
                 maxDuration: 300 // For phase calculation
             });
+            console.log('[COMBAT] projectiles.length after push:', projectiles.length);
             player.attackAnim = 40; // Visual Trigger
             player.attackAnim = 40; // Visual Trigger
 
         } else if (slotIndex === 3) { // X4: Chibaku Tensei (Ultimate)
             addFloatingText("地爆天星!!", player.pos.x, player.pos.y - 100, '#000000', 3.0);
             triggerShake(20, 180); // Long shake
-            audioManager.playChargeReady(); // Place holder sound
+            NewAudioManager.playChibakuTensei();
 
             const worldMouseX = (mouse.x / zoom) + camera.x;
             const worldMouseY = (mouse.y / zoom) + camera.y;
@@ -576,7 +632,21 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
 
     const baseStats = CLASS_STATS[characterClass];
     const mods = player.modifiers || {} as any;
-    const damageMult = (1 + (stats.level * 0.1)) * (mods.damageMult || 1);
+
+    let modMult = (mods.damageMult || 1);
+    // NEW: Mantra Buffs
+    if (mods.hasMantraChanting && player.stationaryTimer && player.stationaryTimer > 60) modMult += 0.5;
+    if (mods.hasFiveElements && player.fiveElementsPhase !== undefined) {
+        if (player.fiveElementsPhase === 0) modMult += 0.2;
+        if (player.fiveElementsPhase === 3) modMult += 0.3;
+    }
+    // NEW: Soul Harvest (Passive)
+    if (mods.hasSoulHarvest && mods.soulCount) {
+        const soulBonus = Math.min(0.5, Math.floor(mods.soulCount / 10) * 0.01);
+        modMult += soulBonus;
+    }
+
+    const damageMult = (1 + (stats.level * 0.1)) * modMult;
     const rangeMult = mods.rangeMult || 1.0;
     const now = Date.now();
 
@@ -647,7 +717,8 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
         if (targetPos) {
             addFloatingText("神罗天征!", player.pos.x, player.pos.y - 60, '#a855f7', 2.5);
             triggerShake(20, 20); // Heavy shake
-            audioManager.playShoot('MAGIC');
+            // audioManager.playShoot('MAGIC'); // Replaced with custom voice line
+            NewAudioManager.playShinraTensei();
 
             // Spawn Vortex at target
             projectiles.push({
@@ -655,7 +726,7 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
                 pos: { x: targetPos.x, y: targetPos.y }, velocity: { x: 0, y: 0 },
                 radius: 150 * rangeMult, color: '#a855f7',
                 hp: 999, maxHp: 999, damage: baseStats.damage * 2.0 * damageMult,
-                duration: 180, maxDuration: 180 // Extended to 3s for Gathering > Burst > Aftermath phases
+                duration: 150, maxDuration: 150 // Extended to 2.5s
             });
             player.attackAnim = 30; // Visual Trigger
 
@@ -758,16 +829,16 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
                     e.hitFlash = 15;
                     e.talismanStacks = 0;
 
-                    addFloatingText("啪塔", e.pos.x, e.pos.y - 40, '#fbbf24', 2.0);
+
                     particles.push({
                         id: Math.random().toString(), type: 'particle', particleType: 'LIGHT_PILLAR',
                         pos: { x: e.pos.x, y: e.pos.y }, velocity: { x: 0, y: 0 }, radius: 40, color: '#fbbf24', hp: 0, maxHp: 0, duration: 40
                     });
                     spawnParticle(particles, e.pos, '#000000', 10, 5);
                 });
-                addFloatingText("雷光符·满蓄", player.pos.x, player.pos.y - 50, '#fbbf24', 2.0);
+                // Clean visuals: No text here
             } else {
-                addFloatingText("释放", player.pos.x, player.pos.y - 50, '#9ca3af', 1.0);
+                // Clean visuals: No text here
             }
             return;
         }

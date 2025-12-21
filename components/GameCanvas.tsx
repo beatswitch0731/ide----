@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_PALETTES, SPRITE_PALETTES, ALL_UPGRADES, IAIDO_CHARGE_FRAMES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS } from '../constants';
+import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_PALETTES, SPRITE_PALETTES, ALL_UPGRADES, IAIDO_CHARGE_FRAMES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '../constants';
 import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, BuildingType, ElementalType, BossTriggerState } from '../types';
 import { Settings } from 'lucide-react';
 import SettingsPanel from './game/SettingsPanel';
@@ -97,6 +97,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const [shuffleMode, setShuffleMode] = useState(false);
     const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
     const [localTrackName, setLocalTrackName] = useState('无歌曲');
+    const [internalBgmStyle, setInternalBgmStyle] = useState<'SPIRIT' | 'SUNFLOWER' | 'TIANYA' | 'COMFORTABLE'>('SPIRIT');
 
     // Tutorial state - check localStorage if user has seen it
     const [showTutorial, setShowTutorial] = useState<boolean>(() => {
@@ -114,6 +115,22 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             return () => clearTimeout(timer);
         }
     }, [showProTips]);
+
+    // NEW: Effect to switch internal BGM style
+    useEffect(() => {
+        if (bgmSource === 'INTERNAL') {
+            NewAudioManager.stopBGM();
+            if (internalBgmStyle === 'SPIRIT') {
+                NewAudioManager.startSpiritOfSwordBGM();
+            } else if (internalBgmStyle === 'SUNFLOWER') {
+                NewAudioManager.startSunflowerBGM();
+            } else if (internalBgmStyle === 'TIANYA') {
+                NewAudioManager.startTianYaBGM();
+            } else {
+                NewAudioManager.startComfortableBGM();
+            }
+        }
+    }, [bgmSource, internalBgmStyle]);
 
     // Transition State
     const [transition, setTransition] = useState<{ active: boolean, opacity: number, text: string }>({ active: false, opacity: 0, text: '' });
@@ -163,6 +180,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     // Loop State
     const cameraRef = useRef<Vector2>({ x: 0, y: 0 });
     const shakeRef = useRef<number>(0);
+    const flashRef = useRef<number>(0); // NEW: Full screen flash for impact frames
     const lastTimeRef = useRef<number>(Date.now());
     const passiveXpTimerRef = useRef<number>(0);
     const lastShotTimeRef = useRef<number>(0);
@@ -217,8 +235,14 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         textsRef.current.push({ id: nextId(), text, x, y, color, life: 90, maxLife: 90, velocity: { x: (Math.random() - 0.5) * 1, y: -1.5 - Math.random() * scale } });
     };
     const triggerShake = (intensity: number, duration: number) => { shakeRef.current = Math.max(shakeRef.current, intensity); };
+    const triggerFlash = (intensity: number) => { flashRef.current = Math.max(flashRef.current, intensity); };
 
     const spawnDeathParticles = (pos: Vector2, color: string, radius: number, isBoss: boolean = false) => {
+        // PERFORMANCE: Limit particle count
+        const MAX_PARTICLES = 200;
+        if (particlesRef.current.length >= MAX_PARTICLES) {
+            particlesRef.current.splice(0, particlesRef.current.length - MAX_PARTICLES + 10); // Remove oldest
+        }
         particlesRef.current.push({
             id: nextId(), type: 'particle', particleType: 'SHOCKWAVE',
             pos: { ...pos }, velocity: { x: 0, y: 0 }, radius: 1, color: color, hp: 0, maxHp: 0, duration: isBoss ? 40 : 20, maxDuration: isBoss ? 40 : 20
@@ -241,6 +265,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     const spawnParticle = (pos: Vector2, color: string, count: number, speed: number, size: number = 3) => {
+        // PERFORMANCE: Limit particle count
+        const MAX_PARTICLES = 200;
+        if (particlesRef.current.length >= MAX_PARTICLES) {
+            particlesRef.current.splice(0, particlesRef.current.length - MAX_PARTICLES + 10);
+        }
         for (let i = 0; i < count; i++) { const angle = Math.random() * Math.PI * 2; const vel = Math.random() * speed; particlesRef.current.push({ id: nextId(), type: 'particle', pos: { ...pos }, velocity: { x: Math.cos(angle) * vel, y: Math.sin(angle) * vel }, radius: Math.random() * size + 1, color: color, hp: 0, maxHp: 0, duration: 20 + Math.random() * 20, maxDuration: 40 }); }
     };
 
@@ -587,9 +616,40 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         if (newLevel % 2 === 0) {
             const currentUpgrades = p.upgradeCounts || {};
             let availableEvolutions: Upgrade[] = [];
-            if (characterClass === CharacterClass.GUNNER) availableEvolutions = GUNNER_EVOLUTIONS.filter(u => !currentUpgrades[u.id]);
-            else if (characterClass === CharacterClass.SAMURAI) availableEvolutions = SAMURAI_EVOLUTIONS.filter(u => !currentUpgrades[u.id]);
-            if (availableEvolutions.length > 0) { setEvolutionOptions(availableEvolutions); return; }
+
+            if (characterClass === CharacterClass.GUNNER) {
+                availableEvolutions = GUNNER_EVOLUTIONS.filter(u => !currentUpgrades[u.id]);
+            }
+            else if (characterClass === CharacterClass.SAMURAI) {
+                availableEvolutions = SAMURAI_EVOLUTIONS.filter(u => !currentUpgrades[u.id]);
+            }
+            else if (characterClass === CharacterClass.MAGE) {
+                // Mage uses skill-specific branching: level 2=S1, 4=S2, 6=S3, 8=S4, 10=Passive
+                const skillSlotOrder = [0, 1, 2, 3, 4]; // S1, S2, S3, S4, Passive
+                const evolutionIndex = Math.floor((newLevel - 2) / 2); // 0, 1, 2, 3, 4
+
+                if (evolutionIndex < skillSlotOrder.length) {
+                    const targetSlot = skillSlotOrder[evolutionIndex];
+                    // Find the 2 evolutions for this skill slot that haven't been picked
+                    const slotEvolutions = MAGE_EVOLUTIONS.filter(u =>
+                        u.skillSlot === targetSlot && !currentUpgrades[u.id]
+                    );
+
+                    // Check if player already has an evolution for this slot
+                    const hasSlotEvolution = MAGE_EVOLUTIONS.some(u =>
+                        u.skillSlot === targetSlot && currentUpgrades[u.id]
+                    );
+
+                    if (!hasSlotEvolution && slotEvolutions.length > 0) {
+                        availableEvolutions = slotEvolutions;
+                    }
+                }
+            }
+
+            if (availableEvolutions.length > 0) {
+                setEvolutionOptions(availableEvolutions);
+                return;
+            }
         }
         statsRef.current.isPaused = false;
     };
@@ -718,6 +778,14 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         const gameLoop = () => {
             const now = Date.now();
 
+            // PERFORMANCE: Limit projectile count to prevent frame drops
+            const MAX_PROJECTILES = 100;
+            if (projectilesRef.current.length > MAX_PROJECTILES) {
+                // Remove oldest non-tracking projectiles first
+                const excess = projectilesRef.current.length - MAX_PROJECTILES;
+                projectilesRef.current.splice(0, excess);
+            }
+
             // NEW BOSS SYSTEM: Check prop activation (50 kills)
             if (!statsRef.current.isPaused && !statsRef.current.isGameOver) {
                 const bossState = bossManagerStateRef.current;
@@ -774,7 +842,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             passiveXpTimerRef.current += rawDelta; if (passiveXpTimerRef.current >= 1000) { statsRef.current.xp += 1; passiveXpTimerRef.current = 0; const player = playerRef.current; const stats = CLASS_STATS[characterClass]; const mods = player.modifiers || { damageMult: 1 }; const dmgMult = (1 + (statsRef.current.level * 0.1)) * mods.damageMult; statsRef.current.currentDamage = stats.damage * dmgMult; }
             timeRef.current += timeScale; const currentPalette = MAP_PALETTES[statsRef.current.currentMapType][statsRef.current.weather];
-            if (shakeRef.current > 0) shakeRef.current *= Math.pow(0.9, timeScale); const shakeX = (Math.random() - 0.5) * shakeRef.current; const shakeY = (Math.random() - 0.5) * shakeRef.current;
+            if (shakeRef.current > 0) shakeRef.current *= Math.pow(0.9, timeScale);
+            if (flashRef.current > 0) flashRef.current -= 0.1 * timeScale; // Faster fade for impact frames
+            const shakeX = (Math.random() - 0.5) * shakeRef.current;
+            const shakeY = (Math.random() - 0.5) * shakeRef.current;
 
             spatialHashRef.current.clear(); for (const enemy of enemiesRef.current) { spatialHashRef.current.insert(enemy); }
 
@@ -964,6 +1035,74 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }
                 }
             }
+
+            // NEW: Mantra Chanting (Passive for Mage)
+            if (characterClass === CharacterClass.MAGE && player.modifiers?.hasMantraChanting) {
+                const isMoving = Math.abs(player.velocity.x) > 0.1 || Math.abs(player.velocity.y) > 0.1;
+
+                if (!isMoving) {
+                    player.stationaryTimer = (player.stationaryTimer || 0) + timeScale;
+
+                    // Visual Channeling Effect
+                    if (Math.floor(timeRef.current) % 10 === 0) {
+                        spawnParticle({ x: player.pos.x, y: player.pos.y }, '#fbbf24', 2, 2);
+                    }
+
+                    // Apply Buff every 1s stationary (60 frames)
+                    if (player.stationaryTimer > 60) {
+                        // Max 50 stacks? Implicitly bounded by how long you can stand vs damage
+                        // We probably want to set a transient damage multiplier here or in fireWeapon
+                        // For now, let's add a visual indicator
+                        if (Math.floor(timeRef.current) % 60 === 0) {
+                            addFloatingText("▲ 颂念中", player.pos.x, player.pos.y - 60, '#fbbf24', 1.0);
+                        }
+
+                        // Note: Actual damage calculation in CombatSystem should check stationaryTimer
+                        // We might need to inject this into modifiers temporarily or handle it in damage Calc
+                        // Just setting a "chanting" flag on modifiers might be unsafe if it persists.
+                        // But we can use player.stationaryTimer directly in damage calc.
+                    }
+                } else {
+                    player.stationaryTimer = 0;
+                }
+            }
+
+            // NEW: Five Elements Cycle (Passive for Mage)
+            if (characterClass === CharacterClass.MAGE && player.modifiers?.hasFiveElements) {
+                player.fiveElementsTimer = (player.fiveElementsTimer || 0) + timeScale;
+                const CYCLE_DURATION = 300; // 5 Seconds
+
+                if (player.fiveElementsPhase === undefined) player.fiveElementsPhase = 0;
+
+                if (player.fiveElementsTimer > CYCLE_DURATION) {
+                    player.fiveElementsTimer = 0;
+                    player.fiveElementsPhase = (player.fiveElementsPhase + 1) % 5;
+
+                    const phases = ['金 · 锐', '木 · 生', '水 · 灵', '火 · 爆', '土 · 御']; // Metal, Wood, Water, Fire, Earth
+                    const colors = ['#facc15', '#22c55e', '#3b82f6', '#ef4444', '#d97706']; // yellow, green, blue, red, orange(earthish)
+                    const pName = phases[player.fiveElementsPhase];
+                    const pColor = colors[player.fiveElementsPhase];
+
+                    addFloatingText(pName, player.pos.x, player.pos.y - 80, pColor, 1.5);
+                    spawnParticle(player.pos, pColor, 15, 4);
+                    // Sound?
+                }
+
+                // Passive Effects handling (Per Frame or Tick)
+                // WOOD (Phase 1): Regen
+                if (player.fiveElementsPhase === 1) {
+                    if (Math.floor(timeRef.current) % 60 === 0 && player.hp < player.maxHp) {
+                        player.hp = Math.min(player.maxHp, player.hp + 1); // 1 HP/sec
+                        statsRef.current.playerHp = player.hp;
+                        addFloatingText("+1", player.pos.x + 20, player.pos.y - 20, '#22c55e', 0.8);
+                    }
+                }
+
+                // NEW: Chaos Barrier Cooldown
+                if (player.modifiers?.hasChaosBarrier && player.modifiers.chaosBarrierCooldown && player.modifiers.chaosBarrierCooldown > 0) {
+                    player.modifiers.chaosBarrierCooldown -= timeScale;
+                }
+            }
             if (player.chargeTimer && player.chargeTimer > 0) { player.chargeTimer -= timeScale; if (player.chargeTimer <= 0) { const damageMult = 1 + (statsRef.current.level * 0.1); const angle = Math.atan2(mouseRef.current.y + cameraRef.current.y - player.pos.y, mouseRef.current.x + cameraRef.current.x - player.pos.x); projectilesRef.current.push({ id: nextId(), type: 'projectile', projectileType: 'DRAGON', owner: 'player', pos: { ...player.pos }, velocity: { x: Math.cos(angle) * 3, y: Math.sin(angle) * 3 }, radius: 200, color: '#10b981', hp: 999, maxHp: 999, damage: 300 * damageMult * 2.0, duration: 600 }); triggerShake(60, 60); } }
 
             PhysicsSystem.updatePlayerMovement(player, keysRef, mouseRef, cameraRef, mapRef.current, statsRef.current.currentMapType, decorationsRef.current, null, puddlesRef.current, ripplesRef.current, timeRef.current, playerTimeScale, projectilesRef.current, audioManager, CLASS_STATS[characterClass]);
@@ -975,7 +1114,23 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 // Visuals (Throttled for performance)
                 if (Math.floor(timeRef.current) % 3 === 0) {
                     if (characterClass === CharacterClass.GUNNER) { particlesRef.current.push({ id: nextId(), type: 'player', pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: player.radius, color: '#fff', hp: 0, maxHp: 0, duration: 12, alpha: 0.3, facing: player.facing, attackAnim: player.attackAnim }); spawnParticle({ x: player.pos.x, y: player.pos.y + 10 }, '#d6d3d1', 2, 1, 3); }
-                    else if (characterClass === CharacterClass.MAGE) { particlesRef.current.push({ id: nextId(), type: 'player', pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: player.radius, color: '#a855f7', hp: 0, maxHp: 0, duration: 12, alpha: 0.4, facing: player.facing }); }
+                    else if (characterClass === CharacterClass.MAGE) {
+                        particlesRef.current.push({ id: nextId(), type: 'player', pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: player.radius, color: '#a855f7', hp: 0, maxHp: 0, duration: 12, alpha: 0.4, facing: player.facing });
+
+                        // NEW: Void Walker (Dash leaves Black Hole)
+                        if (player.modifiers?.voidWalker) {
+                            // Rate limit black hole spawn to once per dash effectively (or throttle)
+                            if (Math.random() < 0.2) { // Only 1-2 per dash
+                                projectilesRef.current.push({
+                                    id: `VOID_STEP_${nextId()}`, type: 'projectile', projectileType: 'GRAVITY_VORTEX', // Reuse vortex
+                                    pos: { ...player.pos }, velocity: { x: 0, y: 0 },
+                                    radius: 80, color: '#1e293b',
+                                    hp: 1, maxHp: 1, damage: statsRef.current.currentDamage * 0.5,
+                                    duration: 60 // 1s Duration
+                                });
+                            }
+                        }
+                    }
                     else { particlesRef.current.push({ id: nextId(), type: 'particle', pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 20, color: '#fff', hp: 0, maxHp: 0, duration: 15, alpha: 0.5, particleType: 'SLASH' }); }
                 }
 
@@ -1014,6 +1169,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             for (let i = projectilesRef.current.length - 1; i >= 0; i--) {
                 const p = projectilesRef.current[i];
+                // PERFORMANCE: Removed debug console.log
                 p.pos.x += p.velocity.x * timeScale; p.pos.y += p.velocity.y * timeScale;
 
                 // --- INK DOMAIN PROCESSING ---
@@ -1064,7 +1220,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 // OLD BOSS TRIGGER: Removed - now using E key interaction with bossManager
 
 
-                if (p.damage && p.damage > 0 && p.owner !== 'enemy') {
+                // Skip prop collision for area-effect skills
+                const isAreaSkill = p.projectileType === 'VOID_RIFT' || p.projectileType === 'CHIBAKU_CORE' || p.projectileType === 'NEBULA_FIELD' || p.projectileType === 'GRAVITY_WELL' || p.projectileType === 'GRAVITY_VORTEX';
+                if (p.damage && p.damage > 0 && p.owner !== 'enemy' && !isAreaSkill) {
                     for (let k = propsRef.current.length - 1; k >= 0; k--) {
                         const prop = propsRef.current[k];
 
@@ -1138,6 +1296,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 if (p.owner === 'enemy') {
+                    if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] ERROR: VOID_RIFT in enemy owner block!');
                     if (p.duration) {
                         p.duration -= timeScale;
                         if (p.duration <= 0) {
@@ -1194,44 +1353,141 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 // --- TAOIST SKILL LOGIC ---
+                if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] Checkpoint 3: Before TAOIST skills');
 
-                // S2: GRAVITY VORTEX (Suction + Tick Damage)
+                // S2: GRAVITY VORTEX (Cinematic Upgrade: Gathering -> Burst -> Aftermath)
                 if (p.projectileType === 'GRAVITY_VORTEX') {
+                    if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] ERROR: VOID_RIFT in GRAVITY_VORTEX block!');
                     p.duration! -= timeScale;
                     if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
 
-                    const suctionRange = p.radius + 100;
-                    const nearby = spatialHashRef.current.query(p.pos, suctionRange);
+                    const maxDur = p.maxDuration || 180;
+                    const lifeT = 1 - (p.duration / maxDur);
 
-                    for (const e of nearby) {
-                        if (!e || e.deathTimer) continue;
-                        const dx = p.pos.x - e.pos.x;
-                        const dy = p.pos.y - e.pos.y;
-                        const dist = Math.hypot(dx, dy);
+                    // Cinematic Phases
+                    const T_GATHER = 0.76; // Extended suction to ~1.9s
+                    const T_BURST = 0.80; // Burst triggers at 1.9s+
 
-                        if (dist < suctionRange && dist > 10) {
-                            const pullStrength = 1.2 * timeScale; // Stronger pull
-                            e.velocity.x += (dx / dist) * pullStrength;
-                            e.velocity.y += (dy / dist) * pullStrength;
+                    // AUDIO TRIGGERS
+                    // 1. Start Gathering Sound (Only once)
+                    if (!p.hasPlayedGather) {
+                        audioManager.playShenraGather();
+                        p.hasPlayedGather = true;
+                    }
+
+                    // 2. Burst Sound (At transition)
+                    if (lifeT >= T_GATHER && !p.hasPlayedBurst) {
+                        audioManager.playShenraPing(); // The brief silence/ping
+                        setTimeout(() => audioManager.playShenraBurst(), 100); // The Boom (delayed slightly for impact)
+                        p.hasPlayedBurst = true;
+                    }
+
+                    // 1. GATHERING PHASE (Suction & Tick Damage)
+                    if (lifeT < T_GATHER) {
+                        const suctionRange = p.radius + 150;
+                        const nearby = spatialHashRef.current.query(p.pos, suctionRange);
+
+                        // Scale pull strength with implosion (stronger at the end of gather)
+                        const pullBase = 1.5 + (lifeT / T_GATHER) * 2.0;
+
+                        for (const e of nearby) {
+                            if (!e || e.deathTimer) continue;
+                            const dx = p.pos.x - e.pos.x;
+                            const dy = p.pos.y - e.pos.y;
+                            const dist = Math.hypot(dx, dy);
+
+                            if (dist < suctionRange && dist > 10) {
+                                const pullStrength = pullBase * timeScale;
+                                e.velocity.x += (dx / dist) * pullStrength;
+                                e.velocity.y += (dy / dist) * pullStrength;
+                            }
+
+                            if (dist < p.radius) {
+                                // High-frequency minor tick damage
+                                if (Math.floor(timeRef.current) % 15 === 0) {
+                                    const tickDmg = (p.damage || 50) * 0.1;
+                                    e.hp -= tickDmg;
+                                    e.hitFlash = 3;
+                                }
+
+                                // EVO: Gravity Crush
+                                if (player.modifiers?.hasGravityCrush && dist < p.radius * 0.2) {
+                                    e.hp -= (p.damage || 50) * 0.05 * timeScale;
+                                    e.hitFlash = 5;
+                                }
+                            }
                         }
 
-                        if (dist < p.radius) {
-                            // Tick Damage 
-                            if (Math.floor(timeRef.current) % 10 === 0) {
-                                const dmg = p.damage || 10;
-                                e.hp -= dmg;
-                                e.hitFlash = 5;
-                                addFloatingText(dmg.toFixed(0), e.pos.x, e.pos.y - 20, '#000000', 0.8);
+                        // EVO: Void Reflection (Projectiles)
+                        if (player.modifiers?.hasVoidReflection) {
+                            for (let j = projectilesRef.current.length - 1; j >= 0; j--) {
+                                const proj = projectilesRef.current[j];
+                                if (proj.owner === 'enemy' && Math.hypot(proj.pos.x - p.pos.x, proj.pos.y - p.pos.y) < p.radius) {
+                                    proj.owner = 'player';
+                                    proj.color = '#c084fc';
+                                    proj.damage = (proj.damage || 10) * 1.5;
+                                    const angle = Math.random() * Math.PI * 2;
+                                    proj.velocity = { x: Math.cos(angle) * 15, y: Math.sin(angle) * 15 };
+                                }
                             }
                         }
                     }
+                    // 2. BURST PHASE (Trigger exactly once)
+                    else if (lifeT < T_BURST && !p.hasImpacted) {
+                        p.hasImpacted = true; // One-time flag
+                        triggerShake(50, 40); // Increased for "Pain" style
+                        triggerFlash(1.0); // Full screen impact frame
+                        audioManager.playExplosion();
+
+                        const burstRadius = p.radius * 1.8;
+                        const nearby = spatialHashRef.current.query(p.pos, burstRadius);
+                        for (const e of nearby) {
+                            if (!e || e.deathTimer) continue;
+                            const dist = Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y);
+                            if (dist < burstRadius) {
+                                const finalDmg = (p.damage || 50) * 1.5;
+                                e.hp -= finalDmg;
+                                e.hitFlash = 15;
+                                addFloatingText(Math.floor(finalDmg).toString(), e.pos.x, e.pos.y - 40, '#a855f7', 1.5);
+
+                                // Strong Repulsion
+                                const angle = Math.atan2(e.pos.y - p.pos.y, e.pos.x - p.pos.x);
+                                e.velocity.x += Math.cos(angle) * 20;
+                                e.velocity.y += Math.sin(angle) * 20;
+                            }
+                        }
+                    }
+
                     continue;
                 }
 
                 // S3: VOID RIFT (Zone Damage + Slow)
                 if (p.projectileType === 'VOID_RIFT') {
+                    // Audio Init (Play Tearing + Drone on first frame)
+                    if (!p.hasPlayedInit) {
+                        audioManager.playVoidOpen();  // Phase 1: Tear
+                        audioManager.playVoidGrasp(); // Phase 2: Drone
+                        p.hasPlayedInit = true;
+                    }
+
                     p.duration! -= timeScale;
-                    if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
+                    if (p.duration <= 0) {
+                        audioManager.playVoidImpact(); // Phase 3: Celestial Gong
+                        projectilesRef.current.splice(i, 1);
+                        continue;
+                    }
+
+                    // EVO: Void Gate (Summon Swords)
+                    if (player.modifiers?.hasVoidGate && Math.floor(timeRef.current) % 40 === 0) {
+                        projectilesRef.current.push({
+                            id: nextId(), type: 'projectile', projectileType: 'VOID_SPIRIT_SWORD',
+                            pos: { ...p.pos }, velocity: { x: (Math.random() - 0.5) * 10, y: (Math.random() - 0.5) * 10 },
+                            radius: 15, color: '#a855f7', hp: 999, maxHp: 999,
+                            damage: statsRef.current.currentDamage * 1.5, duration: 120,
+                            piercing: true, homing: true, turnRate: 0.15
+                        });
+                        NewAudioManager.playFlyingSwordAttack();
+                    }
 
                     const nearby = spatialHashRef.current.query(p.pos, p.radius);
                     for (const e of nearby) {
@@ -1336,6 +1592,34 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
                         // END CORE IMMEDIATELY (No visual aftermath crater anymore)
                         p.duration = 0;
+
+                        // NEW: Nebula Genesis (Spawn Field on Explosion)
+                        if (player.modifiers?.hasNebulaField) {
+                            projectilesRef.current.push({
+                                id: `NEBULA_${nextId()}`, type: 'projectile', projectileType: 'NEBULA_FIELD',
+                                pos: { ...p.pos }, velocity: { x: 0, y: 0 },
+                                radius: 350, // Large area
+                                color: '#4c1d95',
+                                hp: 1, maxHp: 1, damage: statsRef.current.currentDamage * 0.5, // DOT damage
+                                duration: 900, // 15 Seconds
+                                maxDuration: 900
+                            });
+                            addFloatingText("星云创生", p.pos.x, p.pos.y - 100, '#818cf8', 3.0);
+                        }
+
+                        // NEW: Celestial Wrath (Meteor Shower)
+                        if (player.modifiers?.hasCelestialWrath) {
+                            projectilesRef.current.push({
+                                id: `METEOR_STORM_${nextId()}`, type: 'projectile', projectileType: 'METEOR_STORM',
+                                pos: { ...p.pos }, velocity: { x: 0, y: 0 },
+                                radius: 300, color: '#ef4444',
+                                hp: 1, maxHp: 1, damage: statsRef.current.currentDamage * 0.8,
+                                duration: 180, // 3 seconds
+                                maxDuration: 180
+                            });
+                            addFloatingText("天罚陨石雨!", p.pos.x, p.pos.y - 130, '#ef4444', 2.5);
+                            NewAudioManager.playThunder();
+                        }
                     }
 
                     // Remove when done (Aftermath ended)
@@ -1385,6 +1669,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 if (p.projectileType === 'SPIRIT_SWORD') {
+                    if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] ERROR: VOID_RIFT in SPIRIT_SWORD block!');
                     const isSamuraiIaido = characterClass === CharacterClass.SAMURAI && player.isIaidoCharged;
                     if (!isSamuraiIaido) { p.duration! -= timeScale; if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); continue; } }
 
@@ -1501,6 +1786,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 if (p.projectileType === 'SLASH_WAVE' || p.projectileType === 'VOID_SLASH') {
+                    if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] ERROR: VOID_RIFT in SLASH_WAVE block!');
                     p.duration! -= timeScale;
                     if (p.projectileType === 'VOID_SLASH') { p.radius *= 1.02; }
                     else { p.radius *= Math.pow(1.02, timeScale); const friction = Math.pow(0.95, timeScale); p.velocity.x *= friction; p.velocity.y *= friction; }
@@ -1683,8 +1969,56 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                             // Stack talisman logic
                             e.talismanStacks = (e.talismanStacks || 0) + 1;
                             e.hitFlash = 8;
-                            // Visual feedback only (Particles), no text
+                            // Visual feedback (Particles)
                             spawnParticle(e.pos, '#fbbf24', 5, 3);
+
+                            // NEW: Nine-Characters Seal Logic (9 Stacks = Detonate)
+                            if (player.modifiers?.hasSealingArray && e.talismanStacks >= 9) {
+                                e.talismanStacks = 0; // Reset
+                                const sealDmg = (CLASS_STATS[CharacterClass.MAGE].damage) * 8.0 * ((1 + (statsRef.current.level * 0.1)) * (player.modifiers.damageMult || 1));
+                                e.hp -= sealDmg;
+                                e.stunTimer = 60; // 1s Stun
+                                e.hitFlash = 30;
+                                addFloatingText("九字真言·雷罚!", e.pos.x, e.pos.y - 80, '#f59e0b', 2.0);
+                                NewAudioManager.playThunder();
+                                triggerShake(15, 15);
+                                // Lightning Visual
+                                projectilesRef.current.push({
+                                    id: `LIGHTNING_${nextId()}`, type: 'projectile', projectileType: 'LIGHTNING_STRIKE',
+                                    pos: { ...e.pos }, velocity: { x: 0, y: 0 }, radius: 60, color: '#f59e0b', hp: 1, maxHp: 1, damage: 0, duration: 15
+                                });
+                            }
+
+                            // NEW: Talisman Storm (Chain Lightning on Detonate)
+                            if (player.modifiers?.hasTalismanStorm && e.talismanStacks && e.talismanStacks > 0) {
+                                // Find up to 3 nearby enemies for chain
+                                const chainTargets: Entity[] = [];
+                                enemiesRef.current.forEach(other => {
+                                    if (other.id === e.id || other.deathTimer) return;
+                                    const d = Math.hypot(other.pos.x - e.pos.x, other.pos.y - e.pos.y);
+                                    if (d < 200 && chainTargets.length < 3) {
+                                        chainTargets.push(other);
+                                    }
+                                });
+
+                                if (chainTargets.length > 0) {
+                                    const chainDmg = p.damage! * 0.5;
+                                    chainTargets.forEach(ct => {
+                                        ct.hp -= chainDmg;
+                                        ct.hitFlash = 15;
+                                        addFloatingText(chainDmg.toFixed(0), ct.pos.x, ct.pos.y, '#a855f7', 0.8);
+                                        // Chain Lightning Visual
+                                        projectilesRef.current.push({
+                                            id: `CHAIN_BOLT_${nextId()}`, type: 'projectile', projectileType: 'CHAIN_LIGHTNING',
+                                            pos: { ...e.pos }, velocity: { x: 0, y: 0 },
+                                            targetPos: { ...ct.pos },
+                                            radius: 5, color: '#c084fc', hp: 1, maxHp: 1, damage: 0, duration: 8
+                                        });
+                                    });
+                                    spawnParticle(e.pos, '#c084fc', 8, 5);
+                                }
+                            }
+
                             projectilesRef.current.splice(i, 1);
                             break;
                         }
@@ -1699,13 +2033,22 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     continue;
                 }
                 // NEW: VOID_RIFT (Xuanmen S3 - Dimensional Tear)
+                if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] Checkpoint 4: About to enter VOID_RIFT handler!');
                 else if (p.projectileType === 'VOID_RIFT') {
+                    // Audio Init (Play Tearing + Drone on first frame)
+                    console.log('[VOID_RIFT] Checking hasPlayedInit:', p.hasPlayedInit);
+                    if (!p.hasPlayedInit) {
+                        console.log('[VOID_RIFT] Playing audio init!');
+                        audioManager.playVoidOpen();  // Phase 1: Tear
+                        audioManager.playVoidGrasp(); // Phase 2: Drone
+                        p.hasPlayedInit = true;
+                    }
                     p.duration! -= timeScale;
 
                     if (p.duration! <= 0) {
                         // Final Collapse Damage
                         projectilesRef.current.splice(i, 1);
-                        audioManager.playExplosion();
+                        audioManager.playVoidImpact(); // Phase 3: Celestial Gong
                         triggerShake(20, 20);
 
                         // Spawn Explosion Visual
@@ -1740,43 +2083,185 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                             }
                         });
                     }
-                    continue;
-                }
-                // NEW: GRAVITY_VORTEX (Xuanmen S2 - Pull enemies to target location)
-                else if (p.projectileType === 'GRAVITY_VORTEX') {
-                    p.duration! -= timeScale;
-                    if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
 
-                    // Pull enemies towards center
-                    const pullRadius = p.radius * 1.2;
-                    const nearby = spatialHashRef.current.query(p.pos, pullRadius);
-                    for (const e of nearby) {
-                        if (e.deathTimer) continue;
-                        const dx = p.pos.x - e.pos.x;
-                        const dy = p.pos.y - e.pos.y;
-                        const dist = Math.hypot(dx, dy);
-                        if (dist < pullRadius && dist > 10) {
-                            const pullStrength = 3.5 * timeScale; // Strong pull
-                            e.velocity.x += (dx / dist) * pullStrength;
-                            e.velocity.y += (dy / dist) * pullStrength;
-                        }
-                        // Damage enemies in core
-                        if (dist < p.radius * 0.4) {
-                            if (Math.random() > 0.8) { // Tick damage
-                                const tickDamage = p.damage! * 0.1; // 10% of skill damage per tick
-                                e.hp -= tickDamage;
-                                e.hitFlash = 5;
-                                if (e.hp <= 0 && !e.deathTimer) {
-                                    e.deathTimer = 1;
-                                    statsRef.current.enemiesKilled++;
-                                    audioManager.playExplosion();
-                                }
-                            }
+                    // NEW: Void Gate (Spawn Spirit Swords)
+                    if (player.modifiers?.hasVoidGate) {
+                        // Approx every 0.3s (at 60fps, 0.05 chance is ~3/sec)
+                        if (Math.random() < 0.05) {
+                            const angle = Math.random() * Math.PI * 2;
+                            // Spawn sword launching out
+                            projectilesRef.current.push({
+                                id: nextId(), type: 'projectile', projectileType: 'VOID_SPIRIT_SWORD',
+                                pos: { x: p.pos.x, y: p.pos.y },
+                                velocity: { x: Math.cos(angle) * 12, y: Math.sin(angle) * 12 },
+                                radius: 10, color: '#c084fc',
+                                hp: 1, maxHp: 1, damage: p.damage! * 0.4,
+                                duration: 120,
+                                swordState: 'ATTACKING', // Auto-seek behavior
+                                targetEntityId: enemiesRef.current.length > 0 ? enemiesRef.current[Math.floor(Math.random() * enemiesRef.current.length)].id : undefined,
+                                element: 'METAL' // Visual style
+                            });
+                            NewAudioManager.playSwordUnsheathe();
                         }
                     }
                     continue;
                 }
+
                 // NEW: CHIBAKU_CORE (Xuanmen S4 - Ultimate Planetary Devastation)
+                else if (p.projectileType === 'VOID_SPIRIT_SWORD') {
+                    p.duration! -= timeScale;
+                    if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
+
+                    // Homing Logic - PERFORMANCE: Use spatial hash instead of full enemy list
+                    let target = enemiesRef.current.find(e => e.id === p.targetEntityId && !e.deathTimer);
+                    if (!target) {
+                        let minDist = 800;
+                        // Query only nearby enemies using spatial hash
+                        const nearbyEnemies = spatialHashRef.current.query(p.pos, 800);
+                        for (const e of nearbyEnemies) {
+                            if (e.deathTimer) continue;
+                            const d = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                            if (d < minDist) { minDist = d; target = e; p.targetEntityId = e.id; }
+                        }
+                    }
+
+                    if (target) {
+                        const dx = target.pos.x - p.pos.x;
+                        const dy = target.pos.y - p.pos.y;
+                        const targetAngle = Math.atan2(dy, dx);
+
+                        // Add steering force
+                        p.velocity.x += Math.cos(targetAngle) * 1.5 * timeScale;
+                        p.velocity.y += Math.sin(targetAngle) * 1.5 * timeScale;
+                    }
+
+                    // Cap Speed
+                    const speed = Math.hypot(p.velocity.x, p.velocity.y);
+                    const maxSpeed = 18;
+                    if (speed > maxSpeed) {
+                        p.velocity.x = (p.velocity.x / speed) * maxSpeed;
+                        p.velocity.y = (p.velocity.y / speed) * maxSpeed;
+                    }
+
+                    p.pos.x += p.velocity.x * timeScale;
+                    p.pos.y += p.velocity.y * timeScale;
+
+                    // Collision
+                    const nearby = spatialHashRef.current.query(p.pos, p.radius + 20);
+                    for (const e of nearby) {
+                        if (e.deathTimer) continue;
+                        if (Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < p.radius + e.radius) {
+                            e.hp -= p.damage!;
+                            e.hitFlash = 10;
+                            spawnParticle(e.pos, '#c084fc', 5, 5);
+                            NewAudioManager.playPaperHit();
+                            projectilesRef.current.splice(i, 1);
+                            break;
+                        }
+                    }
+                    continue;
+                }
+                // NEW: NEBULA_FIELD (Xuanmen S4 Evo)
+                else if (p.projectileType === 'NEBULA_FIELD') {
+                    p.duration! -= timeScale;
+                    if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
+
+                    // Visuals
+                    if (Math.random() > 0.8) {
+                        spawnParticle({ x: p.pos.x + (Math.random() - 0.5) * p.radius * 1.8, y: p.pos.y + (Math.random() - 0.5) * p.radius * 1.8 }, '#818cf8', 2, 2);
+                    }
+
+                    // Effect: Buff Player, Damage Enemies
+                    const distToPlayer = Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y);
+                    if (distToPlayer < p.radius) {
+                        // Buff Player Speed
+                        player.velocity.x *= 1.1;
+                        player.velocity.y *= 1.1;
+                    }
+
+                    if (Math.floor(timeRef.current) % 10 === 0) {
+                        const nearby = spatialHashRef.current.query(p.pos, p.radius);
+                        nearby.forEach(e => {
+                            if (!e.deathTimer && Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < p.radius) {
+                                e.hp -= (p.damage || 5);
+                                e.hitFlash = 5;
+                                spawnParticle(e.pos, '#4c1d95', 2, 2);
+                            }
+                        });
+                    }
+                    continue;
+                }
+                // NEW: METEOR_STORM (Celestial Wrath Evolution)
+                else if (p.projectileType === 'METEOR_STORM') {
+                    p.duration! -= timeScale;
+                    if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); continue; }
+
+                    // Spawn meteors periodically
+                    if (Math.random() < 0.15) { // About 9 meteors/sec
+                        const angle = Math.random() * Math.PI * 2;
+                        const dist = Math.random() * p.radius;
+                        const meteorX = p.pos.x + Math.cos(angle) * dist;
+                        const meteorY = p.pos.y + Math.sin(angle) * dist;
+
+                        // Spawn falling meteor
+                        projectilesRef.current.push({
+                            id: `METEOR_${nextId()}`, type: 'projectile', projectileType: 'FALLING_METEOR',
+                            pos: { x: meteorX, y: meteorY - 300 }, // Start high
+                            velocity: { x: (Math.random() - 0.5) * 2, y: 15 + Math.random() * 5 }, // Fall down
+                            targetPos: { x: meteorX, y: meteorY },
+                            radius: 25 + Math.random() * 15, color: '#ef4444',
+                            hp: 1, maxHp: 1, damage: p.damage!,
+                            duration: 30 // Short lived
+                        });
+                    }
+                    continue;
+                }
+                // NEW: FALLING_METEOR (Individual meteor from storm)
+                else if (p.projectileType === 'FALLING_METEOR') {
+                    p.duration! -= timeScale;
+
+                    // Accelerate downward
+                    p.velocity.y += 0.5 * timeScale;
+                    p.pos.x += p.velocity.x * timeScale;
+                    p.pos.y += p.velocity.y * timeScale;
+
+                    // Trail particles (Fire)
+                    if (Math.random() > 0.3) {
+                        spawnParticle({ x: p.pos.x, y: p.pos.y }, '#f97316', 2, 3);
+                        spawnParticle({ x: p.pos.x, y: p.pos.y }, '#fbbf24', 1, 2);
+                    }
+
+                    // Check if reached target Y (ground)
+                    if (p.targetPos && p.pos.y >= p.targetPos.y) {
+                        // Impact!
+                        const impactRadius = p.radius * 2;
+                        const nearby = spatialHashRef.current.query(p.pos, impactRadius);
+                        nearby.forEach(e => {
+                            if (!e.deathTimer && Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < impactRadius) {
+                                e.hp -= p.damage!;
+                                e.hitFlash = 10;
+                                addFloatingText(p.damage!.toFixed(0), e.pos.x, e.pos.y, '#ef4444', 1.0);
+                            }
+                        });
+
+                        // Impact Visual
+                        spawnParticle(p.pos, '#ef4444', 15, 8);
+                        spawnParticle(p.pos, '#fbbf24', 10, 6);
+                        projectilesRef.current.push({
+                            id: `IMPACT_${nextId()}`, type: 'projectile', projectileType: 'METEOR_IMPACT',
+                            pos: { ...p.pos }, velocity: { x: 0, y: 0 },
+                            radius: 10, color: '#ef4444', hp: 1, maxHp: 1, damage: 0,
+                            duration: 15, maxDuration: 15
+                        });
+
+                        triggerShake(5, 5);
+                        projectilesRef.current.splice(i, 1);
+                        continue;
+                    }
+
+                    if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); }
+                    continue;
+                }
                 else if (p.projectileType === 'CHIBAKU_CORE') {
                     p.duration! -= timeScale;
 
@@ -1899,7 +2384,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     continue;
                 }
                 // NEW: Void Rift (Starfall Void Seal - 3 Phase)
+                // NEW: Void Rift (Starfall Void Seal - 3 Phase)
                 else if (p.projectileType === 'VOID_RIFT') {
+                    console.log('[GAME LOOP] VOID_RIFT block entered, hasPlayedInit:', p.hasPlayedInit);
+                    // Audio Init
+                    if (!p.hasPlayedInit) {
+                        audioManager.playVoidOpen();  // Phase 1: Tear
+                        audioManager.playVoidGrasp(); // Phase 2: Drone
+                        p.hasPlayedInit = true;
+                    }
+
                     p.duration! -= timeScale;
                     const maxDur = p.maxDuration || 300;
                     const elapsed = maxDur - p.duration!;
@@ -1907,14 +2401,15 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
                     if (p.duration <= 0) {
                         // PHASE 3: Explode
+                        audioManager.playVoidImpact(); // Phase 3: Gong
                         triggerShake(25, 20);
                         addFloatingText("虚空湮灭!", p.pos.x, p.pos.y - 50, '#ef4444', 3.0);
                         const nearby = spatialHashRef.current.query(p.pos, p.radius);
                         for (const e of nearby) {
                             if (e.deathTimer) continue;
-                            e.hp -= p.damage!;
+                            e.hp -= p.damage! * 3.4; // 340% Damage
                             e.hitFlash = 20;
-                            addFloatingText(Math.floor(p.damage!).toString(), e.pos.x, e.pos.y - 30, '#ef4444', 2.0);
+                            addFloatingText(Math.floor(p.damage! * 3.4).toString(), e.pos.x, e.pos.y - 30, '#ef4444', 2.0);
                         }
                         // Explosion particles
                         for (let j = 0; j < 30; j++) {
@@ -2302,12 +2797,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 else if (e.type === 'shrine') RenderSystem.drawShrine(ctx, e, timeRef.current);
                 else if (e.type === 'player' && inkDomain) {
                     // --- VOID FORM RENDER ---
-                    // Render as Void Dash always if moving or slashing
                     if ((player.dashTimer && player.dashTimer > 0) || player.omnislash?.active) {
                         RenderSystem.drawVoidDash(ctx, player, timeRef.current);
                     } else {
                         RenderSystem.drawVoidPresence(ctx, player, timeRef.current);
                     }
+                }
+                // NEW: Five Elements Spirit Guardian (Render Behind Player)
+                else if (e.type === 'player' && player.modifiers?.hasFiveElements) {
+                    RenderSystem.drawFiveElementsSpirit(ctx, e, timeRef.current, player.fiveElementsPhase || 0);
+                    RenderSystem.drawPixelSprite(ctx, e, currentPalette, timeRef.current, characterClass);
                 }
                 else if (e.subtype === DecorationType.BOSS_ALTAR) {
                     const bossState = bossManagerStateRef.current;
@@ -2422,6 +2921,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             // --- END WORLD RENDER ---
+            if (flashRef.current > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${flashRef.current})`;
+                ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+            }
 
             ctx.fillStyle = currentPalette.TINT; ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
 
@@ -2468,6 +2971,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     onSetSfxVolume={onSetSfxVolume}
                     bgmSource={bgmSource}
                     onSetBgmSource={onSetBgmSource}
+                    internalBgmStyle={internalBgmStyle}
+                    onSetInternalBgmStyle={setInternalBgmStyle}
                     currentTrackName={localTrackName}
                     onNextTrack={() => NewAudioManager.nextTrack()}
                     onPrevTrack={() => NewAudioManager.prevTrack()}

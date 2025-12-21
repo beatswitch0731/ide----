@@ -260,6 +260,25 @@ export interface PlayerModifiers {
     inkTrail?: boolean;
     dragonFury?: boolean;
     // Xuanmen (Mage) Modifiers
+    // REWORKED UPGRADES
+    hasSealingArray?: boolean;    // S1 Evo: Nine-Character Seal
+    hasVoidReflection?: boolean;  // S2 Evo: Celestial Repel
+    hasVoidGate?: boolean;        // S3 Evo: Void Gate
+    hasNebulaField?: boolean;     // S4 Evo: Nebula Genesis
+    hasMantraChanting?: boolean;  // Passive: Stationary Buff
+    hasFiveElements?: boolean;    // Passive: Elemental Cycle
+    hasDualCultivation?: boolean; // Passive: Yin Yang Balance (Renamed/Reworked)
+
+    // NEW Mage Evolutions
+    hasTalismanStorm?: boolean;   // S1 Evo: Talisman auto-seek chain
+    hasGravityCrush?: boolean;    // S2 Evo: Enemies crushed in center
+    hasDimensionRift?: boolean;   // S3 Evo: Rift teleports player
+    hasCelestialWrath?: boolean;  // S4 Evo: Meteor shower after explosion
+    hasSpiritShield?: boolean;    // Passive: Auto-block damage
+    hasYinYangHarmony?: boolean;  // Passive: Balance damage/healing
+    voidWalker?: boolean;         // Epic: Teleport dash
+
+    // Deprecated / Legacy (Keep for safety if needed, or remove)
     paperDoll?: boolean;
     crushingGravity?: boolean;
     starShatterer?: boolean;
@@ -267,6 +286,12 @@ export interface PlayerModifiers {
     eventHorizon?: boolean;
     yinYangBalance?: boolean;
     essenceGrasp?: boolean;
+
+    // New Passive Evolutions
+    hasSoulHarvest?: boolean;     // Passive Evo: Soul collection for damage
+    hasChaosBarrier?: boolean;    // Passive Evo: Death-save shield
+    soulCount?: number;           // Soul counter for Soul Harvest
+    chaosBarrierCooldown?: number; // Cooldown timer for Chaos Barrier
 }
 
 export interface Upgrade {
@@ -280,6 +305,7 @@ export interface Upgrade {
     prerequisite?: string;
     maxStacks?: number;
     stat?: string;
+    skillSlot?: number; // For skill-specific evolution branching (0=S1, 1=S2, 2=S3, 3=S4, 4=Passive)
 }
 
 export interface FloatingText {
@@ -368,6 +394,7 @@ export interface Entity {
 
     // Interactive Props
     swordArrayActive?: boolean; // Control state for Grand Plaza and Spirit Console
+    targetPos?: Vector2; // For projectiles that target a specific position
 
     owner?: 'player' | 'enemy';
     shrineType?: ShrineType;
@@ -419,6 +446,8 @@ export interface Entity {
     dashDir?: Vector2;
     footstepTimer?: number;
     stationaryTimer?: number;
+    fiveElementsTimer?: number;
+    fiveElementsPhase?: number; // 0=Metal, 1=Wood, 2=Water, 3=Fire, 4=Earth
 
     omnislash?: {
         active: boolean;
@@ -477,6 +506,11 @@ export interface Entity {
     swayPhase?: number; // For weaving motion
     turnRate?: number; // For steering strength
     chibakuState?: 'PULL' | 'SEAL' | 'EXPLODE'; // For Chibaku Tensei State Machine
+
+    // Audio State Flags
+    hasPlayedGather?: boolean;
+    hasPlayedBurst?: boolean;
+    hasPlayedInit?: boolean;
 
     // Enhanced Xuanmen Properties
     skillState?: SkillState; // For Charge/Aim skills (S1, S2)

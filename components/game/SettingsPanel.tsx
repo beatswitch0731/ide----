@@ -23,6 +23,9 @@ interface SettingsPanelProps {
     // BGM 源控制
     bgmSource: 'INTERNAL' | 'EXTERNAL';
     onSetBgmSource: (source: 'INTERNAL' | 'EXTERNAL') => void;
+    // 内置 BGM 风格切换
+    internalBgmStyle?: 'SPIRIT' | 'SUNFLOWER' | 'TIANYA' | 'COMFORTABLE';
+    onSetInternalBgmStyle?: (style: 'SPIRIT' | 'SUNFLOWER' | 'TIANYA' | 'COMFORTABLE') => void;
     currentTrackName: string;
     onNextTrack: () => void;
     onPrevTrack: () => void;
@@ -54,6 +57,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onSetSfxVolume,
     bgmSource,
     onSetBgmSource,
+    internalBgmStyle = 'SPIRIT',
+    onSetInternalBgmStyle,
     currentTrackName,
     onNextTrack,
     onPrevTrack,
@@ -120,6 +125,44 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         </button>
                     </div>
 
+                    {/* 内置 BGM 风格切换器 */}
+                    {bgmSource === 'INTERNAL' && (
+                        <div className="bg-slate-800/50 rounded p-2 mb-2 border border-slate-700 animate-in fade-in zoom-in duration-300">
+                            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-1 flex justify-between">
+                                <span>内置风格</span>
+                                <span className="text-yellow-500/80 text-[9px]">
+                                    {internalBgmStyle === 'SPIRIT' ? 'SWORD' : internalBgmStyle === 'SUNFLOWER' ? 'POP' : internalBgmStyle === 'TIANYA' ? 'RPG' : 'CHILL'}
+                                </span>
+                            </div>
+                            <div className="flex gap-1 flex-wrap">
+                                <button
+                                    onClick={() => onSetInternalBgmStyle?.('SPIRIT')}
+                                    className={`flex-1 text-[9px] py-1.5 rounded transition-all ${internalBgmStyle === 'SPIRIT' ? 'bg-yellow-500 text-black font-bold shadow-md ring-1 ring-yellow-400' : 'bg-slate-900/80 text-slate-500 hover:text-slate-300'}`}
+                                >
+                                    剑魂
+                                </button>
+                                <button
+                                    onClick={() => onSetInternalBgmStyle?.('SUNFLOWER')}
+                                    className={`flex-1 text-[9px] py-1.5 rounded transition-all ${internalBgmStyle === 'SUNFLOWER' ? 'bg-yellow-500 text-black font-bold shadow-md ring-1 ring-yellow-400' : 'bg-slate-900/80 text-slate-500 hover:text-slate-300'}`}
+                                >
+                                    向日葵
+                                </button>
+                                <button
+                                    onClick={() => onSetInternalBgmStyle?.('TIANYA')}
+                                    className={`flex-1 text-[9px] py-1.5 rounded transition-all ${internalBgmStyle === 'TIANYA' ? 'bg-yellow-500 text-black font-bold shadow-md ring-1 ring-yellow-400' : 'bg-slate-900/80 text-slate-500 hover:text-slate-300'}`}
+                                >
+                                    天涯
+                                </button>
+                                <button
+                                    onClick={() => onSetInternalBgmStyle?.('COMFORTABLE')}
+                                    className={`flex-1 text-[9px] py-1.5 rounded transition-all ${internalBgmStyle === 'COMFORTABLE' ? 'bg-yellow-500 text-black font-bold shadow-md ring-1 ring-yellow-400' : 'bg-slate-900/80 text-slate-500 hover:text-slate-300'}`}
+                                >
+                                    舒适
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
                     {bgmSource === 'EXTERNAL' && (
                         <div className="bg-slate-800/50 rounded p-2 border border-slate-700 flex flex-col gap-2">
                             {/* Now Playing */}
@@ -159,8 +202,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                         <div
                                             key={track.id}
                                             className={`flex items-center gap-1 py-1 px-1 rounded cursor-pointer group transition-all ${index === currentTrackIndex
-                                                    ? 'bg-yellow-500/20 text-yellow-400'
-                                                    : 'hover:bg-slate-700/50 text-slate-300'
+                                                ? 'bg-yellow-500/20 text-yellow-400'
+                                                : 'hover:bg-slate-700/50 text-slate-300'
                                                 }`}
                                             onClick={() => onPlayTrack?.(index)}
                                         >

@@ -62,6 +62,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
     const [levelUpOptions, setLevelUpOptions] = useState<Upgrade[] | null>(null);
     const [evolutionOptions, setEvolutionOptions] = useState<Upgrade[] | null>(null);
     const [showSettings, setShowSettings] = useState(false);
+    const [internalBgmStyle, setInternalBgmStyle] = useState<'SPIRIT' | 'SUNFLOWER'>('SPIRIT');
     const [pendingLevelUps, setPendingLevelUps] = useState(0); // New state for batched leveling
     const [playerAmmo, setPlayerAmmo] = useState<number>(14);
     const [isReloading, setIsReloading] = useState<boolean>(false);
@@ -129,7 +130,14 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
         return () => { NewAudioManager.stopBGM(); };
     }, []);
 
-    useEffect(() => { if (bgmSource === 'INTERNAL') NewAudioManager.startSunflowerBGM(); else NewAudioManager.stopBGM(); }, [bgmSource]);
+    useEffect(() => {
+        if (bgmSource === 'INTERNAL') {
+            if (internalBgmStyle === 'SPIRIT') NewAudioManager.startSpiritOfSwordBGM();
+            else NewAudioManager.startSunflowerBGM();
+        } else {
+            NewAudioManager.stopBGM();
+        }
+    }, [bgmSource, internalBgmStyle]);
     useEffect(() => { NewAudioManager.setMuted(isMuted); }, [isMuted]);
     useEffect(() => { NewAudioManager.setSfxVolume(sfxVolume); }, [sfxVolume]);
     useEffect(() => { NewAudioManager.setBgmVolume(bgmVolume); }, [bgmVolume]);
@@ -1501,7 +1509,19 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                                     <button onClick={() => onSetBgmSource('INTERNAL')} className={`flex-1 text-[10px] py-1.5 rounded transition-all ${bgmSource === 'INTERNAL' ? 'bg-yellow-500 text-black font-bold shadow-sm' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>内置 (R&B)</button>
                                     <button onClick={() => onSetBgmSource('EXTERNAL')} className={`flex-1 text-[10px] py-1.5 rounded transition-all ${bgmSource === 'EXTERNAL' ? 'bg-yellow-500 text-black font-bold shadow-sm' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>本地 (MP3)</button>
                                 </div>
-                                {bgmSource === 'EXTERNAL' && (
+
+                                {bgmSource === 'INTERNAL' ? (
+                                    <div className="bg-slate-800/50 rounded p-2 mb-2 border border-slate-700 animate-in fade-in zoom-in duration-300">
+                                        <div className="text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-1 flex justify-between">
+                                            <span>内置风格</span>
+                                            <span className="text-yellow-500/80 text-[9px]">{internalBgmStyle === 'SPIRIT' ? 'SWORD' : 'POP'}</span>
+                                        </div>
+                                        <div className="flex gap-1">
+                                            <button onClick={() => setInternalBgmStyle('SPIRIT')} className={`flex-1 text-[9px] py-1.5 rounded transition-all ${internalBgmStyle === 'SPIRIT' ? 'bg-yellow-500 text-black font-bold shadow-md ring-1 ring-yellow-400' : 'bg-slate-900/80 text-slate-500 hover:text-slate-300'}`}>剑魂 (激昂)</button>
+                                            <button onClick={() => setInternalBgmStyle('SUNFLOWER')} className={`flex-1 text-[9px] py-1.5 rounded transition-all ${internalBgmStyle === 'SUNFLOWER' ? 'bg-yellow-500 text-black font-bold shadow-md ring-1 ring-yellow-400' : 'bg-slate-900/80 text-slate-500 hover:text-slate-300'}`}>向日葵 (轻快)</button>
+                                        </div>
+                                    </div>
+                                ) : (
                                     <div className="bg-slate-800/50 rounded p-2 border border-slate-700 flex flex-col gap-2">
                                         <div className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">正在播放</div>
                                         <div className="text-xs text-yellow-400 font-mono truncate border-b border-slate-700 pb-1 mb-1" title={currentTrackName}>

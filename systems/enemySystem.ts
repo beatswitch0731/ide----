@@ -279,7 +279,7 @@ export const updateEnemies = (
         if (e.stunTimer && e.stunTimer > 0) {
             e.stunTimer -= timeScale;
             if (e.hp <= 0 && (!e.deathTimer || e.deathTimer === 0)) {
-                handleEnemyDeath(enemies, i, e, stats, audioManager, spawnItem, spawnDeathParticles, handleBossDefeated);
+                handleEnemyDeath(enemies, i, e, stats, player, audioManager, spawnItem, spawnDeathParticles, handleBossDefeated);
                 continue;
             }
             if (e.deathTimer && e.deathTimer > 0) {
@@ -304,7 +304,7 @@ export const updateEnemies = (
 
         // 4. Death Check
         if (e.hp <= 0 && (!e.deathTimer || e.deathTimer === 0)) {
-            handleEnemyDeath(enemies, i, e, stats, audioManager, spawnItem, spawnDeathParticles, handleBossDefeated);
+            handleEnemyDeath(enemies, i, e, stats, player, audioManager, spawnItem, spawnDeathParticles, handleBossDefeated);
             // Elite Explosion
             if (e.isElite && e.eliteAffix === 'EXPLOSIVE') {
                 projectiles.push({
@@ -465,9 +465,28 @@ export const updateEnemies = (
                 }
 
                 if (player.hp <= 0) {
-                    stats.isGameOver = true;
-                    audioManager.playExplosion();
-                    onGameOver(stats.score);
+                    // MAGE EVO: Chaos Barrier (Death Save)
+                    if (player.modifiers?.hasChaosBarrier && (!player.modifiers.chaosBarrierCooldown || player.modifiers.chaosBarrierCooldown <= 0)) {
+                        player.hp = player.maxHp * 0.3; // Restore 30%
+                        stats.playerHp = player.hp;
+                        player.modifiers.chaosBarrierCooldown = 3600; // 60s cooldown
+                        // Trigger immunity (briefly)
+                        player.dashTimer = 120; // 2 seconds of dash-like invuln
+                        addFloatingText("混沌护盾!", player.pos.x, player.pos.y - 80, '#f472b6', 3.0);
+                        audioManager.playExplosion();
+                        triggerShake(40, 40);
+
+                        // Counter Damage Burst
+                        projectiles.push({
+                            id: Math.random().toString(), type: 'projectile', projectileType: 'EXPLOSIVE',
+                            pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 300, color: '#f472b6',
+                            hp: 1, maxHp: 1, damage: stats.currentDamage * 5.0, duration: 20
+                        });
+                    } else {
+                        stats.isGameOver = true;
+                        audioManager.playExplosion();
+                        onGameOver(stats.score);
+                    }
                 }
             }
         }
@@ -479,11 +498,21 @@ const handleEnemyDeath = (
     index: number,
     e: Entity,
     stats: GameState,
+    player: Entity,
     audioManager: AudioSystem,
     spawnItem: (pos: { x: number, y: number }) => void,
     spawnDeathParticles: any,
     onBossDefeated?: (pos: { x: number, y: number }) => void
 ) => {
+    // MAGE EVO: Soul Harvest logic
+    if (player.modifiers?.hasSoulHarvest) {
+        player.modifiers.soulCount = (player.modifiers.soulCount || 0) + 1;
+        // Every 10 souls add 1% damage bonus (max 50%)
+        const soulBonus = Math.min(0.5, Math.floor(player.modifiers.soulCount / 10) * 0.01);
+        // Note: Actual damage calc in CombatSystem should factor this in, 
+        // but we can also just nudge damageMult if preferred.
+    }
+
     audioManager.playExplosion();
     spawnItem(e.pos);
 

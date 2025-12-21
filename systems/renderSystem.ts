@@ -1680,7 +1680,37 @@ export const drawTNTBarrel = (ctx: CanvasRenderingContext2D, p: Entity, time: nu
 export const drawHighNoonTarget = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y - p.radius - 20); const scale = 1.0 + Math.sin(time * 0.2) * 0.2; ctx.scale(scale, scale); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(-4, 2); ctx.moveTo(4, -2); ctx.lineTo(4, 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, -5); ctx.moveTo(0, 5); ctx.lineTo(0, 15); ctx.moveTo(-15, 0); ctx.lineTo(-5, 0); ctx.moveTo(5, 0); ctx.lineTo(15, 0); ctx.stroke(); ctx.restore(); };
 export const drawHighNoonImpact = (ctx: CanvasRenderingContext2D, p: Entity) => { const maxDur = 10; const progress = 1 - (p.duration! / maxDur); ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.fillStyle = '#facc15'; ctx.globalAlpha = Math.max(0, 1 - progress * 1.5); ctx.beginPath(); ctx.arc(0, 0, 60 * progress, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = Math.max(0, 1 - progress); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; const cracks = 8; for (let i = 0; i < cracks; i++) { const angle = (i / cracks) * Math.PI * 2; const dist = 30 + progress * 20; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(angle) * dist * 0.5 + (Math.random() - 0.5) * 10, Math.sin(angle) * dist * 0.5 + (Math.random() - 0.5) * 10); ctx.lineTo(Math.cos(angle) * dist, Math.sin(angle) * dist); ctx.stroke(); } ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4 * (1 - progress); ctx.beginPath(); ctx.arc(0, 0, 40 + progress * 40, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
 export const drawMuzzleFlash = (ctx: CanvasRenderingContext2D, p: Entity) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); const size = p.radius; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, size * 0.4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#facc15'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(0, 0, size * 0.7, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.globalAlpha = 0.6; const spikes = 5; ctx.beginPath(); for (let i = 0; i < spikes * 2; i++) { const a = (i / (spikes * 2)) * Math.PI * 2; const r = (i % 2 === 0) ? size : size * 0.5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore(); };
-export const drawVoidSlash = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { const maxDur = 45; const progress = 1 - (p.duration! / maxDur); ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(p.rotation || 0); const w = p.radius * (1 + progress); const h = 40 * (1 - progress * 0.5); ctx.fillStyle = 'rgba(0,0,0,0.6)'; const trails = 8; for (let i = 0; i < trails; i++) { const offset = -i * 15 * progress; const spread = (Math.random() - 0.5) * w; const size = Math.random() * 10 + 5; ctx.fillRect(offset - 20, spread, size, size); } ctx.shadowBlur = 20; ctx.shadowColor = '#22d3ee'; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-10, -w / 2); ctx.quadraticCurveTo(10, 0, -10, w / 2); ctx.quadraticCurveTo(30, 0, -10, -w / 2); ctx.fill(); ctx.strokeStyle = '#000000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-10, -w / 2); ctx.lineTo(20 + Math.random() * 10, 0); ctx.lineTo(-10, w / 2); ctx.stroke(); ctx.restore(); };
+export const drawVoidSlash = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    const maxDur = 15; // Synced with duration in combatSystem
+    const progress = 1 - (p.duration! / maxDur);
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    ctx.rotate(p.rotation || 0);
+
+    const w = p.radius * (1 + progress);
+
+    // Simplified Trails
+    ctx.fillStyle = 'rgba(124, 58, 237, 0.3)';
+    for (let i = 0; i < 3; i++) {
+        const offset = -i * 10 * progress;
+        const spread = ((i * 17) % 20 - 10) * progress;
+        ctx.fillRect(-20 + offset, spread - 2, 40, 4);
+    }
+
+    // Main Slash - Replaced shadowBlur with bright stroke
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-10, -w / 2);
+    ctx.quadraticCurveTo(20, 0, -10, w / 2);
+    ctx.quadraticCurveTo(40, 0, -10, -w / 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#d8b4fe';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.restore();
+};
 export const drawInkSlash = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { const maxDur = 25; const progress = 1 - (p.duration! / maxDur); ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(p.rotation || 0); const r = p.radius * (0.8 + progress * 0.2); ctx.fillStyle = '#000000'; ctx.beginPath(); const points = 30; for (let i = 0; i <= points; i++) { const a = (i / points) * Math.PI * 2; const offset = Math.sin(a * 10 + time * 0.5) * 10; ctx.lineTo(Math.cos(a) * (r + offset), Math.sin(a) * (r + offset)); } ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * (1 - progress); ctx.beginPath(); ctx.moveTo(-r * 1.2, 0); ctx.lineTo(r * 1.2, 0); ctx.stroke(); ctx.fillStyle = '#1e293b'; for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2; const d = r + Math.random() * 30; const s = 4 + Math.random() * 6; ctx.fillRect(Math.cos(a) * d, Math.sin(a) * d, s, s); } ctx.restore(); };
 export const drawElementalSword = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(p.rotation || 0); const length = 40; const width = 8; const element = p.element || 'METAL'; const drawHandle = (color: string, guardColor: string, gripColor: string) => { ctx.fillStyle = guardColor; ctx.beginPath(); ctx.moveTo(-width, 0); ctx.lineTo(width, 0); ctx.lineTo(0, 4); ctx.fill(); ctx.fillStyle = color; ctx.fillRect(-2, 2, 4, 12); ctx.fillStyle = gripColor; ctx.fillRect(-2, 5, 4, 1); ctx.fillRect(-2, 9, 4, 1); ctx.fillStyle = guardColor; ctx.beginPath(); ctx.arc(0, 14, 3, 0, Math.PI * 2); ctx.fill(); }; if (element === 'METAL') { ctx.shadowBlur = 10; ctx.shadowColor = '#facc15'; drawHandle('#e2e8f0', '#facc15', '#94a3b8'); const grad = ctx.createLinearGradient(0, -length, 0, 0); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, '#e2e8f0'); grad.addColorStop(1, '#94a3b8'); ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(0, -length); ctx.lineTo(width, 0); ctx.lineTo(0, 5); ctx.lineTo(-width, 0); ctx.fill(); ctx.fillStyle = '#facc15'; ctx.fillRect(-1, -length * 0.8, 2, length * 0.8); if (Math.floor(time * 0.2) % 10 === 0) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -length * 0.8, 3, 0, Math.PI * 2); ctx.fill(); } } else if (element === 'WOOD') { ctx.shadowBlur = 5; ctx.shadowColor = '#22c55e'; ctx.fillStyle = '#78350f'; ctx.fillRect(-2, 0, 4, 14); ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.ellipse(-5, 2, 4, 8, Math.PI / 4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(5, 2, 4, 8, -Math.PI / 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#15803d'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(width, -10, 0, -length); ctx.quadraticCurveTo(-width, -10, 0, 0); ctx.stroke(); ctx.fillStyle = '#4ade80'; ctx.fill(); ctx.fillStyle = '#facc15'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(width, -10 - i * 10); ctx.lineTo(width + 4, -10 - i * 10 - 2); ctx.lineTo(width, -10 - i * 10 - 4); ctx.fill(); } ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.ellipse(0, -length / 2, 4, 8, Math.PI / 4, 0, Math.PI * 2); ctx.fill(); } else if (element === 'WATER') { ctx.shadowBlur = 8; ctx.shadowColor = '#38bdf8'; drawHandle('#0c4a6e', '#38bdf8', '#0ea5e9'); ctx.fillStyle = 'rgba(56, 189, 248, 0.8)'; ctx.beginPath(); ctx.moveTo(0, -length); for (let y = -length; y < 0; y += 5) { const wave = Math.sin(y * 0.3 + time * 0.2) * 3; ctx.lineTo(width + wave, y); } ctx.lineTo(0, 5); for (let y = 0; y > -length; y -= 5) { const wave = Math.sin(y * 0.3 + time * 0.2) * 3; ctx.lineTo(-width + wave, y); } ctx.fill(); ctx.fillStyle = '#fff'; if (Math.random() > 0.8) { ctx.beginPath(); ctx.arc((Math.random() - 0.5) * 10, -length / 2 + (Math.random() - 0.5) * 20, 2, 0, Math.PI * 2); ctx.fill(); } } else if (element === 'FIRE') { ctx.shadowBlur = 15; ctx.shadowColor = '#ef4444'; drawHandle('#1c1917', '#7f1d1d', '#b91c1c'); ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(0, -length); ctx.lineTo(width * 1.5, 0); ctx.lineTo(0, 5); ctx.lineTo(-width * 1.5, 0); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.beginPath(); const flick = Math.sin(time * 0.5) * 2; ctx.moveTo(0, -length - 5 + flick); ctx.lineTo(width, -length / 2); ctx.lineTo(width + flick, 0); ctx.lineTo(0, 5); ctx.lineTo(-width - flick, 0); ctx.lineTo(-width, -length / 2); ctx.fill(); ctx.fillStyle = '#fef08a'; ctx.fillRect(-2, -length / 2, 4, length / 2); } else if (element === 'EARTH') { ctx.shadowBlur = 5; ctx.shadowColor = '#000'; drawHandle('#78350f', '#92400e', '#573010'); ctx.fillStyle = '#78350f'; ctx.fillRect(-width, -length, width * 2, length); ctx.fillStyle = '#b45309'; ctx.fillRect(-width + 2, -length + 2, width * 2 - 4, length - 4); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-width + 4, -length + 10); ctx.lineTo(0, -length + 20); ctx.lineTo(-2, -length + 25); ctx.stroke(); } ctx.restore(); };
 export const drawWindDragon = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { if (!p.trail) p.trail = []; p.trail.unshift({ x: p.pos.x, y: p.pos.y }); if (p.trail.length > 30) p.trail.pop(); ctx.save(); ctx.strokeStyle = '#4ade80'; ctx.lineWidth = p.radius; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; if (p.trail.length > 2) { ctx.beginPath(); ctx.moveTo(p.trail[0].x, p.trail[0].y); for (let i = 1; i < p.trail.length; i++) { const point = p.trail[i]; const size = p.radius * (1 - i / p.trail.length); ctx.lineWidth = size; ctx.lineTo(point.x, point.y); if (i % 3 === 0) { ctx.save(); ctx.translate(point.x, point.y); ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'; ctx.beginPath(); ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } } ctx.shadowBlur = 15; ctx.shadowColor = '#22c55e'; ctx.stroke(); ctx.shadowBlur = 0; } ctx.translate(p.pos.x, p.pos.y); const angle = Math.atan2(p.velocity.y, p.velocity.x); ctx.rotate(angle); ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-10, -15); ctx.lineTo(-5, 0); ctx.lineTo(-10, 15); ctx.fill(); ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(-5, -5, 3, 0, Math.PI * 2); ctx.arc(5, 5, 2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#ecfccb'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, 5); ctx.quadraticCurveTo(20, 10, 5, 20); ctx.moveTo(10, -5); ctx.quadraticCurveTo(20, -10, 5, -20); ctx.stroke(); ctx.restore(); };
@@ -2326,6 +2356,222 @@ export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity,
     ctx.restore();
 };
 
+// =====================================================================
+// FIVE ELEMENTS SPIRIT GUARDIANS (拟人化五行守护灵)
+// =====================================================================
+export const drawFiveElementsSpirit = (ctx: CanvasRenderingContext2D, entity: Entity, time: number, phase: number) => {
+    ctx.save();
+    // Render BEHIND player: translate slightly up and apply ghost effect
+    const float = Math.sin(time * 0.05) * 5;
+    ctx.translate(entity.pos.x, entity.pos.y - 45 + float); // Float above/behind head
+
+    // Global Spirit Appearance
+    ctx.globalAlpha = 0.6; // Semi-transparent phantom
+
+    // Scale slightly larger than player to look like a guardian
+    // Mirrors player facing? No, Spirits usually look forward or at enemies. Let's keep them centered.
+    ctx.scale(1.2, 1.2);
+
+    switch (phase) {
+        case 0: // METAL (Gold - The Armored Warlord)
+            drawMetalSpirit(ctx, time);
+            break;
+        case 1: // WOOD (Green - The Forest Goddess)
+            drawWoodSpirit(ctx, time);
+            break;
+        case 2: // WATER (Blue - The Dragon Nymph)
+            drawWaterSpirit(ctx, time);
+            break;
+        case 3: // FIRE (Red - The Flame Asura)
+            drawFireSpirit(ctx, time);
+            break;
+        case 4: // EARTH (Brown - The Stone Golem)
+            drawEarthSpirit(ctx, time);
+            break;
+    }
+
+    ctx.restore();
+};
+
+const drawMetalSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
+    // Sharp, Geometric, Golden
+    const t = time * 0.1;
+
+    // 1. Halo of Blades
+    ctx.save();
+    ctx.rotate(t * 0.5);
+    for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.fillStyle = `rgba(253, 224, 71, 0.4)`;
+        ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(4, -45); ctx.lineTo(0, -55); ctx.lineTo(-4, -45); ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. Body (Armored Torso)
+    ctx.fillStyle = '#fef08a'; // Pale Gold
+    ctx.beginPath();
+    ctx.moveTo(-10, -15);
+    ctx.lineTo(10, -15);
+    ctx.lineTo(6, 10);
+    ctx.lineTo(-6, 10);
+    ctx.fill();
+
+    // 3. Head (Helmet)
+    ctx.fillStyle = '#fbbf24'; // Deep Gold
+    ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(7, -15); ctx.lineTo(0, -12); ctx.lineTo(-7, -15); ctx.fill();
+    // Plume
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -25); ctx.quadraticCurveTo(5, -30, 8, -22); ctx.stroke();
+
+    // 4. Floating Arms (Disembodied Gauntlets)
+    const armFloat = Math.cos(t) * 3;
+    const drawGauntlet = (x: number) => {
+        ctx.fillStyle = '#ecc94b';
+        ctx.fillRect(x - 4, -5 + armFloat, 8, 12);
+        ctx.fillStyle = '#fff'; // Energy Fist
+        ctx.beginPath(); ctx.arc(x, 7 + armFloat, 4, 0, Math.PI * 2); ctx.fill();
+    };
+    drawGauntlet(-18);
+    drawGauntlet(18);
+};
+
+const drawWoodSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
+    // Flowing, Organic, Green
+    const t = time * 0.05;
+    const sway = Math.sin(t) * 3;
+
+    // 1. Aura of Leaves
+    for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2 + t;
+        const lx = Math.cos(angle) * 25;
+        const ly = Math.sin(angle) * 5; // Flat orbit
+        ctx.fillStyle = '#86efac';
+        ctx.beginPath(); ctx.ellipse(lx, ly, 3, 2, angle, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 2. Body (Dress)
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.moveTo(0, -15);
+    ctx.bezierCurveTo(-10, -5, -15 + sway, 15, -10, 20); // Skirt Left
+    ctx.lineTo(10, 20);
+    ctx.bezierCurveTo(15 + sway, 15, 10, -5, 0, -15); // Skirt Right
+    ctx.fill();
+
+    // 3. Head (Flower)
+    ctx.fillStyle = '#fce7f3'; // Pink skin
+    ctx.beginPath(); ctx.arc(0, -18, 5, 0, Math.PI * 2); ctx.fill();
+    // Hair/Vines
+    ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -23); ctx.bezierCurveTo(-10, -18, -10, -5, -5, 0); ctx.stroke();
+    // Flower Pin
+    ctx.fillStyle = '#ec4899'; ctx.beginPath(); ctx.arc(-4, -20, 2, 0, Math.PI * 2); ctx.fill();
+};
+
+const drawWaterSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
+    // Fluid, Mermaid-like, Blue
+    const t = time * 0.06;
+    const wave = Math.sin(t * 2) * 2;
+
+    // 1. Water Ring (Bubble)
+    ctx.save();
+    ctx.scale(1, 0.3);
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 40, 25, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // 2. Tail (Mermaid) - Curving
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.quadraticCurveTo(-10 - wave, 15, 0, 25); // Tail tip
+    ctx.quadraticCurveTo(10 - wave, 15, 6, 0);
+    ctx.fill();
+    // Fin
+    ctx.fillStyle = '#60a5fa';
+    ctx.beginPath(); ctx.moveTo(0, 25); ctx.lineTo(-8, 32); ctx.lineTo(8, 32); ctx.fill();
+
+    // 3. Torso & Head
+    ctx.fillStyle = '#bfdbfe'; // Pale Blue Skin
+    ctx.fillRect(-5, -15, 10, 15);
+    ctx.beginPath(); ctx.arc(0, -18, 5, 0, Math.PI * 2); ctx.fill();
+
+    // 4. Flowing Hair (Water)
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.7)';
+    ctx.beginPath();
+    ctx.moveTo(0, -23);
+    ctx.bezierCurveTo(12, -18, 15 + wave, 0, 10, 10); // Long hair right
+    ctx.bezierCurveTo(-15 - wave, 0, -12, -18, 0, -23); // Long hair left
+    ctx.fill();
+};
+
+const drawFireSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
+    // Wild, Many-armed, Red
+    const t = time * 0.2; // Fast flicker
+
+    // 1. Core Flame
+    ctx.globalCompositeOperation = 'lighter';
+    const flick = (Math.random() - 0.5) * 2;
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(-8, 10);
+    ctx.quadraticCurveTo(-12, -10, 0 + flick, -30); // Flame tip
+    ctx.quadraticCurveTo(12, -10, 8, 10);
+    ctx.fill();
+
+    // 2. Asura Arms (4 arms)
+    ctx.strokeStyle = '#fca5a5';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+
+    // Upper Arms
+    ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-18, -15 + Math.sin(t) * 3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -5); ctx.lineTo(18, -15 - Math.sin(t) * 3); ctx.stroke();
+    // Lower Arms
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-15, 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(15, 10); ctx.stroke();
+
+    // 3. Face Mask
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath(); ctx.moveTo(-4, -18); ctx.lineTo(4, -18); ctx.lineTo(0, -26); ctx.fill();
+
+    // Eyes
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(-2, -22, 1, 1); ctx.fillRect(1, -22, 1, 1);
+};
+
+const drawEarthSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
+    // Bulky, Golem, Brown
+    const hover = Math.sin(time * 0.03) * 2;
+
+    // 1. Orbiting Rocks
+    for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + time * 0.02;
+        const rx = Math.cos(a) * 22;
+        const ry = Math.sin(a) * 8;
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(rx - 2, ry - 2, 4, 4);
+    }
+
+    // 2. Chest Block
+    ctx.translate(0, hover);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-12, -15, 24, 20); // Big square chest
+
+    // 3. Shoulders
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath(); ctx.arc(-14, -15, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(14, -15, 8, 0, Math.PI * 2); ctx.fill();
+
+    // 4. Head (Small block)
+    ctx.fillStyle = '#572e0d';
+    ctx.fillRect(-5, -24, 10, 9);
+    // Single Eye
+    ctx.fillStyle = '#fcd34d';
+    ctx.fillRect(-1, -20, 2, 2);
+
+};
+
 export const drawProp = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
@@ -2736,6 +2982,17 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
             ctx.fillStyle = '#000'; ctx.fillRect(-4, headY + 4, 2, 2); ctx.fillRect(2, headY + 4, 2, 2); ctx.fillRect(-2, headY + 8, 4, 1);
             const hatY = headY - 4; ctx.fillStyle = p.HAT_BASE; ctx.beginPath(); ctx.ellipse(0, hatY + 2, 22, 5, 0, Math.PI, 0); ctx.fill(); r(ctx, p.HAT_DARK, -10, hatY - 10, 20, 10); r(ctx, p.HAT_BASE, -10, hatY - 10, 20, 4);
             const funnelCount = entity.modifiers?.funnelCount || 0; if (funnelCount > 0) { const orbitR = 45; const t = time * 0.05; for (let i = 0; i < funnelCount; i++) { const fAngle = t + (i / funnelCount) * Math.PI * 2; const fx = Math.cos(fAngle) * orbitR; const fy = Math.sin(fAngle) * orbitR; ctx.save(); ctx.translate(fx, fy); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 15, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); const hover = Math.sin(t * 4 + i) * 2; ctx.translate(0, hover); ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(6, -6); ctx.lineTo(4, 6); ctx.lineTo(-4, 6); ctx.fill(); ctx.fillStyle = i % 2 === 0 ? '#3b82f6' : '#a855f7'; ctx.fillRect(-4, -4, 8, 8); ctx.fillStyle = '#60a5fa'; ctx.shadowBlur = 4; ctx.shadowColor = '#60a5fa'; ctx.fillRect(-2, -2, 4, 4); ctx.shadowBlur = 0; ctx.fillStyle = '#93c5fd'; ctx.fillRect(-8, -2, 2, 4); ctx.fillRect(6, -2, 2, 4); ctx.restore(); } }
+        }
+
+        // NEW: MAGE Passive Evolutions Visuals (Soul Harvest & Chaos Barrier)
+        if (characterClass === CharacterClass.MAGE && entity.modifiers) {
+            if (entity.modifiers.hasSoulHarvest) {
+                drawSoulHarvestAura(ctx, entity, time, entity.modifiers.soulCount || 0);
+            }
+            if (entity.modifiers.hasChaosBarrier) {
+                const isBarrierActive = !entity.modifiers.chaosBarrierCooldown || entity.modifiers.chaosBarrierCooldown <= 0;
+                drawChaosBarrier(ctx, entity, time, isBarrierActive);
+            }
         }
     }
     ctx.restore();
@@ -3508,6 +3765,166 @@ function drawToxicTitan(ctx: CanvasRenderingContext2D, t: Entity, time: number) 
 // XUANMEN NEW VFX FUNCTIONS (S1/S2/S3 Enhancements)
 // =====================================================================
 
+// NEW: Nine-Character Seal Lightning Strike (九字真言·雷罚)
+const drawLightPillar = (ctx: CanvasRenderingContext2D, p: Entity) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    const r = p.radius || 60;
+    const maxDur = p.maxDuration || 15;
+    const progress = 1 - ((p.duration || maxDur) / maxDur);
+    const time = Date.now() * 0.01;
+
+    // === 1. Screen Flash (Intense at start) ===
+    // === 1. Regional Flash (Subtle, localized) ===
+    if (progress < 0.3) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const flashAlpha = (0.3 - progress) * 3.3; // Fade out
+
+        // Radial gradient instead of full screen fill
+        const flashR = r * 8; // Localized area (extends beyond pillar)
+        const flashGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, flashR);
+        flashGrad.addColorStop(0, `rgba(255, 255, 220, ${flashAlpha * 0.6})`); // Bright center
+        flashGrad.addColorStop(0.5, `rgba(253, 224, 71, ${flashAlpha * 0.3})`); // Golden mid
+        flashGrad.addColorStop(1, 'rgba(255, 255, 255, 0)'); // Fade to transparent
+
+        ctx.fillStyle = flashGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, flashR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // === 2. Divine Lightning Pillar (From Heaven) ===
+    const pillarHeight = 800;
+    const pillarWidth = 50 + r * 0.8;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Outer Glow (Golden)
+    const pillarGrad = ctx.createLinearGradient(0, -pillarHeight, 0, 100);
+    pillarGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    pillarGrad.addColorStop(0.1, 'rgba(251, 191, 36, 0.3)');
+    pillarGrad.addColorStop(0.5, 'rgba(245, 158, 11, 0.6)');
+    pillarGrad.addColorStop(0.8, 'rgba(217, 119, 6, 0.4)');
+    pillarGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+
+    ctx.fillStyle = pillarGrad;
+    ctx.beginPath();
+    ctx.moveTo(-pillarWidth, -pillarHeight);
+    ctx.lineTo(pillarWidth, -pillarHeight);
+    ctx.lineTo(pillarWidth * 1.5, 0);
+    ctx.lineTo(-pillarWidth * 1.5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Core (Bright White/Yellow)
+    const coreGrad = ctx.createLinearGradient(0, -pillarHeight, 0, 50);
+    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    coreGrad.addColorStop(0.2, 'rgba(255, 255, 255, 0.9)');
+    coreGrad.addColorStop(0.6, 'rgba(255, 250, 200, 0.8)');
+    coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+    ctx.fillStyle = coreGrad;
+    const coreWidth = pillarWidth * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(-coreWidth, -pillarHeight);
+    ctx.lineTo(coreWidth, -pillarHeight);
+    ctx.lineTo(coreWidth * 1.2, 0);
+    ctx.lineTo(-coreWidth * 1.2, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // === 3. Electric Arcs (Jagged Lines) ===
+    ctx.save();
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#facc15';
+
+    for (let i = 0; i < 8; i++) {
+        const arcAngle = (i / 8) * Math.PI * 2 + time * 0.5;
+        const arcLen = 40 + Math.random() * 60;
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+
+        let cx = 0, cy = 0;
+        const segs = 4;
+        for (let s = 1; s <= segs; s++) {
+            const jitter = (Math.random() - 0.5) * 30;
+            cx = Math.cos(arcAngle) * (arcLen * s / segs) + jitter;
+            cy = Math.sin(arcAngle) * (arcLen * s / segs) * 0.5 + jitter;
+            ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // === 4. Ground Rune Array (九宫格) ===
+    ctx.save();
+    ctx.rotate(time * 0.05);
+
+    // Outer Circle
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 4;
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner Nine-Character Array (simplified)
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    const chars = ['临', '兵', '斗', '者', '皆', '阵', '列', '前', '行'];
+    ctx.font = 'bold 16px serif';
+    ctx.fillStyle = '#ef4444';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let i = 0; i < 9; i++) {
+        const charAngle = (i / 9) * Math.PI * 2 - Math.PI / 2;
+        const charDist = r * 1.5;
+        const cx = Math.cos(charAngle) * charDist;
+        const cy = Math.sin(charAngle) * charDist;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-time * 0.05); // Counter-rotate so text is readable
+        ctx.fillText(chars[i], 0, 0);
+        ctx.restore();
+    }
+
+    // Grid Lines (Bagua style)
+    for (let i = 0; i < 8; i++) {
+        const lineAngle = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(lineAngle) * r * 2, Math.sin(lineAngle) * r * 2);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // === 5. Impact Shockwave (Expands) ===
+    if (progress > 0.1) {
+        const waveR = r * 2 * progress * 3;
+        const waveAlpha = Math.max(0, 1 - progress * 1.5);
+
+        ctx.strokeStyle = `rgba(245, 158, 11, ${waveAlpha})`;
+        ctx.lineWidth = 6 * (1 - progress);
+        ctx.beginPath();
+        ctx.arc(0, 0, waveR, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+};
+
 // S0 Spirit Talisman: Basic Attack (Yellow Paper, Red Rune)
 const drawSpiritTalisman = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
@@ -3852,176 +4269,243 @@ const drawTectonicRupture = (ctx: CanvasRenderingContext2D, p: Entity, time: num
     ctx.restore();
 };
 
-// 2. Mage S2: Gravity Vortex (The "Shinra Tensei" 3-Phase Effect)
-const drawGravityVortex = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+// 2. Mage S2: Gravity Vortex (The "Shinra Tensei" Cinematic 3-Phase Effect)
+// HIGH FIDELITY UPGRADE: Added particle systems, glow blending, and non-linear animation curves.
+export const drawGravityVortex = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
     ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
+    ctx.translate(entity.pos.x, entity.pos.y);
 
-    const maxDur = p.maxDuration || 180;
-    const currentDur = p.duration || 0;
-    // Calculate lifecycle progress: 0 (Start) -> 1 (End)
-    // combatSystem counts duration DOWN from maxDur to 0
-    const lifeT = 1 - (currentDur / maxDur);
-    const seed = parseFloat(p.id || '0.123') * 1000; // Deterministic seed
+    const seed = parseFloat(entity.id.replace(/\D/g, '')) || 0;
+    const duration = entity.duration || 180;
+    const maxDuration = entity.maxDuration || 180;
+    const lifeT = 1 - (duration / maxDuration); // 0 -> 1
 
-    // Timeline Configuration
-    const T_GATHER = 0.3; // 30% time gathering (0s - 0.9s)
-    const T_BURST = 0.35; // 5% burst frame (0.9s - 1.05s)
-    const RADIUS = p.radius || 150;
+    const RADIUS = entity.radius || 150;
 
-    // --- PHASE 1: THE GATHERING (0% -> 30%) ---
+    // Cinematic Phases (Synced with GameCanvas logic)
+    const T_GATHER = 0.76;
+    const T_BURST = 0.80;
+
+    // --- PHASE 1: THE GATHERING (0.0 -> 0.76) ---
     if (lifeT < T_GATHER) {
-        const t = lifeT / T_GATHER; // 0 -> 1
-        const easeIn = t * t * t;   // Cubic ease in
+        const gatherT = lifeT / T_GATHER; // 0 -> 1
+        const easeIn = Math.pow(gatherT, 3); // Cubic ease-in for tension
 
-        // 1. Ambient Glow (Ground)
-        ctx.save();
-        ctx.scale(1, 0.5);
-        const glowR = RADIUS * (0.5 + easeIn * 0.5);
-        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, glowR);
-        grad.addColorStop(0, `rgba(168, 85, 247, ${t * 0.3})`);
-        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(0, 0, glowR, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-
-        // 2. Core Sphere (Imploding Energy)
-        const coreR = RADIUS * 0.4 * easeIn;
-        const coreGrad = ctx.createRadialGradient(0, 0, coreR * 0.2, 0, 0, coreR);
-        coreGrad.addColorStop(0, '#ffffff'); // White hot center
-        coreGrad.addColorStop(0.4, '#d8b4fe'); // Light Purple
-        coreGrad.addColorStop(1, 'rgba(88, 28, 135, 0)'); // Deep Purple fade
-        ctx.fillStyle = coreGrad;
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.beginPath(); ctx.arc(0, 0, coreR, 0, Math.PI * 2); ctx.fill();
-
-        // 3. Gathering Particles (Procedural Reverse-Explosion)
-        const numParticles = 60;
-        ctx.lineWidth = 2;
+        // 1. Suction Particles (Inward Spirals)
+        const numParticles = 32; // Increased count
+        ctx.lineWidth = 1.5;
         for (let i = 0; i < numParticles; i++) {
-            const pSeed = (seed + i * 13.5) % 1000;
-            const angle = (pSeed % 360) * (Math.PI / 180);
-            const distStart = RADIUS * 1.5;
-            // Particles move from Dist -> 0 as t goes 0 -> 1
-            const pSpeed = 1 + (pSeed % 2);
-            // We want them to arrive roughly at t=1. 
-            // Simple linear lerp from dist to 0
-            const currentDist = distStart * (1 - t);
+            const pSeed = (seed + i * 13.7) % 1000;
+            const angle = (pSeed / 1000) * Math.PI * 2 + (time * 0.05);
+            // Dynamic radius based on time - spiraling in
+            const startDist = RADIUS * (1.5 + (pSeed % 10) / 10);
+            const dist = startDist * (1 - easeIn);
 
-            // Only draw if getting close (sucking in)
-            if (currentDist > 5) {
-                const px = Math.cos(angle) * currentDist;
-                const py = Math.sin(angle) * currentDist;
-                const size = t * 3;
-
-                // Draw Streak
+            if (dist > 25) { // Stop before hitting the larger pearl
+                const px = Math.cos(angle) * dist;
+                const py = Math.sin(angle) * dist;
+                ctx.strokeStyle = `rgba(167, 139, 250, ${0.3 + easeIn * 0.7})`;
                 ctx.beginPath();
                 ctx.moveTo(px, py);
-                // Trail points AWAY from center
-                const trailLen = size * 4;
-                ctx.lineTo(px + Math.cos(angle) * trailLen, py + Math.sin(angle) * trailLen);
-
-                ctx.strokeStyle = `rgba(192, 132, 252, ${t})`;
+                const tailLen = 15 * easeIn;
+                ctx.lineTo(px + Math.cos(angle) * tailLen, py + Math.sin(angle) * tailLen);
                 ctx.stroke();
             }
         }
-    }
-    // --- PHASE 2 & 3: BURST & AFTERMATH (30% -> 100%) ---
-    else {
-        const postT = (lifeT - T_GATHER) / (1 - T_GATHER); // 0 -> 1 (Time since burst)
 
-        // 1. Crater / Scorched Earth (Permanent after burst)
+        // 2. Enhanced Singularity Pearl (Larger, Richer)
+        // Size: 8px -> 24px (Significant presence)
+        const pulse = Math.sin(time * 0.2) * 2;
+        const pearlSize = 8 + easeIn * 16 + pulse;
+
         ctx.save();
-        ctx.scale(1, 0.5);
-        ctx.globalCompositeOperation = 'multiply';
-        ctx.fillStyle = `rgba(20, 0, 30, ${Math.max(0, 0.6 - postT * 0.6)})`; // Fade extremely slowly
-        ctx.beginPath(); ctx.arc(0, 0, RADIUS * 0.9, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        ctx.shadowBlur = 25 * easeIn;
+        ctx.shadowColor = '#c084fc'; // Intense purple glow
 
-        // 2. THE BURST (Brief Shockwaves)
-        if (lifeT < T_BURST + 0.1) { // Extend window slightly
-            const burstDuration = T_BURST + 0.1 - T_GATHER;
-            const burstProgress = (lifeT - T_GATHER) / burstDuration; // 0 -> 1
+        // 2a. Accretion Disk (Rotating Particle Ring)
+        if (gatherT > 0.2) {
+            ctx.save();
+            ctx.rotate(time * 0.1);
+            ctx.scale(1, 0.3); // Flatten to look like a disk
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(167, 139, 250, ${gatherT * 0.6})`;
+            ctx.lineWidth = 2;
+            ctx.arc(0, 0, pearlSize * 2.5, 0, Math.PI * 2);
+            ctx.stroke();
 
-            if (burstProgress < 1) {
-                const waveR = RADIUS * 2.0 * burstProgress;
-
-                ctx.save();
-                ctx.scale(1, 0.6);
-                ctx.globalCompositeOperation = 'lighter';
-
-                // Primary Shockwave
-                const alpha = Math.max(0, 1 - burstProgress);
-                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-                ctx.lineWidth = 30 * alpha;
-                ctx.beginPath(); ctx.arc(0, 0, waveR, 0, Math.PI * 2); ctx.stroke();
-
-                // Secondary Ring
-                ctx.strokeStyle = `rgba(168, 85, 247, ${alpha})`;
-                ctx.lineWidth = 15;
-                ctx.beginPath(); ctx.arc(0, 0, waveR * 0.7, 0, Math.PI * 2); ctx.stroke();
-
-                // Flash
-                if (burstProgress < 0.2) {
-                    ctx.fillStyle = `rgba(255, 255, 255, ${0.8 * (1 - burstProgress * 5)})`;
-                    ctx.fillRect(-RADIUS * 3, -RADIUS * 3, RADIUS * 6, RADIUS * 6);
-                }
-                ctx.restore();
-            }
-        }
-
-        // 3. Debris & Smoke (Aftermath)
-        // Procedural Debris flying out
-        const numDebris = 12;
-        for (let i = 0; i < numDebris; i++) {
-            const dSeed = (seed + i * 99.1) % 1000;
-            const angle = (dSeed % 360) * (Math.PI / 180);
-            const speed = 10 + (dSeed % 10);
-            const maxDist = speed * 20; // Max fly distance
-            const curDist = Math.min(maxDist, speed * postT * 40); // Move out
-
-            // Gravity Arc
-            // Up fast, down slow
-            const flightDur = 0.5; // Landing time
-            const arcH = Math.max(0, Math.sin(Math.min(1, postT / flightDur) * Math.PI) * 100);
-
-            const dx = Math.cos(angle) * curDist;
-            const dy = Math.sin(angle) * curDist - arcH;
-
-            if (postT < 0.8) {
-                ctx.save();
-                ctx.translate(dx, dy);
-                ctx.rotate(postT * (dSeed % 10)); // Spin
-                ctx.fillStyle = '#4b5563'; // Grey Rock
-                const debrisSize = 4 + (dSeed % 6);
-                ctx.fillRect(-debrisSize / 2, -debrisSize / 2, debrisSize, debrisSize);
-                ctx.restore();
-            }
-        }
-
-        // Smoke Clouds (Rising)
-        const numClouds = 10;
-        for (let i = 0; i < numClouds; i++) {
-            const cSeed = (seed + i * 44.4) % 1000;
-            const angle = (cSeed % 360) * (Math.PI / 180);
-            const spread = (cSeed % RADIUS);
-            const dist = spread * postT;
-            const rise = postT * 80 + (cSeed % 40);
-
-            const alpha = Math.max(0, (1 - postT * 1.5) * 0.3); // Fade out faster
-            if (alpha > 0) {
-                ctx.globalAlpha = alpha;
-                ctx.fillStyle = '#6b7280';
+            // Disk particles
+            for (let k = 0; k < 12; k++) {
+                const ka = (k / 12) * Math.PI * 2 + time * 0.2;
+                const kr = pearlSize * (2.0 + Math.random() * 0.5);
+                ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
-                const cSize = 30 + postT * 40 + (cSeed % 20);
-                ctx.arc(Math.cos(angle) * dist, Math.sin(angle) * dist * 0.5 - rise, cSize, 0, Math.PI * 2);
+                ctx.arc(Math.cos(ka) * kr, Math.sin(ka) * kr, 1.5, 0, Math.PI * 2);
                 ctx.fill();
             }
+            ctx.restore();
         }
+
+        // 2b. Energy Arcs (Random electrical discharges)
+        if (gatherT > 0.4 && Math.random() < gatherT) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            const arcAngle = Math.random() * Math.PI * 2;
+            ctx.moveTo(Math.cos(arcAngle) * pearlSize, Math.sin(arcAngle) * pearlSize);
+            ctx.lineTo(Math.cos(arcAngle) * pearlSize * 2.5, Math.sin(arcAngle) * pearlSize * 2.5);
+            ctx.stroke();
+        }
+
+        // 2c. Pearl Core (Obsidian Body)
+        const pearlGrad = ctx.createRadialGradient(-4, -4, 0, 0, 0, pearlSize);
+        pearlGrad.addColorStop(0, '#4b5563'); // Dark gray hint
+        pearlGrad.addColorStop(0.3, '#000000'); // Pure black
+        pearlGrad.addColorStop(1, '#1e1b4b'); // Deep indigo rim
+        ctx.fillStyle = pearlGrad;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, pearlSize, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2d. Specular Highlight (Glassy texture)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.beginPath();
+        // Offset highlight to top-left
+        ctx.ellipse(-pearlSize * 0.35, -pearlSize * 0.35, pearlSize * 0.25, pearlSize * 0.15, Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+    // --- PHASE 2: THE BURST (0.4 -> 0.45) ---
+    else if (lifeT < T_BURST) {
+        const burstT = (lifeT - T_GATHER) / (T_BURST - T_GATHER);
+
+        // 1. Chromatic Aberration Shockwave
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const waveR = RADIUS * (1.0 + burstT * 3.0);
+        const waveWidth = 80 * (1 - burstT);
+        const alpha = (1 - burstT) * 0.6;
+
+        const aberrations = [
+            { color: `rgba(255, 50, 50, ${alpha})`, off: 12 },
+            { color: `rgba(255, 255, 255, ${alpha})`, off: 0 },
+            { color: `rgba(50, 50, 255, ${alpha})`, off: -12 }
+        ];
+
+        aberrations.forEach(ab => {
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(0, waveR + ab.off), 0, Math.PI * 2);
+            ctx.lineWidth = waveWidth;
+            ctx.strokeStyle = ab.color;
+            ctx.stroke();
+        });
+        ctx.restore();
+
+        // 2. Initial Debris Burst
+        const numStones = 15;
+        for (let i = 0; i < numStones; i++) {
+            const sSeed = (seed + i * 41.3) % 1000;
+            const angle = (sSeed / 1000) * Math.PI * 2;
+            const dist = RADIUS * burstT * 4.0;
+            const px = Math.cos(angle) * dist;
+            const py = Math.sin(angle) * dist;
+
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(burstT * 10 + sSeed);
+            drawProceduralStone(ctx, sSeed, 8, 1);
+            ctx.restore();
+        }
+    }
+    // --- PHASE 3: AFTERMATH (0.45 -> 1.0) ---
+    else {
+        const aftermathT = (lifeT - T_BURST) / (1 - T_BURST);
+        const fade = 1 - aftermathT;
+
+        // 1. Expanding Dust Ring
+        const numDust = 8;
+        ctx.save();
+        ctx.globalAlpha = fade * 0.3;
+        ctx.fillStyle = '#4b5563';
+        for (let i = 0; i < numDust; i++) {
+            const dSeed = (seed + i * 19.9) % 1000;
+            const angle = (dSeed / 1000) * Math.PI * 2;
+            const dist = RADIUS * (1.5 + aftermathT * 2.0);
+            const size = 60 + aftermathT * 100;
+            ctx.beginPath();
+            ctx.arc(Math.cos(angle) * dist, Math.sin(angle) * dist, size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // 2. Procedural Debris with Motion Blur
+        const numDebris = 12;
+        for (let i = 0; i < numDebris; i++) {
+            const debSeed = (seed + i * 31.7) % 1000;
+            const angle = (debSeed / 1000) * Math.PI * 2;
+            const speed = 5 + (debSeed % 10);
+            const easedDist = RADIUS * 1.5 + speed * Math.pow(aftermathT, 0.7) * 300;
+            const px = Math.cos(angle) * easedDist;
+            const py = Math.sin(angle) * easedDist;
+
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(aftermathT * 8 + debSeed);
+
+            if (fade > 0.2) {
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = `rgba(107, 114, 128, ${fade * 0.4})`;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                const tailLen = -30 * fade;
+                ctx.lineTo(Math.cos(-angle) * tailLen, Math.sin(-angle) * tailLen);
+                ctx.stroke();
+            }
+
+            drawProceduralStone(ctx, debSeed, 6 + (debSeed % 6), fade);
+            ctx.restore();
+        }
+
+        // 3. Ground Distortion
+        ctx.save();
+        ctx.scale(1, 0.5);
+        const groundGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, RADIUS * 2);
+        groundGrad.addColorStop(0, `rgba(0,0,0, ${fade * 0.3})`);
+        groundGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = groundGrad;
+        ctx.beginPath(); ctx.arc(0, 0, RADIUS * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
     }
 
     ctx.restore();
 };
+
+/**
+ * Procedural Stone Drawing Helper
+ */
+const drawProceduralStone = (ctx: CanvasRenderingContext2D, seed: number, baseSize: number, alpha: number) => {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#1f2937'; // Slate 800
+    ctx.strokeStyle = '#4b5563'; // Slate 600
+    ctx.lineWidth = 1;
+
+    const sides = 3 + (Math.floor(seed) % 4); // 3-6 sides
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+        const theta = (i / sides) * Math.PI * 2;
+        const rSeed = (seed + i * 7.7) % 100;
+        const r = baseSize * (0.6 + (rSeed / 100) * 0.6);
+        const x = Math.cos(theta) * r;
+        const y = Math.sin(theta) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+};
+
 
 // --- HELPER: Draw Ultimate Celestial Hand (Module 1: Composite Rendering) ---
 const drawStarHand = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, scale: number, time: number, grip: number) => {
@@ -4053,28 +4537,19 @@ const drawStarHand = (ctx: CanvasRenderingContext2D, x: number, y: number, angle
         ctx.lineTo(0, width);
         ctx.closePath();
 
-        // 2. Texture Embedding (Clipping)
-        ctx.save();
-        ctx.clip();
-
-        // Inner Nebula (Scrolling) - RESTORED BRIGHTNESS (Mid-level)
+        // 2. Texture Embedding - Combined fill to avoid clip
         const nebulaGrad = ctx.createLinearGradient(0, -20, len, 20);
-        nebulaGrad.addColorStop(0, '#3b0764'); // Deep Purple
-        nebulaGrad.addColorStop(0.3 + Math.sin(time) * 0.1, '#7e22ce'); // Rich Purple (Brighter than last edit)
-        nebulaGrad.addColorStop(1, '#000'); // Void
+        nebulaGrad.addColorStop(0, '#3b0764');
+        nebulaGrad.addColorStop(1, '#000');
         ctx.fillStyle = nebulaGrad;
         ctx.fill();
 
-        // "Galaxy" Noise Overlay (Simulated by dots)
-        // RESTORED BRIGHTNESS
-        ctx.fillStyle = 'rgba(167, 139, 250, 0.6)'; // Brighter alpha (0.4 -> 0.6)
-        for (let i = 0; i < 3; i++) {
+        // Dots (Simulated Stars) - Reduced
+        ctx.fillStyle = 'rgba(167, 139, 250, 0.4)';
+        for (let i = 0; i < 2; i++) {
             const px = (time * 10 + i * 20) % (len + 20) - 10;
-            const py = Math.sin(time + i) * width;
-            ctx.beginPath(); ctx.arc(px, py, width * 0.3, 0, Math.PI * 2); ctx.fill();
+            ctx.fillRect(px, -1, 2, 2);
         }
-
-        ctx.restore(); // End Clip
 
         // 3. Volumetric Lighting (Inner Glow) - RESTORED BRIGHTNESS
         const innerGlow = ctx.createLinearGradient(0, -width, 0, width);
@@ -4085,10 +4560,9 @@ const drawStarHand = (ctx: CanvasRenderingContext2D, x: number, y: number, angle
         ctx.fillStyle = innerGlow;
         ctx.fill();
 
-        // 4. Rim Light (Edge Highlight) - RESTORED BRIGHTNESS
-        ctx.shadowBlur = 8; ctx.shadowColor = '#d8b4fe'; // Stronger shadow
-        ctx.strokeStyle = `rgba(192, 132, 252, ${0.6 + Math.sin(time * 10) * 0.2})`; // Brighter Lavender
-        ctx.lineWidth = 2; // Thicker rim
+        // 4. Rim Light (Edge Highlight) - Removed shadowBlur
+        ctx.strokeStyle = `rgba(192, 132, 252, ${0.4 + Math.sin(time * 10) * 0.2})`;
+        ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.shadowBlur = 0;
 
@@ -4108,15 +4582,12 @@ const drawStarHand = (ctx: CanvasRenderingContext2D, x: number, y: number, angle
         const scale = 1 + Math.sin(time * 5) * 0.15;
         ctx.scale(scale, scale);
         // Core
-        ctx.fillStyle = '#f59e0b'; // Gold
-        ctx.shadowBlur = 10; ctx.shadowColor = '#d97706';
+        ctx.fillStyle = '#f59e0b';
         ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-        // Cross Flare
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'; // Higher alpha
-        ctx.shadowBlur = 0;
-        ctx.beginPath();
-        ctx.rect(-r * 1.5, -r * 0.3, r * 3, r * 0.6);
-        ctx.rect(-r * 0.3, -r * 1.5, r * 0.6, r * 3);
+        // Cross Flare - Simplified
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.fillRect(-r * 1.5, -0.5, r * 3, 1);
+        ctx.fillRect(-0.5, -r * 1.5, 1, r * 3);
         ctx.fill();
         ctx.restore();
     };
@@ -4149,7 +4620,8 @@ const drawStarHand = (ctx: CanvasRenderingContext2D, x: number, y: number, angle
     // Module 2.2: Independent Grasping Action
     // "grip" parameter (0 to 1) controls the tightness
 
-    // Draw Fingers (Back to Front)
+    // Draw Fingers (Full 5 fingers: Thumb + 4)
+    // Order: Pinky -> Thumb (4 -> 0) to ensure thumb is drawn last (on top if overlapping)
     [4, 3, 2, 1, 0].forEach(idx => {
         const f = fingers[idx];
         const segLen = (f.len * 0.9) / f.segs;
@@ -4182,11 +4654,10 @@ const drawStarHand = (ctx: CanvasRenderingContext2D, x: number, y: number, angle
         }
     });
 
-    // Palm Core Flare - RESTORED
+    // Palm Core Flare - Simplified
     ctx.globalCompositeOperation = 'lighter';
     const coreGrad = ctx.createRadialGradient(0, -10, 0, 0, -10, 20);
-    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.7)'); // Brighter 0.4 -> 0.7
-    coreGrad.addColorStop(0.5, 'rgba(139, 92, 246, 0.4)');
+    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
     coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = coreGrad;
     ctx.beginPath(); ctx.arc(0, -10, 30, 0, Math.PI * 2); ctx.fill();
@@ -4215,16 +4686,15 @@ const drawVoidRift = (ctx: CanvasRenderingContext2D, p: Entity, time: number) =>
     }
 
     // --- Module 4: Environment Interaction (Ground Light) ---
-    // Cast light underneath everything
+    // Cast light underneath everything (Simplified)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const groundPulse = Math.sin(time * 0.2) * 0.1 + 0.9;
-    const groundGrad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.5);
-    groundGrad.addColorStop(0, `rgba(76, 29, 149, ${0.4 * groundPulse})`); // Purple
-    groundGrad.addColorStop(0.5, `rgba(139, 92, 246, ${0.1 * groundPulse})`);
+    const groundGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 2.0);
+    groundGrad.addColorStop(0, `rgba(139, 92, 246, ${0.3 * groundPulse})`);
     groundGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = groundGrad;
-    ctx.beginPath(); ctx.arc(0, 0, r * 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, r * 2.0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     // Opening Scaling
@@ -4247,10 +4717,10 @@ const drawVoidRift = (ctx: CanvasRenderingContext2D, p: Entity, time: number) =>
     // --- RIFT RENDERING (Background) ---
     // (Simplified from previous for reliability in "Ultimate" structure)
     ctx.save();
-    // Mask
+    // Mask - Reduced segments
     ctx.beginPath();
-    for (let i = 0; i <= 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
+    for (let i = 0; i <= 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
         const noise = Math.sin(a * 8 + time) * 15;
         const d = r + noise;
         if (i == 0) ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d);
@@ -4263,27 +4733,26 @@ const drawVoidRift = (ctx: CanvasRenderingContext2D, p: Entity, time: number) =>
     nebGrad.addColorStop(0.5, '#2e1065');
     nebGrad.addColorStop(1, '#4c1d95');
     ctx.fillStyle = nebGrad; ctx.fill();
-    // Stars
+    // Stars - Reduced count and simplified drawing
     ctx.fillStyle = '#fff';
-    for (let i = 0; i < 30; i++) {
-        const sz = Math.random() * 2;
+    for (let i = 0; i < 12; i++) {
         const px = Math.sin(i * 55 + time * 0.1) * r;
         const py = Math.cos(i * 12 + time * 0.15) * r;
-        ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(px, py, 2, 2);
     }
     ctx.restore();
 
-    // Border
+    // Border - Reduced segments and removed shadowBlur
     ctx.beginPath();
-    for (let i = 0; i <= 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
+    for (let i = 0; i <= 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
         const noise = Math.sin(a * 8 + time) * 15;
         const d = r + noise;
         if (i == 0) ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d);
         else ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
     }
-    ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 3; ctx.shadowBlur = 10; ctx.shadowColor = '#d8b4fe';
-    ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 3;
+    ctx.stroke();
 
 
     // --- Module 4: Rift Eruption (Particles) ---
@@ -4374,9 +4843,435 @@ const drawVoidRift = (ctx: CanvasRenderingContext2D, p: Entity, time: number) =>
     ctx.restore();
 };
 
+// 4. Mage S3 Evolution: Spirit Sword (Ghostly Weapon)
+const drawSpiritSword = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // Rotate to face velocity
+    if (p.velocity && (Math.abs(p.velocity.x) > 0.01 || Math.abs(p.velocity.y) > 0.01)) {
+        const angle = Math.atan2(p.velocity.y, p.velocity.x) + Math.PI / 2;
+        ctx.rotate(angle);
+    } else {
+        ctx.rotate(time * 0.1); // Idle spin
+    }
+
+    const scale = 1.0;
+    ctx.scale(scale, scale);
+
+    // Ethereal Glow
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#c084fc';
+
+    // Blade Body (Energy)
+    const bladeGrad = ctx.createLinearGradient(0, -30, 0, 10);
+    bladeGrad.addColorStop(0, '#ffffff');
+    bladeGrad.addColorStop(0.3, '#e879f9');
+    bladeGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+    ctx.fillStyle = bladeGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(0, -40); // Tip
+    ctx.lineTo(6, -10);
+    ctx.lineTo(2, 10);
+    ctx.lineTo(-2, 10);
+    ctx.lineTo(-6, -10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Core
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(0, -35);
+    ctx.lineTo(2, -10);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-2, -10);
+    ctx.fill();
+
+    // Hilt / Crossguard (Ornate Gold/Purple)
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = '#fae8ff';
+    ctx.beginPath();
+    ctx.moveTo(-10, 8);
+    ctx.quadraticCurveTo(0, 15, 10, 8);
+    ctx.lineTo(0, 2);
+    ctx.fill();
+
+    // Particles (Trail)
+    if (Math.random() > 0.5) {
+        ctx.fillStyle = '#d8b4fe';
+        const py = -20 + Math.random() * 40;
+        const px = (Math.random() - 0.5) * 10;
+        ctx.beginPath(); ctx.arc(px, py, 2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+};
+
+// 5. Mage S4 Evolution: Nebula Field (Galaxy Ground Effect)
+const drawNebulaField = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    const r = p.radius || 300;
+
+    // Fade in/out
+    const maxDur = p.maxDuration || 900;
+    const curDur = p.duration || 0;
+    const alpha = Math.min(1, curDur / 60, (maxDur - curDur) / 60);
+
+    ctx.globalAlpha = Math.max(0, alpha);
+
+    // 1. Base Dark Void (Ground Stain)
+    ctx.save();
+    ctx.scale(1, 0.5); // Perspective
+    const baseGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    baseGrad.addColorStop(0, 'rgba(15, 5, 40, 0.8)'); // Dark Center
+    baseGrad.addColorStop(0.7, 'rgba(59, 7, 100, 0.4)'); // Purple Edge
+    baseGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = baseGrad;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Spiral Galaxy Arms
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.rotate(time * 0.02); // Slow rotation
+
+    const arms = 3;
+    for (let j = 0; j < arms; j++) {
+        ctx.beginPath();
+        const offset = (j / arms) * Math.PI * 2;
+        for (let i = 0; i < 40; i++) {
+            const t = i / 40;
+            const theta = offset + t * Math.PI * 3;
+            const dist = t * r * 0.9;
+            const x = Math.cos(theta) * dist;
+            const y = Math.sin(theta) * dist;
+            const width = t * 60 * (1 - t) + 10;
+
+            const pointAlpha = Math.sin(t * Math.PI) * 0.3;
+            ctx.fillStyle = `rgba(167, 139, 250, ${pointAlpha})`; // Violet
+            ctx.beginPath(); ctx.arc(x, y, width, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+
+    // 3. Stars (Static relative to field)
+    const starCount = 30;
+    // Pseudo-random but consistent stars
+    const seed = p.pos.x;
+    for (let i = 0; i < starCount; i++) {
+        const starAngle = (seed + i * 13) % (Math.PI * 2);
+        const starDist = ((seed + i * 7) % 100) / 100 * r;
+        const sx = Math.cos(starAngle) * starDist;
+        const sy = Math.sin(starAngle) * starDist;
+
+        ctx.fillStyle = '#fff';
+        const twinkle = Math.abs(Math.sin(time * 0.1 + i));
+        const sz = 1 + twinkle * 2;
+        ctx.beginPath(); ctx.arc(sx, sy, sz, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+    ctx.restore();
+};
+
+// NEW: Soul Harvest Aura (Passive Evo) - Orbiting souls around player
+export const drawSoulHarvestAura = (ctx: CanvasRenderingContext2D, player: Entity, time: number, soulCount: number) => {
+    if (soulCount <= 0) return;
+    ctx.save();
+    ctx.translate(player.pos.x, player.pos.y);
+
+    const maxVisibleSouls = Math.min(soulCount, 20); // Cap visual souls
+    const orbitRadius = 50 + Math.sin(time * 0.02) * 5;
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Draw orbiting souls
+    for (let i = 0; i < maxVisibleSouls; i++) {
+        const angle = (i / maxVisibleSouls) * Math.PI * 2 + time * 0.03;
+        const layerOffset = (i % 3) * 0.3; // Multi-layer orbit
+        const r = orbitRadius * (0.8 + layerOffset);
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r * 0.6; // Flatten for 2.5D
+
+        // Soul wisp
+        const soulGrad = ctx.createRadialGradient(x, y, 0, x, y, 8);
+        soulGrad.addColorStop(0, 'rgba(168, 85, 247, 0.9)'); // Purple core
+        soulGrad.addColorStop(0.5, 'rgba(139, 92, 246, 0.5)');
+        soulGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+
+        ctx.fillStyle = soulGrad;
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Trail
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.3)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 5, angle - 0.5, angle);
+        ctx.stroke();
+    }
+
+    // Central aura glow
+    const centralGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 60);
+    centralGrad.addColorStop(0, 'rgba(139, 92, 246, 0.1)');
+    centralGrad.addColorStop(0.5, 'rgba(88, 28, 135, 0.05)');
+    centralGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = centralGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 60, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soul counter text
+    if (soulCount >= 10) {
+        ctx.fillStyle = '#a855f7';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        const dmgBonus = Math.min(50, Math.floor(soulCount / 10));
+        ctx.fillText(`+${dmgBonus}%`, 0, -70);
+    }
+
+    ctx.restore();
+};
+
+// NEW: Chaos Barrier (Passive Evo) - Hexagonal protective barrier
+export const drawChaosBarrier = (ctx: CanvasRenderingContext2D, player: Entity, time: number, active: boolean) => {
+    if (!active) return;
+    ctx.save();
+    ctx.translate(player.pos.x, player.pos.y);
+
+    const radius = 45;
+    const pulse = 1 + Math.sin(time * 0.15) * 0.1;
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Hexagonal barrier segments
+    const segments = 6;
+    for (let i = 0; i < segments; i++) {
+        const angle = (i / segments) * Math.PI * 2 + time * 0.02;
+        const nextAngle = ((i + 1) / segments) * Math.PI * 2 + time * 0.02;
+
+        const x1 = Math.cos(angle) * radius * pulse;
+        const y1 = Math.sin(angle) * radius * pulse * 0.6;
+        const x2 = Math.cos(nextAngle) * radius * pulse;
+        const y2 = Math.sin(nextAngle) * radius * pulse * 0.6;
+
+        // Segment glow
+        const segGrad = ctx.createLinearGradient(x1, y1, x2, y2);
+        segGrad.addColorStop(0, 'rgba(236, 72, 153, 0.8)'); // Pink
+        segGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.9)'); // Purple
+        segGrad.addColorStop(1, 'rgba(59, 130, 246, 0.8)'); // Blue
+
+        ctx.strokeStyle = segGrad;
+        ctx.lineWidth = 4;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#a855f7';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+    }
+
+    // Inner shimmer
+    ctx.shadowBlur = 0;
+    const shimmerGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.8);
+    shimmerGrad.addColorStop(0, 'rgba(255, 255, 255, 0.1)');
+    shimmerGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.05)');
+    shimmerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shimmerGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rune symbols floating
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.font = '12px serif';
+    ctx.textAlign = 'center';
+    const runes = ['☯', '卍', '☆'];
+    for (let i = 0; i < 3; i++) {
+        const runeAngle = (i / 3) * Math.PI * 2 + time * 0.05;
+        const rx = Math.cos(runeAngle) * radius * 0.5;
+        const ry = Math.sin(runeAngle) * radius * 0.3 - 5;
+        ctx.fillText(runes[i], rx, ry);
+    }
+
+    ctx.restore();
+};
+
+// 6. Chain Lightning Effect (Talisman Storm Evolution)
+const drawChainLightning = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    if (!p.targetPos) return;
+    ctx.save();
+
+    const startX = p.pos.x;
+    const startY = p.pos.y;
+    const endX = p.targetPos.x;
+    const endY = p.targetPos.y;
+
+    // Fade based on duration
+    const alpha = Math.min(1, (p.duration || 8) / 8);
+
+    // Draw main lightning bolt with jagged segments
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+
+    const dist = Math.hypot(endX - startX, endY - startY);
+    const segments = Math.ceil(dist / 20);
+    const dx = (endX - startX) / segments;
+    const dy = (endY - startY) / segments;
+
+    for (let i = 1; i < segments; i++) {
+        const jitterX = (Math.random() - 0.5) * 25;
+        const jitterY = (Math.random() - 0.5) * 25;
+        ctx.lineTo(startX + dx * i + jitterX, startY + dy * i + jitterY);
+    }
+    ctx.lineTo(endX, endY);
+
+    // Outer glow (Purple)
+    ctx.strokeStyle = `rgba(167, 139, 250, ${alpha * 0.6})`;
+    ctx.lineWidth = 8;
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = '#a78bfa';
+    ctx.stroke();
+
+    // Middle layer (Magenta)
+    ctx.strokeStyle = `rgba(232, 121, 249, ${alpha * 0.8})`;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Core (White)
+    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#fff';
+    ctx.stroke();
+
+    // Sparks at both ends
+    ctx.fillStyle = '#fff';
+    ctx.shadowBlur = 15;
+    for (let i = 0; i < 3; i++) {
+        const sparkX = startX + (Math.random() - 0.5) * 20;
+        const sparkY = startY + (Math.random() - 0.5) * 20;
+        ctx.beginPath(); ctx.arc(sparkX, sparkY, 2 + Math.random() * 2, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 3; i++) {
+        const sparkX = endX + (Math.random() - 0.5) * 20;
+        const sparkY = endY + (Math.random() - 0.5) * 20;
+        ctx.beginPath(); ctx.arc(sparkX, sparkY, 2 + Math.random() * 2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+};
+
+// 7. Falling Meteor (Celestial Wrath Evolution)
+const drawFallingMeteor = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    const r = p.radius || 30;
+    const speed = Math.hypot(p.velocity.x, p.velocity.y);
+    const angle = Math.atan2(p.velocity.y, p.velocity.x);
+    ctx.rotate(angle);
+
+    // Fiery Trail
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Long trailing flame
+    const trailGrad = ctx.createLinearGradient(0, 0, -speed * 8, 0);
+    trailGrad.addColorStop(0, 'rgba(255, 200, 50, 0.9)');
+    trailGrad.addColorStop(0.3, 'rgba(255, 100, 0, 0.6)');
+    trailGrad.addColorStop(0.7, 'rgba(200, 50, 0, 0.3)');
+    trailGrad.addColorStop(1, 'rgba(100, 20, 0, 0)');
+
+    ctx.fillStyle = trailGrad;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.5, 0);
+    ctx.lineTo(-speed * 8, r * 2);
+    ctx.lineTo(-speed * 8, -r * 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner bright trail
+    const innerTrail = ctx.createLinearGradient(0, 0, -speed * 5, 0);
+    innerTrail.addColorStop(0, 'rgba(255, 255, 200, 1)');
+    innerTrail.addColorStop(0.5, 'rgba(255, 200, 100, 0.5)');
+    innerTrail.addColorStop(1, 'rgba(255, 100, 0, 0)');
+
+    ctx.fillStyle = innerTrail;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.3, 0);
+    ctx.lineTo(-speed * 5, r * 0.8);
+    ctx.lineTo(-speed * 5, -r * 0.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Meteor Core
+    ctx.rotate(-angle); // Reset rotation for core
+
+    // Rocky texture
+    const coreGrad = ctx.createRadialGradient(r * 0.2, -r * 0.2, 0, 0, 0, r);
+    coreGrad.addColorStop(0, '#fcd34d'); // Molten center
+    coreGrad.addColorStop(0.3, '#dc2626');
+    coreGrad.addColorStop(0.7, '#7f1d1d');
+    coreGrad.addColorStop(1, '#450a0a');
+
+    ctx.shadowBlur = 30;
+    ctx.shadowColor = '#f97316';
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+
+    // Cracks
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.7;
+    for (let i = 0; i < 4; i++) {
+        const crackAngle = (i / 4) * Math.PI * 2 + time * 0.1;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(crackAngle) * r * 0.9, Math.sin(crackAngle) * r * 0.9);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+};
+
+// 8. Meteor Impact (Celestial Wrath Evolution)
+const drawMeteorImpact = (ctx: CanvasRenderingContext2D, p: Entity) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    const maxDur = p.maxDuration || 15;
+    const progress = 1 - ((p.duration || 0) / maxDur);
+    const r = p.radius * (1 + progress * 10); // Expand rapidly
+    const alpha = 1 - progress;
+
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Shockwave ring
+    ctx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
+    ctx.lineWidth = 8 * (1 - progress);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+    // Inner fire ring
+    ctx.strokeStyle = `rgba(251, 191, 36, ${alpha * 0.8})`;
+    ctx.lineWidth = 4 * (1 - progress);
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2); ctx.stroke();
+
+    // Flash
+    if (progress < 0.3) {
+        const flashGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.5);
+        flashGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.3 - progress) * 2})`);
+        flashGrad.addColorStop(1, 'rgba(255, 200, 100, 0)');
+        ctx.fillStyle = flashGrad;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+};
+
 // 4. Mage S4: Chibaku Tensei (Ultimate Edition) - GEIBAKU TENSEI
-// 4. Mage S4: Chibaku Tensei (Ultimate Edition) - GEIBAKU TENSEI
-// 4. MAGE S4: CHIBAKU TENSEI (ULTIMATE DIRECTOR'S CUT)
 // S4: Chibaku Tensei (Cinematic Drop Edition)
 const drawChibakuTensei = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
@@ -4610,7 +5505,16 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'TALISMAN_HIT_BAGUA') drawTalismanHitBagua(ctx, p); // NEW: Hit effect
         else if (p.projectileType === 'GRAVITY_WELL') drawGravityWell(ctx, p, time);
         else if (p.projectileType === 'GRAVITY_VORTEX') drawGravityVortex(ctx, p, time); // NEW: S2 Targeting Vortex
+        else if (p.projectileType === 'GRAVITY_VORTEX') drawGravityVortex(ctx, p, time); // NEW: S2 Targeting Vortex
         else if (p.projectileType === 'VOID_RIFT') drawVoidRift(ctx, p, time); // NEW: S3 Cosmic Rift
+        else if (p.projectileType === 'LIGHTNING_STRIKE') drawLightPillar(ctx, p); // NEW: S1 Evolution
+        else if (p.projectileType === 'SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // NEW: S3 Evolution
+        else if (p.projectileType === 'VOID_SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // NEW: S3 Evolution Gate Variant
+        else if (p.projectileType === 'NEBULA_FIELD') drawNebulaField(ctx, p, time); // NEW: S4 Evolution
+        else if (p.projectileType === 'CHAIN_LIGHTNING') drawChainLightning(ctx, p, time); // NEW: Talisman Storm
+        else if (p.projectileType === 'FALLING_METEOR') drawFallingMeteor(ctx, p, time); // NEW: Celestial Wrath
+        else if (p.projectileType === 'METEOR_IMPACT') drawMeteorImpact(ctx, p); // NEW: Meteor Impact
+        else if (p.projectileType === 'METEOR_STORM') { /* Container only, no visual */ }
 
 
         else if (p.projectileType === 'CHIBAKU_CORE') drawChibakuTensei(ctx, p, time);
@@ -4670,46 +5574,7 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
     });
 };
 
-// NEW: Vertical Light Pillar (Oppressive Divine Strike)
-const drawLightPillar = (ctx: CanvasRenderingContext2D, p: Entity) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-
-    const lifeRatio = (p.duration || 40) / (p.maxDuration || 40) || 1; // 1.0 -> 0.0
-    const alpha = Math.sin(lifeRatio * Math.PI); // Fade in then out
-
-    // 1. Impact Ring (Ground)
-    isoArc(ctx, 0, 0, 40 * (1 - lifeRatio) + 10);
-    ctx.strokeStyle = `rgba(251, 191, 36, ${alpha})`;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // 2. The Pillar (Infinite Height)
-    // We draw a tall gradient rectangle relative to Y
-    const height = 800; // Screen height approx
-    const w = 30 * lifeRatio * (1 + Math.random() * 0.2); // Fluctuating width
-
-    const grad = ctx.createLinearGradient(0, 0, w, 0); // Horizontal gradient for cylinder look? 
-    // No, logical gradient from center out
-    const pillarGrad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-    pillarGrad.addColorStop(0, `rgba(251, 191, 36, 0)`);
-    pillarGrad.addColorStop(0.2, `rgba(251, 191, 36, ${alpha * 0.5})`);
-    pillarGrad.addColorStop(0.5, `rgba(255, 255, 255, ${alpha})`); // White core
-    pillarGrad.addColorStop(0.8, `rgba(251, 191, 36, ${alpha * 0.5})`);
-    pillarGrad.addColorStop(1, `rgba(251, 191, 36, 0)`);
-
-    ctx.fillStyle = pillarGrad;
-    ctx.globalCompositeOperation = 'screen'; // Additive blending
-    ctx.fillRect(-w / 2, -height, w, height); // Draw UPWARDS
-
-    // 3. Particles rising
-    ctx.fillStyle = '#fff';
-    if (Math.random() > 0.5) {
-        ctx.fillRect((Math.random() - 0.5) * w, -Math.random() * height, 2, 10);
-    }
-
-    ctx.restore();
-};
+// NOTE: drawLightPillar is defined earlier in the XUANMEN VFX section with enhanced visuals
 
 export const batchRenderParticles = (ctx: CanvasRenderingContext2D, particles: Entity[], time: number) => {
     particles.forEach(p => {

@@ -1,7 +1,8 @@
 
 import React, { useState } from 'react';
 import { CharacterClass, GameMode } from '../types';
-import { Sword, Crosshair, Flame, Wind, Scroll, Shield } from 'lucide-react';
+import { Sword, Crosshair, Flame, Wind, Scroll, Shield, Mail, MessageCircle, User } from 'lucide-react';
+import './RetroTV.css';
 
 interface MainMenuProps {
   onSelectClass: (c: CharacterClass, mode: GameMode) => void;
@@ -38,6 +39,8 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
   const [activeClass, setActiveClass] = useState<CharacterClass | null>(null);
   /* --- NEW STATE For Feature Guide --- */
   const [showGuide, setShowGuide] = useState(false);
+  /* --- NEW STATE For Developer Info --- */
+  const [showDevInfo, setShowDevInfo] = useState(false);
 
   return (
     <div className="relative w-full h-screen bg-[#f2f0e6] overflow-hidden flex font-serif select-none">
@@ -139,36 +142,95 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
 
         {/* --- 3. LEFT: MAIN TITLE --- */}
         <div className="h-full flex flex-col justify-between py-12 border-r border-slate-300/50 pr-8 mr-auto">
-          <div className="w-10 h-10 border-2 border-[#b91c1c] p-1 rotate-12 opacity-80">
-            <div className="w-full h-full bg-[#b91c1c] text-[#f2f0e6] flex items-center justify-center font-black text-xs leading-none">
-              独<br />行
-            </div>
-          </div>
 
           <div className="flex-1 flex items-center writing-vertical-rl">
+            {/* 独行 stamp moved next to title */}
+            <div className="w-16 h-16 border-2 border-[#b91c1c] p-1 rotate-12 opacity-90 mr-4 flex-shrink-0">
+              <div className="w-full h-full bg-[#b91c1c] text-[#f2f0e6] flex items-center justify-center font-black text-xl leading-none" style={{ fontFamily: '"Noto Serif SC", serif' }}>
+                独<br />行
+              </div>
+            </div>
             <h1 className="text-8xl font-black text-slate-900 tracking-[0.2em] leading-none drop-shadow-sm" style={{ fontFamily: '"Noto Serif SC", serif' }}>
               天涯<span className="text-[#b91c1c]">·</span>过客
             </h1>
           </div>
 
           <div className="flex flex-col gap-6">
-            {/* NEW: Guide Button */}
-            <button
-              onClick={() => setShowGuide(true)}
-              className="group flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity duration-300"
-            >
-              <div className="p-2 border border-slate-400 rounded-full group-hover:border-[#b91c1c] group-hover:text-[#b91c1c] transition-colors">
-                <Scroll size={16} />
-              </div>
-              <span className="writing-vertical-rl text-xs text-slate-500 font-bold tracking-widest group-hover:text-[#b91c1c] transition-colors">
-                江湖指引
-              </span>
-            </button>
 
             <div className="writing-vertical-rl text-[10px] text-slate-400 tracking-widest flex items-center gap-4 border-l border-slate-300 px-1">
               <span>VER 2.0.0</span>
               <span className="h-4 w-[1px] bg-slate-300"></span>
               <span>POWERED BY GEMINI</span>
+            </div>
+          </div>
+        </div>
+
+        {/* --- CENTERED MARIO BRICK GUIDE BUTTON --- */}
+        <div
+          className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-30 cursor-pointer group"
+          onClick={() => setShowGuide(true)}
+        >
+          <div className="flex flex-col items-center gap-4">
+            {/* Pixel Brick */}
+            <div className="brick-wrapper transform scale-[3] group-hover:scale-[3.5] transition-transform duration-300">
+              <div className="brick"></div>
+            </div>
+            <span className="text-xl font-black text-slate-700 tracking-widest group-hover:text-[#b91c1c] transition-colors mt-8" style={{ fontFamily: '"Noto Serif SC", serif' }}>
+              江 湖 指 引
+            </span>
+            <span className="text-sm text-slate-400 tracking-wider">点击砖块开始</span>
+          </div>
+        </div>
+
+        {/* --- TEST VERSION LABEL --- */}
+        <div className="absolute top-8 left-8 flex flex-col gap-3 z-20">
+          <div className="bg-[#b91c1c] text-[#f2f0e6] px-6 py-2 rounded-sm shadow-lg transform -rotate-3">
+            <span className="text-2xl font-black tracking-wider" style={{ fontFamily: '"Noto Serif SC", serif' }}>测试版本</span>
+          </div>
+          <div className="text-base text-slate-600 tracking-wider ml-2 mt-1" style={{ fontFamily: '"Noto Serif SC", serif' }}>
+            可在游戏内左下角设置内<br />
+            <span className="text-[#b91c1c] font-bold text-5xl" style={{ fontFamily: '"Ma Shan Zheng", cursive' }}>「开挂」</span>
+          </div>
+        </div>
+
+        {/* --- RETRO TV COMPONENT --- */}
+        <div className="absolute bottom-8 left-8 cursor-pointer hover:scale-105 transition-transform duration-300 z-20" onClick={() => setShowDevInfo(true)}>
+          <div className="main_wrapper">
+            <div className="main">
+              <div className="antenna">
+                <div className="antenna_shadow"></div>
+                <div className="a1"></div>
+                <div className="a1d"></div>
+                <div className="a2"></div>
+                <div className="a2d"></div>
+              </div>
+              <div className="tv">
+                <div className="display_div">
+                  <div className="screen_out">
+                    <div className="screen_out1">
+                      <div className="screen">
+                        <span className="text-base text-slate-800 font-bold" style={{ fontFamily: '"Noto Serif SC", serif', letterSpacing: '0.1em' }}>
+                          关键信息<br />来点击我
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="buttons_div">
+                  <div className="b1"><div></div></div>
+                  <div className="b2"></div>
+                  <div className="speakers">
+                    <div className="g"></div>
+                    <div className="g1"><div className="g11"></div><div className="g12"></div><div className="g13"></div></div>
+                    <div className="g"></div>
+                  </div>
+                </div>
+              </div>
+              <div className="bottom">
+                <div className="base1"></div>
+                <div className="base2"></div>
+                <div className="base3"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -250,6 +312,52 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                 阅毕，踏上征程
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- DEVELOPER INFO MODAL --- */}
+      {showDevInfo && (
+        <div className="absolute inset-0 z-50 bg-slate-900/95 backdrop-blur-md flex items-center justify-center animate-in fade-in duration-300" onClick={() => setShowDevInfo(false)}>
+          <div className="bg-[#f2f0e6] p-8 rounded-lg shadow-2xl max-w-md w-full mx-4 animate-in zoom-in-95 duration-300" onClick={(e) => e.stopPropagation()}>
+            <div className="text-center mb-8">
+              <div className="w-28 h-28 mx-auto rounded-full overflow-hidden mb-4 shadow-lg border-4 border-[#b91c1c]">
+                <img
+                  src="/assets/主角照片/tn.jpg"
+                  alt="韦君儒"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <h2 className="text-3xl font-black text-slate-900 tracking-widest mb-2" style={{ fontFamily: '"Noto Serif SC", serif' }}>
+                韦君儒
+              </h2>
+              <p className="text-slate-600 tracking-wider">独立开发人</p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex items-center gap-4 p-3 bg-slate-100 rounded-lg">
+                <Mail size={20} className="text-[#b91c1c]" />
+                <div>
+                  <div className="text-xs text-slate-500 uppercase tracking-wider">邮箱</div>
+                  <div className="text-slate-800 font-mono">1617266489@qq.com</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 p-3 bg-slate-100 rounded-lg">
+                <MessageCircle size={20} className="text-[#22c55e]" />
+                <div>
+                  <div className="text-xs text-slate-500 uppercase tracking-wider">微信号</div>
+                  <div className="text-slate-800 font-mono">veziru777</div>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowDevInfo(false)}
+              className="w-full mt-8 px-6 py-3 bg-[#b91c1c] text-[#f2f0e6] font-bold tracking-widest hover:bg-[#991b1b] transition-colors rounded-sm"
+            >
+              知道了
+            </button>
           </div>
         </div>
       )}
