@@ -339,6 +339,30 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         if (characterClass === CharacterClass.GUNNER) { if (player.upgradeCounts?.['quick_draw_prep']) { player.quickDrawStacks = 3; player.quickReloadBuffTimer = 3000; addFloatingText("速射准备!", player.pos.x, player.pos.y - 60, '#facc15', 1.2); } }
     };
 
+    const spawnWaterPortal = (pos: Vector2) => {
+        portalRef.current = {
+            id: `PORTAL_${Date.now()}`,
+            type: 'portal',
+            subtype: DecorationType.WATER_PORTAL,
+            pos: { ...pos },
+            velocity: { x: 0, y: 0 },
+            radius: 50,
+            color: '#22d3ee',
+            hp: 9999, maxHp: 9999,
+            rotation: 0,
+            alpha: 0, // Fade in
+            animationState: 'OPENING' // Custom property for animation logic if needed
+        } as any;
+
+        // Massive particle effect
+        spawnParticle(pos, '#22d3ee', 60, 6, 4);
+        spawnParticle(pos, '#bae6fd', 40, 8, 3);
+        spawnParticle(pos, '#ffffff', 20, 10, 2);
+
+        // Sound
+        audioManager.playPortal();
+    };
+
     const handleBossDefeated = (pos: Vector2) => {
         const startTileX = Math.floor(pos.x / TILE_SIZE);
         const startTileY = Math.floor(pos.y / TILE_SIZE);
@@ -396,7 +420,25 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             // Visual cue
             addFloatingText("幽冥渡船已现世!", spawnPos.x, spawnPos.y - 50, '#3b82f6', 3.0);
             spawnParticle(spawnPos, '#3b82f6', 30, 8); // Huge splash/magic effect
-            audioManager.playPortal();
+            audioManager.playPortal(); // Existing sound
+
+            // OPEN SPEC: Spawn Water Portal nearby (e.g., 3 tiles away)
+            // Try to find another water tile nearby
+            let portalX = foundX + 3;
+            let portalY = foundY;
+            if (portalX >= MAP_WIDTH || mapRef.current[portalY][portalX] !== TileType.WATER) {
+                // Fallback: spawn closer or on same spot if needed, but let's try to offset
+                // If not water, just force it to be water or spawn on top
+                portalX = foundX + 2;
+            }
+            // Ensure portal location is water
+            if (portalX < MAP_WIDTH && portalY < MAP_HEIGHT) {
+                if (mapRef.current[portalY][portalX] !== TileType.WATER) {
+                    mapRef.current[portalY][portalX] = TileType.WATER;
+                }
+                spawnWaterPortal({ x: portalX * TILE_SIZE + TILE_SIZE / 2, y: portalY * TILE_SIZE + TILE_SIZE / 2 });
+                addFloatingText("传送门开启!", portalX * TILE_SIZE, portalY * TILE_SIZE - 60, '#22d3ee', 3.0);
+            }
         }
     };
 
@@ -405,6 +447,15 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
         // Portal
         if (portalRef.current && Math.hypot(player.pos.x - portalRef.current.pos.x, player.pos.y - portalRef.current.pos.y) < 80) {
+            // [OPENSPEC] Water Portal Constraint: Only accessible via Ghost Ship
+            if (portalRef.current.subtype === DecorationType.WATER_PORTAL) {
+                if (!player.onRealmBoat) {
+                    addFloatingText("唯有幽冥船方通过...", player.pos.x, player.pos.y - 60, '#ef4444', 2.0);
+                    audioManager.playUiSelect();
+                    return;
+                }
+            }
+
             triggerShake(20, 30); audioManager.playPortal(); statsRef.current.currentMapType = MapType.ICE_WORLD; generateMap(MapType.ICE_WORLD); player.pos = { x: TILE_SIZE * 4, y: TILE_SIZE * 4 }; portalRef.current = null; enemiesRef.current = []; projectilesRef.current = []; addFloatingText("欢迎来到极寒废土", player.pos.x, player.pos.y - 50, '#bae6fd', 2);
             return;
         }
@@ -687,7 +738,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 return;
             }
         }
-        statsRef.current.isPaused = false;
+        // [FIX] Chained Level-Up: If XP still sufficient, trigger another level-up
+        if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
+            triggerLevelUp();
+        } else {
+            statsRef.current.isPaused = false;
+        }
     };
 
     const handleSelectEvolution = (upgrade: Upgrade) => {
@@ -700,7 +756,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         }
         addFloatingText("技能进化!", p.pos.x, p.pos.y - 80, '#facc15', 2.5);
         setEvolutionOptions(null);
-        statsRef.current.isPaused = false;
+        // [FIX] Chained Level-Up: If XP still sufficient, trigger another level-up
+        if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
+            triggerLevelUp();
+        } else {
+            statsRef.current.isPaused = false;
+        }
     };
 
     // --- TRANSITION LOGIC ---

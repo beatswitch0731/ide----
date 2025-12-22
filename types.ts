@@ -67,7 +67,8 @@ export enum DecorationType {
     FENCE = 'FENCE',
     // Special Interactive Props
     SPIRIT_CONSOLE = 'SPIRIT_CONSOLE',
-    CORRUPTED_HEART = 'CORRUPTED_HEART' // New Boss Trigger
+    CORRUPTED_HEART = 'CORRUPTED_HEART', // New Boss Trigger
+    WATER_PORTAL = 'WATER_PORTAL'     // [NEW] Boss Defeat Portal
 }
 
 export enum TreeType {
