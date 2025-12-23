@@ -6,6 +6,7 @@
 import React, { useRef } from 'react';
 import { Settings, X, Volume2, VolumeX, Music, Zap, Disc, SkipForward, SkipBack, ChevronsUp, Plus, Shuffle, Trash2 } from 'lucide-react';
 import { BgmTrack } from '../../services/AudioManager';
+import { BossType } from '../../types';
 
 interface SettingsPanelProps {
     // 可见性控制
@@ -43,7 +44,7 @@ interface SettingsPanelProps {
     currentLevel: number;
     pendingLevelUps: number;
     onSetPendingLevelUps: React.Dispatch<React.SetStateAction<number>>;
-    onDebugSpawnBoss: () => void; // New Prop
+    onDebugSpawnBoss: (type: BossType) => void; // Updated to accept BossType
 }
 
 const SettingsPanel: React.FC<SettingsPanelProps> = ({
@@ -331,13 +332,37 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         <button onClick={() => onSetPendingLevelUps(0)} className="bg-red-900/50 hover:bg-red-900/80 text-xs text-red-200 py-1 rounded transition-colors">重置</button>
                     </div>
 
-                    {/* Debug Boss */}
-                    <button
-                        onClick={onDebugSpawnBoss}
-                        className="w-full bg-red-600/20 hover:bg-red-600/40 text-red-400 hover:text-red-200 border border-red-900/50 text-[10px] py-1.5 rounded transition-all uppercase tracking-wider font-bold mb-1"
-                    >
-                        ☠ 重置并生成 BOSS
-                    </button>
+
+                    {/* Debug Boss Selection */}
+                    <div className="flex flex-col gap-1">
+                        <div className="text-[9px] text-slate-500 uppercase tracking-tight mb-1">选择调试 BOSS</div>
+                        <div className="grid grid-cols-2 gap-1">
+                            <button
+                                onClick={() => onDebugSpawnBoss(BossType.TOXIC_TITAN)}
+                                className="bg-green-900/40 hover:bg-green-800/60 text-green-300 border border-green-800/50 text-[9px] py-1.5 rounded transition-all font-bold"
+                            >
+                                剧毒泰坦
+                            </button>
+                            <button
+                                onClick={() => onDebugSpawnBoss(BossType.SHOGUN)}
+                                className="bg-red-900/40 hover:bg-red-800/60 text-red-300 border border-red-800/50 text-[9px] py-1.5 rounded transition-all font-bold"
+                            >
+                                腐朽将军
+                            </button>
+                            <button
+                                onClick={() => onDebugSpawnBoss(BossType.CONSTRUCT)}
+                                className="bg-blue-900/40 hover:bg-blue-800/60 text-blue-300 border border-blue-800/50 text-[9px] py-1.5 rounded transition-all font-bold"
+                            >
+                                极寒构造体
+                            </button>
+                            <button
+                                onClick={() => onDebugSpawnBoss(BossType.DEVIL_BOY)}
+                                className="bg-orange-900/50 hover:bg-orange-800/70 text-orange-300 border border-orange-700/50 text-[9px] py-1.5 rounded transition-all font-bold shadow-lg shadow-orange-900/20"
+                            >
+                                🔥 恶魔小子
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </>

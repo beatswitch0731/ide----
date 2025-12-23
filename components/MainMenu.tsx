@@ -41,6 +41,8 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
   const [showGuide, setShowGuide] = useState(false);
   /* --- NEW STATE For Developer Info --- */
   const [showDevInfo, setShowDevInfo] = useState(false);
+  /* --- NEW STATE For Rogue Sub-Menu (Endless/Timed) --- */
+  const [showRogueSubMenu, setShowRogueSubMenu] = useState(false);
 
   return (
     <div className="relative w-full h-screen bg-[#f2f0e6] overflow-hidden flex font-serif select-none">
@@ -108,13 +110,13 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
               </div>
 
               <div className="mr-16 flex flex-col gap-12 mt-12">
-                <div className="group relative cursor-pointer" onClick={() => onSelectClass(activeClass, GameMode.ROGUE)}>
+                <div className="group relative cursor-pointer" onClick={() => setShowRogueSubMenu(true)}>
                   <div className="w-24 h-24 border-4 border-[#b91c1c] rounded-sm flex items-center justify-center transform rotate-3 transition-transform duration-300 group-hover:rotate-0 group-hover:scale-110 bg-[#f2f0e6]">
                     <div className="absolute inset-1 border border-[#b91c1c] opacity-50"></div>
                     <span className="text-5xl font-black text-[#b91c1c]" style={{ fontFamily: '"Noto Serif SC", serif' }}>战</span>
                   </div>
                   <div className="absolute -right-12 top-8 writing-vertical-rl text-[#b91c1c] text-xs font-bold tracking-widest opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                    无尽杀伐
+                    肉鸽挑战
                   </div>
                 </div>
 
@@ -361,6 +363,53 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
               className="w-full mt-8 px-6 py-3 bg-[#b91c1c] text-[#f2f0e6] font-bold tracking-widest hover:bg-[#991b1b] transition-colors rounded-sm"
             >
               知道了
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* --- ROGUE SUB-MENU OVERLAY (Endless/Timed) --- */}
+      {showRogueSubMenu && activeClass && (
+        <div className="absolute inset-0 z-50 bg-slate-900/90 backdrop-blur-md flex items-center justify-center animate-in fade-in duration-300" onClick={() => setShowRogueSubMenu(false)}>
+          <div className="bg-[#f2f0e6] p-8 rounded-lg shadow-2xl max-w-lg w-full mx-4 animate-in zoom-in-95 duration-300" onClick={(e) => e.stopPropagation()}>
+            <div className="text-center mb-8">
+              <h2 className="text-3xl font-black text-slate-900 tracking-widest mb-2" style={{ fontFamily: '"Noto Serif SC", serif' }}>
+                选 择 挑 战
+              </h2>
+              <p className="text-slate-500 tracking-wider text-sm">请选择你的征途</p>
+            </div>
+
+            <div className="flex gap-6 justify-center">
+              {/* Endless Mode */}
+              <div
+                className="group cursor-pointer flex flex-col items-center p-6 border-2 border-slate-300 rounded-lg hover:border-[#b91c1c] hover:bg-slate-50 transition-all duration-300"
+                onClick={() => { setShowRogueSubMenu(false); onSelectClass(activeClass, GameMode.ENDLESS); }}
+              >
+                <div className="w-20 h-20 border-4 border-[#b91c1c] rounded-sm flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  <span className="text-4xl font-black text-[#b91c1c]" style={{ fontFamily: '"Noto Serif SC", serif' }}>∞</span>
+                </div>
+                <span className="text-xl font-black text-slate-800 tracking-widest" style={{ fontFamily: '"Noto Serif SC", serif' }}>无尽杀伐</span>
+                <span className="text-xs text-slate-500 mt-2 tracking-wider">无限制 · 持续挑战</span>
+              </div>
+
+              {/* Timed Mode */}
+              <div
+                className="group cursor-pointer flex flex-col items-center p-6 border-2 border-slate-300 rounded-lg hover:border-[#b91c1c] hover:bg-slate-50 transition-all duration-300"
+                onClick={() => { setShowRogueSubMenu(false); onSelectClass(activeClass, GameMode.TIMED); }}
+              >
+                <div className="w-20 h-20 border-4 border-[#b91c1c] rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  <span className="text-3xl font-black text-[#b91c1c]" style={{ fontFamily: '"Noto Serif SC", serif' }}>20</span>
+                </div>
+                <span className="text-xl font-black text-slate-800 tracking-widest" style={{ fontFamily: '"Noto Serif SC", serif' }}>限时挑战</span>
+                <span className="text-xs text-slate-500 mt-2 tracking-wider">20分钟 · 七波抗争</span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowRogueSubMenu(false)}
+              className="w-full mt-8 px-6 py-3 bg-slate-200 text-slate-700 font-bold tracking-widest hover:bg-slate-300 transition-colors rounded-sm"
+            >
+              返回
             </button>
           </div>
         </div>

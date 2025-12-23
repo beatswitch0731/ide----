@@ -10,14 +10,27 @@ interface TransitionOverlayProps {
     isActive: boolean;
     opacity: number;
     text: string;
+    variant?: 'DEFAULT' | 'ASCENSION';
 }
 
 const TransitionOverlay: React.FC<TransitionOverlayProps> = ({
     isActive,
     opacity,
-    text
+    text,
+    variant = 'DEFAULT'
 }) => {
     if (!isActive) return null;
+
+    if (variant === 'ASCENSION') {
+        return (
+            <div
+                className="absolute inset-0 bg-white z-[60] flex flex-col items-center justify-center transition-opacity duration-1000 pointer-events-auto"
+                style={{ opacity }}
+            >
+                {/* No loading spinner for ascension, just pure light or simple text */}
+            </div>
+        );
+    }
 
     return (
         <div

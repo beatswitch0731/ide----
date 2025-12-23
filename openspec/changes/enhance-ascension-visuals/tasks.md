@@ -1,0 +1,6 @@
+- [x] Update `drawDragonPlatform` signature to accept `ascensionProgress`. <!-- id: 0 -->
+- [x] Implement dynamic rotation speed based on progress. <!-- id: 1 -->
+- [x] Add "Rising Light Pillars" effect to `dragonRenderSystem`. <!-- id: 2 -->
+- [x] Add "Particle Swirl" accumulation effect. <!-- id: 3 -->
+- [x] Wire up `GameCanvas` to pass `ascensionTimer / duration` to the render function. <!-- id: 4 -->
+- [x] Validate visual impact. <!-- id: 5 -->

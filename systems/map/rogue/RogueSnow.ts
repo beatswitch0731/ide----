@@ -1,6 +1,6 @@
 
 import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '../../../constants';
-import { TileType, Entity, Decoration, DecorationType, WeatherType, ShrineType, PropType } from '../../../types';
+import { TileType, Entity, Decoration, DecorationType, WeatherType, ShrineType, PropType, BossTriggerState } from '../../../types';
 
 export const generateRogueSnow = (weather: WeatherType) => {
     const map: TileType[][] = [];
@@ -34,19 +34,8 @@ export const generateRogueSnow = (weather: WeatherType) => {
 
             const tile = row[x];
 
-            // BOSS ALTAR LOGIC
-            const distFromCenter = Math.sqrt(Math.pow(x - MAP_WIDTH / 2, 2) + Math.pow(y - MAP_HEIGHT / 2, 2));
-            if (!altarSpawned && distFromCenter > 20 && (tile === TileType.SNOW || tile === TileType.ICE) && Math.random() > 0.996) {
-                detailRow.push({
-                    type: DecorationType.BOSS_ALTAR,
-                    x: TILE_SIZE / 2,
-                    y: TILE_SIZE / 2,
-                    scale: 1.0,
-                    active: true
-                });
-                altarSpawned = true;
-            }
-            else if ((tile === TileType.SNOW || tile === TileType.ICE) && Math.random() > 0.90) {
+            // 移除旧的祭坛逻辑 - 现在通过 props 在循环后添加
+            if ((tile === TileType.SNOW || tile === TileType.ICE) && Math.random() > 0.90) {
                 detailRow.push({
                     type: Math.random() > 0.6 ? DecorationType.PEBBLE : DecorationType.ROCK,
                     x: Math.random() * (TILE_SIZE - 8) + 4,
@@ -62,20 +51,40 @@ export const generateRogueSnow = (weather: WeatherType) => {
         groundDetails.push(detailRow);
     }
 
-    if (!altarSpawned) {
-        const fallbackX = 15;
-        const fallbackY = 15;
-        if (groundDetails[fallbackY] && groundDetails[fallbackY][fallbackX]) {
-            groundDetails[fallbackY][fallbackX] = {
-                type: DecorationType.BOSS_ALTAR,
-                x: TILE_SIZE / 2,
-                y: TILE_SIZE / 2,
-                scale: 1.0,
-                active: true
-            };
-            map[fallbackY][fallbackX] = TileType.SNOW;
+    // --- GLACIAL CORE TEMPLE SPAWN ---
+    // Place near center but offset to avoid player spawn
+    const altarX = Math.floor(MAP_WIDTH / 2);
+    const altarY = Math.floor(MAP_HEIGHT / 2) - 5;
+
+    props.push({
+        id: 'BOSS_TEMPLE_GLACIAL',
+        type: 'prop',
+        subtype: DecorationType.GLACIAL_CORE,
+        pos: { x: altarX * TILE_SIZE + TILE_SIZE / 2, y: altarY * TILE_SIZE + TILE_SIZE / 2 },
+        velocity: { x: 0, y: 0 },
+        radius: 70,
+        color: '#0ea5e9',
+        hp: 1000,
+        maxHp: 1000,
+        propType: PropType.ALTAR,
+        propActive: true,
+        bossTriggerState: BossTriggerState.IDLE
+    });
+
+    // Clear ground below altar
+    if (map[altarY] && map[altarY][altarX]) {
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                if (map[altarY + dy]?.[altarX + dx]) {
+                    map[altarY + dy][altarX + dx] = TileType.ICE; // Ice floor for aesthetic
+                    if (groundDetails[altarY + dy]) {
+                        groundDetails[altarY + dy][altarX + dx] = { type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 };
+                    }
+                }
+            }
         }
     }
+
 
     for (let y = 0; y < MAP_HEIGHT; y++) {
         for (let x = 0; x < MAP_WIDTH; x++) {

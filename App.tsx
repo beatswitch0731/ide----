@@ -76,7 +76,8 @@ const App: React.FC = () => {
         setPhase(AppPhase.LOADING);
         setIsPaused(false);
 
-        if (mode === GameMode.ROGUE) {
+        // ROGUE, ENDLESS, and TIMED are all rogue-like modes
+        if (mode === GameMode.ROGUE || mode === GameMode.ENDLESS || mode === GameMode.TIMED) {
             const seed = Math.floor(Math.random() * 9999);
             const briefing = await generateMissionBriefing(charClass, seed);
             setLore(briefing);
@@ -130,7 +131,7 @@ const App: React.FC = () => {
                     <div
                         className="absolute inset-0 z-0 bg-cover bg-center transition-all duration-1000 scale-105"
                         style={{
-                            backgroundImage: `url(/background/1.jpg)`,
+                            backgroundImage: `url(/background/1_upscayl_2x_upscayl-standard-4x.png)`,
                             filter: 'brightness(1.1) contrast(1.1) saturate(1.1)',
                         }}
                     />
@@ -239,7 +240,7 @@ const App: React.FC = () => {
 
             {phase === AppPhase.GAME && (
                 <>
-                    {gameMode === GameMode.ROGUE ? (
+                    {gameMode === GameMode.ROGUE || gameMode === GameMode.ENDLESS || gameMode === GameMode.TIMED ? (
                         <GameCanvas
                             characterClass={selectedClass}
                             weather={currentWeather}
@@ -256,6 +257,7 @@ const App: React.FC = () => {
                             bgmSource={bgmSource}
                             onSetBgmSource={setBgmSource}
                             assets={assets}
+                            gameMode={gameMode}
                         />
                     ) : (
                         <StoryMode
@@ -264,7 +266,7 @@ const App: React.FC = () => {
                         />
                     )}
 
-                    {isPaused && gameMode === GameMode.ROGUE && (
+                    {isPaused && (gameMode === GameMode.ROGUE || gameMode === GameMode.ENDLESS || gameMode === GameMode.TIMED) && (
                         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center cursor-auto font-sans">
                             <div className="bg-slate-900 border-2 border-slate-700 p-8 rounded-2xl w-80 shadow-2xl">
                                 <div className="flex items-center justify-center text-white mb-8 gap-2">

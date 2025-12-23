@@ -4,6 +4,8 @@
 import { TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, SPRITE_PALETTES, MAP_WIDTH, MAP_HEIGHT, IAIDO_CHARGE_FRAMES } from '../constants';
 import { Entity, TileType, WeatherType, FloatingText, Decoration, DecorationType, MapType, CharacterClass, ShrineType, BossType, PropType, Vector2, TreeType, BossTriggerState } from '../types';
 import { drawElderSprite, drawBlacksmithSprite, drawMerchantSprite, drawGuardSprite, drawDrunkardSprite, drawHealerSprite, drawAssassinSprite, drawScoutEnemySprite, drawCultPriestSprite, drawSwordSaintSprite } from './npcRenderSystem';
+import { drawDevilBoy, drawTridentProjectile, drawShriekWave } from './bosses/DevilBoy';
+import { drawRottingShogun, drawShogunSlash, drawGhostSpirit } from './bosses/RottingShogun';
 import { drawBuilding, drawStoneFloor } from './buildingRenderSystem';
 
 // Helper for drawing rectangles
@@ -1961,6 +1963,11 @@ export const drawLeaf = (ctx: CanvasRenderingContext2D, p: Entity, time: number)
 export const drawImpactBurst = (ctx: CanvasRenderingContext2D, p: Entity) => { const maxDur = p.maxDuration || 20; const progress = 1 - (p.duration! / maxDur); const r = p.radius + progress * 20; ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.strokeStyle = p.color; ctx.lineWidth = 2 * (1 - progress); ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r, 0); ctx.lineTo(0, r); ctx.lineTo(-r, 0); ctx.closePath(); ctx.stroke(); ctx.restore(); };
 export const drawDebris = (ctx: CanvasRenderingContext2D, p: Entity) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(p.rotation || 0); ctx.fillStyle = p.color; ctx.globalAlpha = p.alpha ?? 1; ctx.fillRect(-p.radius, -p.radius, p.radius * 2, p.radius * 2); ctx.restore(); };
 export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, palette: any, time: number) => {
+    // [V3.3 Scale Adjustment] Match Xuanmen Height (~85px)
+    ctx.save();
+    ctx.scale(1.4, 1.4);
+    ctx.translate(0, -12);
+
     const t = time * 0.05; const isAttacking = entity.attackAnim && entity.attackAnim > 0; const hover = Math.sin(t) * 2 - 6; ctx.translate(0, hover); const robeSway = Math.sin(t * 1.5) * 1.5; const hairSway = Math.sin(t * 2.0 + 1) * 2; const headRadius = 9; const neckHeight = 3; const torsoHeight = 24; const legHeight = 10; const footY = 16; const torsoTop = footY - legHeight - torsoHeight; const headCenterY = torsoTop - neckHeight - headRadius + 1;
 
     // --- CLOUD RENDER START ---
@@ -2014,6 +2021,7 @@ export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     // --- CLOUD RENDER END ---
 
     ctx.save(); ctx.translate(0, torsoTop + 10); ctx.rotate(-Math.PI / 6); const scabbardLen = 38; ctx.fillStyle = '#334155'; ctx.fillRect(-3, -scabbardLen / 2, 6, scabbardLen); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-3, scabbardLen / 2 - 4, 6, 4); if (!isAttacking) { ctx.fillStyle = '#94a3b8'; ctx.fillRect(-2, -scabbardLen / 2 - 12, 4, 12); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-5, -scabbardLen / 2, 10, 3); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -scabbardLen / 2 - 12); ctx.quadraticCurveTo(5 + hairSway, -scabbardLen / 2 - 5, 2 + hairSway, -scabbardLen / 2); ctx.stroke(); } ctx.restore(); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.moveTo(-9, headCenterY); ctx.quadraticCurveTo(-14 + hairSway, torsoTop + 10, -10 + hairSway, torsoTop + 30); ctx.lineTo(10 + hairSway, torsoTop + 30); ctx.quadraticCurveTo(14 + hairSway, torsoTop + 10, 9, headCenterY); ctx.fill(); ctx.fillStyle = palette.SKIN; ctx.fillRect(-3, torsoTop - neckHeight, 6, neckHeight + 2); const bootHeight = 12; const bootWidth = 7; const bootTop = footY - bootHeight; ctx.fillStyle = '#0a0a0a'; ctx.fillRect(-9, bootTop, bootWidth, bootHeight); ctx.fillRect(-11, footY - 4, bootWidth + 2, 6); ctx.fillStyle = '#262626'; ctx.fillRect(-11, footY - 4, 2, 6); ctx.fillStyle = '#0a0a0a'; ctx.fillRect(2, bootTop, bootWidth, bootHeight); ctx.fillRect(2, footY - 4, bootWidth + 2, 6); ctx.fillStyle = '#262626'; ctx.fillRect(9, footY - 4, 2, 6); ctx.fillStyle = palette.ROBE_INNER; ctx.beginPath(); ctx.moveTo(-5, torsoTop); ctx.lineTo(5, torsoTop); ctx.lineTo(0, torsoTop + 10); ctx.fill(); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(-9, torsoTop); ctx.lineTo(-4, torsoTop); ctx.lineTo(-4, torsoTop + torsoHeight + 4); ctx.lineTo(-10 + robeSway, torsoTop + torsoHeight + 4); ctx.fill(); ctx.beginPath(); ctx.moveTo(9, torsoTop); ctx.lineTo(4, torsoTop); ctx.lineTo(4, torsoTop + torsoHeight + 4); ctx.lineTo(10 + robeSway, torsoTop + torsoHeight + 4); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-4, torsoTop, 1, torsoHeight + 4); ctx.fillRect(3, torsoTop, 1, torsoHeight + 4); const beltY = torsoTop + torsoHeight * 0.6; ctx.fillStyle = palette.ROBE_DARK; ctx.fillRect(-9, beltY, 18, 5); ctx.fillStyle = '#a7f3d0'; ctx.fillRect(-2, beltY, 4, 5); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(-9, torsoTop + 4); ctx.lineTo(-15, torsoTop + 16); ctx.lineTo(-11, torsoTop + 22); ctx.lineTo(-9, torsoTop + 18); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-15, torsoTop + 16, 4, 2); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(9, torsoTop + 4); ctx.lineTo(15, torsoTop + 16); ctx.lineTo(11, torsoTop + 22); ctx.lineTo(9, torsoTop + 18); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(11, torsoTop + 16, 4, 2); ctx.save(); ctx.translate(10, beltY + 2); const breath = Math.sin(t * 3); const scale = 1.0 + breath * 0.1; ctx.scale(scale, scale); ctx.rotate(Math.PI / 8 + Math.sin(t * 2) * 0.1); ctx.fillStyle = palette.GOURD || '#a3e635'; ctx.beginPath(); ctx.arc(0, 3, 4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(0, -3, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(-2, 1, 2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.fillRect(-1, -6, 2, 2); ctx.restore(); ctx.fillStyle = palette.SKIN; ctx.beginPath(); ctx.ellipse(0, headCenterY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.arc(0, headCenterY - 10, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-6, headCenterY - 10, 12, 1); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.moveTo(-9, headCenterY - 6); ctx.lineTo(-10, headCenterY + 4); ctx.lineTo(-8, headCenterY + 8); ctx.lineTo(-6, headCenterY - 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(9, headCenterY - 6); ctx.lineTo(10, headCenterY + 4); ctx.lineTo(8, headCenterY + 8); ctx.lineTo(6, headCenterY - 2); ctx.fill(); ctx.beginPath(); ctx.arc(0, headCenterY - 7, 10, 0, Math.PI, false); ctx.fill(); ctx.fillStyle = '#0f172a'; ctx.fillRect(-5, headCenterY - 1, 2, 2); ctx.fillRect(3, headCenterY - 1, 2, 2); ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headCenterY + 3, 2, 1);
+    ctx.restore(); // [V3.3] End Scale
 };
 
 // 🎨 提取自图1的高级配色板
@@ -2091,17 +2099,17 @@ const drawXuanmenHighFidelity = (ctx: CanvasRenderingContext2D, entity: Entity, 
     // --- 3. 躯干与护甲 (Torso & Armor) ---
     // 胸部
     ctx.fillStyle = XUANMEN_PALETTE.ROBE_MAIN;
-    ctx.fillRect(-11, -25, 22, 25);
+    ctx.fillRect(-11, -28, 22, 28); // 稍微加高一点覆盖脖子根部
 
     // 领口 (V型交领)
     ctx.fillStyle = XUANMEN_PALETTE.GOLD_DARK;
     ctx.beginPath();
-    ctx.moveTo(-11, -25);
-    ctx.lineTo(0, -10);
-    ctx.lineTo(11, -25);
-    ctx.lineTo(11, -15); // 厚度
-    ctx.lineTo(0, 0);
-    ctx.lineTo(-11, -15);
+    ctx.moveTo(-11, -28);
+    ctx.lineTo(0, -12); // 领口稍微调高
+    ctx.lineTo(11, -28);
+    ctx.lineTo(11, -16); // 厚度
+    ctx.lineTo(0, -2);
+    ctx.lineTo(-11, -16);
     ctx.fill();
 
     // 腰带 (Belt)
@@ -2114,15 +2122,14 @@ const drawXuanmenHighFidelity = (ctx: CanvasRenderingContext2D, entity: Entity, 
     ctx.fill();
 
     // --- 4. 肩甲 (Pauldrons) ---
-    // 画出带有弧度的肩甲，而不是方块
     const drawPauldron = (xOffset: number) => {
         ctx.fillStyle = XUANMEN_PALETTE.ACCENT_GREY;
         ctx.beginPath();
-        // 类似盾牌的形状
-        ctx.moveTo(xOffset, -26);
-        ctx.quadraticCurveTo(xOffset + (xOffset > 0 ? 12 : -12), -26, xOffset + (xOffset > 0 ? 14 : -14), -18);
-        ctx.lineTo(xOffset + (xOffset > 0 ? 10 : -10), -12);
-        ctx.lineTo(xOffset, -12);
+        // 略微上移
+        ctx.moveTo(xOffset, -28);
+        ctx.quadraticCurveTo(xOffset + (xOffset > 0 ? 12 : -12), -28, xOffset + (xOffset > 0 ? 14 : -14), -20);
+        ctx.lineTo(xOffset + (xOffset > 0 ? 10 : -10), -14);
+        ctx.lineTo(xOffset, -14);
         ctx.fill();
 
         // 金边
@@ -2134,113 +2141,143 @@ const drawXuanmenHighFidelity = (ctx: CanvasRenderingContext2D, entity: Entity, 
     drawPauldron(12);
 
     // --- 5. 宽袖 (Wide Sleeves) ---
-    // 袖子是最关键的，要有垂坠感
     const armSway = Math.sin(time * 0.1 + 1) * 2;
 
     const drawSleeve = (isLeft: boolean) => {
         const dir = isLeft ? -1 : 1;
-        const startX = dir * 16;
-        const startY = -20;
+        const startX = dir * 15; // 稍微收紧一点肩膀
+        const startY = -24;      // 提高手臂连接点，更接近肩膀
 
         ctx.fillStyle = XUANMEN_PALETTE.ROBE_MAIN;
         ctx.beginPath();
         ctx.moveTo(startX, startY);
-        // 外侧曲线 (袖子垂下来)
-        ctx.quadraticCurveTo(startX + (dir * 20), startY + 10, startX + (dir * 18) + armSway, startY + 25);
-        // 内侧收回手腕
-        ctx.lineTo(startX + (dir * 8) + armSway, startY + 22);
-        ctx.quadraticCurveTo(startX + (dir * 5), startY + 10, startX, startY + 5);
+        // 外侧曲线
+        ctx.quadraticCurveTo(startX + (dir * 20), startY + 12, startX + (dir * 18) + armSway, startY + 28);
+        // 内侧收回
+        ctx.lineTo(startX + (dir * 8) + armSway, startY + 25);
+        ctx.quadraticCurveTo(startX + (dir * 5), startY + 12, startX, startY + 5);
         ctx.fill();
 
         // 袖口金边
         ctx.strokeStyle = XUANMEN_PALETTE.GOLD_MAIN;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(startX + (dir * 18) + armSway, startY + 25);
-        ctx.lineTo(startX + (dir * 8) + armSway, startY + 22);
+        ctx.moveTo(startX + (dir * 18) + armSway, startY + 28);
+        ctx.lineTo(startX + (dir * 8) + armSway, startY + 25);
         ctx.stroke();
 
-        // 手 (Hands) - 简单的圆形
+        // 手 (Hands)
         ctx.fillStyle = XUANMEN_PALETTE.SKIN;
         ctx.beginPath();
-        ctx.arc(startX + (dir * 8) + armSway, startY + 22, 3.5, 0, Math.PI * 2);
+        ctx.arc(startX + (dir * 8) + armSway, startY + 25, 3.5, 0, Math.PI * 2);
         ctx.fill();
     };
 
     drawSleeve(true);  // 左袖
     drawSleeve(false); // 右袖
 
-    // --- 6. 头部 (Head) ---
-    const headY = -38;
+    // --- 6. 头部 (Head) - 进一步优化比例 ---
+    const headY = -37;  // 再次降低头部 (之前是-40)，缩短脖子
+    const headRadius = 9;
 
-    // 脖子
-    ctx.fillStyle = XUANMEN_PALETTE.SKIN;
-    ctx.fillRect(-3, headY + 8, 6, 4);
-
-    // 脸型 (瓜子脸/椭圆)
+    // 脖子 (Neck) - 短而精干
     ctx.fillStyle = XUANMEN_PALETTE.SKIN;
     ctx.beginPath();
-    ctx.ellipse(0, headY, 9, 10, 0, 0, Math.PI * 2);
+    ctx.moveTo(-4, -28);  // 根部接衣领
+    ctx.lineTo(4, -28);
+    ctx.lineTo(4, headY + headRadius - 1); // 稍微插入头部
+    ctx.lineTo(-4, headY + headRadius - 1);
+    ctx.fill();
+
+    // 脖子阴影（增加立体感）
+    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    ctx.fillRect(-5, -28, 10, 4);
+
+    // 脸型
+    ctx.fillStyle = XUANMEN_PALETTE.SKIN;
+    ctx.beginPath();
+    ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // 头发 (Hair Base)
     ctx.fillStyle = XUANMEN_PALETTE.HAIR;
     ctx.beginPath();
     // 发际线
-    ctx.arc(0, headY - 2, 9.5, Math.PI, 0);
-    // 鬓角
-    ctx.lineTo(9.5, headY + 5);
-    ctx.lineTo(-9.5, headY + 5);
+    ctx.arc(0, headY - 3, headRadius + 0.5, Math.PI, 0);
     ctx.fill();
 
-    // 束发冠 (Topknot / Crown)
+    // 两侧头发/鬓角 - 稍微内收，不那么炸
+    ctx.beginPath();
+    ctx.moveTo(-headRadius, headY - 3);
+    ctx.lineTo(-headRadius - 0.5, headY + 5);
+    ctx.lineTo(-headRadius + 2, headY + 8);
+    ctx.lineTo(-headRadius + 2, headY);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(headRadius, headY - 3);
+    ctx.lineTo(headRadius + 0.5, headY + 5);
+    ctx.lineTo(headRadius - 2, headY + 8);
+    ctx.lineTo(headRadius - 2, headY);
+    ctx.fill();
+
+    // 刘海
+    ctx.fillStyle = XUANMEN_PALETTE.HAIR;
+    ctx.beginPath();
+    ctx.arc(0, headY - 5, 10, 0, Math.PI, false);
+    ctx.fill();
+
+    // 束发冠
     ctx.fillStyle = XUANMEN_PALETTE.GOLD_MAIN;
-    ctx.fillRect(-5, headY - 14, 10, 6); // 金冠底座
+    ctx.fillRect(-5, headY - 18, 10, 6);
 
     // 发髻
     ctx.fillStyle = XUANMEN_PALETTE.HAIR;
     ctx.beginPath();
-    ctx.arc(0, headY - 16, 5, Math.PI, 0); // 头顶发包
+    ctx.arc(0, headY - 20, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // 发簪 (Hairpin)
+    // 发簪
     ctx.strokeStyle = XUANMEN_PALETTE.GOLD_LIGHT;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(-12, headY - 14);
-    ctx.lineTo(12, headY - 14);
+    ctx.moveTo(-12, headY - 18);
+    ctx.lineTo(12, headY - 18);
     ctx.stroke();
 
-    // 飘带 (发冠上的带子)
+    // 飘带
     ctx.strokeStyle = XUANMEN_PALETTE.ROBE_DARK;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(5, headY - 14);
-    ctx.quadraticCurveTo(15, headY - 10, 18 + ribbonSway * 0.5, headY + 5);
+    ctx.moveTo(5, headY - 18);
+    ctx.quadraticCurveTo(15, headY - 14, 18 + ribbonSway * 0.5, headY + 5);
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(-5, headY - 14);
-    ctx.quadraticCurveTo(-15, headY - 10, -18 + ribbonSway * 0.5, headY + 5);
+    ctx.moveTo(-5, headY - 18);
+    ctx.quadraticCurveTo(-15, headY - 14, -18 + ribbonSway * 0.5, headY + 5);
     ctx.stroke();
 
-    // --- 7. 五官 (Face Features) ---
-    // 这种像素风格不需要画眼白，点两个黑点更有神
-    ctx.fillStyle = '#0f172a'; // 近乎黑
+    // --- 7. 五官 ---
+    ctx.fillStyle = '#0f172a';
 
-    // 眉毛 (剑眉，斜向上)
+    // 眉毛
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#0f172a';
     ctx.beginPath();
-    ctx.moveTo(-6, headY - 2); ctx.lineTo(-2, headY - 1);
+    ctx.moveTo(-6, headY - 1); ctx.lineTo(-2, headY);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(6, headY - 2); ctx.lineTo(2, headY - 1);
+    ctx.moveTo(6, headY - 1); ctx.lineTo(2, headY);
     ctx.stroke();
 
     // 眼睛
-    ctx.fillRect(-5, headY + 1, 2, 2);
-    ctx.fillRect(3, headY + 1, 2, 2);
+    ctx.fillRect(-5, headY + 2, 2, 2);
+    ctx.fillRect(3, headY + 2, 2, 2);
+
+    // 嘴巴
+    ctx.fillStyle = '#854d0e';
+    ctx.fillRect(-1, headY + 6, 2, 1);
 
     ctx.restore();
 };
@@ -2496,12 +2533,11 @@ export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity,
     const C_HAIR = '#1e1b4b';
 
     if (isCasting) {
-        // High Quality Attack Pose with Magic Circle (v6)
-        drawCultivatorAttack(ctx, entity, time);
+        // High Quality Attack Pose with Magic Circle (v6) - V5 (Sync V5, Micro-Stance)
+        drawCultivatorAttackV5(ctx, entity, time);
     } else {
-        // High Quality Frontal Model (Idle/Run/Hit)
-        // Replaced old "box-style" logic with Bezier-based high fidelity model
-        drawXuanmenHighFidelity(ctx, entity, time);
+        // High Quality Frontal Model - V5 (Slim, Windy, Full Detail)
+        drawXuanmenHighFidelityV5(ctx, entity, time);
     }
     ctx.restore();
 };
@@ -2862,6 +2898,1710 @@ export const drawProp = (ctx: CanvasRenderingContext2D, p: Entity, time: number)
     ctx.restore();
 };
 
+// 🎨 玄门高保真绘制 V2 (优化头部比例与发型)
+const drawXuanmenHighFidelityV2 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+
+    // 基础呼吸动画 (身体上下微动)
+    const breathe = Math.sin(time * 0.05) * 1.5;
+    ctx.translate(0, breathe);
+
+    // 翻转处理
+    if (entity.facing && entity.facing < 0) {
+        ctx.scale(-1, 1);
+    }
+
+    // --- 1. 背后的飘带 (Ribbons) ---
+    const ribbonSway = Math.sin(time * 0.1) * 5;
+    const ribbonSway2 = Math.cos(time * 0.08) * 5;
+
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = XUANMEN_PALETTE.ROBE_DARK;
+
+    ctx.beginPath();
+    ctx.moveTo(-10, -35);
+    ctx.bezierCurveTo(-25, -30, -35 + ribbonSway, -10, -40 + ribbonSway2, 10);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(10, -35);
+    ctx.bezierCurveTo(25, -30, 35 - ribbonSway, -10, 40 - ribbonSway2, 10);
+    ctx.stroke();
+
+    // --- 2. 下半身/裙摆 ---
+    ctx.fillStyle = XUANMEN_PALETTE.ROBE_DARK;
+    ctx.beginPath();
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(12, 0);
+    ctx.lineTo(18, 25);
+    ctx.quadraticCurveTo(0, 30, -18, 25);
+    ctx.fill();
+
+    // 前摆
+    ctx.fillStyle = XUANMEN_PALETTE.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(10, 22);
+    ctx.lineTo(-10, 22);
+    ctx.fill();
+
+    ctx.strokeStyle = XUANMEN_PALETTE.GOLD_MAIN;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // --- 3. 躯干与护甲 ---
+    // 胸部：稍微加高一点覆盖脖子根部
+    ctx.fillStyle = XUANMEN_PALETTE.ROBE_MAIN;
+    ctx.fillRect(-11, -28, 22, 28);
+
+    // 领口
+    ctx.fillStyle = XUANMEN_PALETTE.GOLD_DARK;
+    ctx.beginPath();
+    ctx.moveTo(-11, -28);
+    ctx.lineTo(0, -12); // 领口稍微调高
+    ctx.lineTo(11, -28);
+    ctx.lineTo(11, -16);
+    ctx.lineTo(0, -2);
+    ctx.lineTo(-11, -16);
+    ctx.fill();
+
+    // 腰带
+    ctx.fillStyle = XUANMEN_PALETTE.BELT;
+    ctx.fillRect(-10, -2, 20, 4);
+    ctx.fillStyle = XUANMEN_PALETTE.GOLD_LIGHT;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // --- 4. 肩甲 ---
+    const drawPauldron = (xOffset: number) => {
+        ctx.fillStyle = XUANMEN_PALETTE.ACCENT_GREY;
+        ctx.beginPath();
+        ctx.moveTo(xOffset, -28);
+        ctx.quadraticCurveTo(xOffset + (xOffset > 0 ? 12 : -12), -28, xOffset + (xOffset > 0 ? 14 : -14), -20);
+        ctx.lineTo(xOffset + (xOffset > 0 ? 10 : -10), -14);
+        ctx.lineTo(xOffset, -14);
+        ctx.fill();
+
+        ctx.strokeStyle = XUANMEN_PALETTE.GOLD_MAIN;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    };
+    drawPauldron(-12);
+    drawPauldron(12);
+
+    // --- 5. 宽袖 ---
+    const armSway = Math.sin(time * 0.1 + 1) * 2;
+    const drawSleeve = (isLeft: boolean) => {
+        const dir = isLeft ? -1 : 1;
+        const startX = dir * 15; // 收紧肩膀
+        const startY = -24;      // 提高连接点
+
+        ctx.fillStyle = XUANMEN_PALETTE.ROBE_MAIN;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo(startX + (dir * 20), startY + 12, startX + (dir * 18) + armSway, startY + 28);
+        ctx.lineTo(startX + (dir * 8) + armSway, startY + 25);
+        ctx.quadraticCurveTo(startX + (dir * 5), startY + 12, startX, startY + 5);
+        ctx.fill();
+
+        ctx.strokeStyle = XUANMEN_PALETTE.GOLD_MAIN;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(startX + (dir * 18) + armSway, startY + 28);
+        ctx.lineTo(startX + (dir * 8) + armSway, startY + 25);
+        ctx.stroke();
+
+        // 手
+        ctx.fillStyle = XUANMEN_PALETTE.SKIN;
+        ctx.beginPath();
+        ctx.arc(startX + (dir * 8) + armSway, startY + 25, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+    };
+    drawSleeve(true);
+    drawSleeve(false);
+
+    // --- 6. 头部 (Head) - V2 改进版 ---
+    const headY = -37;  // 降低头部 -37
+    const headRadius = 9;
+
+    // 脖子
+    ctx.fillStyle = XUANMEN_PALETTE.SKIN;
+    ctx.beginPath();
+    ctx.moveTo(-4, -28);
+    ctx.lineTo(4, -28);
+    ctx.lineTo(4, headY + headRadius - 1);
+    ctx.lineTo(-4, headY + headRadius - 1);
+    ctx.fill();
+
+    // 脖子阴影
+    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    ctx.fillRect(-4, -28, 8, 3);
+
+    // 脸型
+    ctx.fillStyle = XUANMEN_PALETTE.SKIN;
+    ctx.beginPath();
+    ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 头发 (露出额头)
+    ctx.fillStyle = XUANMEN_PALETTE.HAIR;
+
+    // 头顶
+    ctx.beginPath();
+    ctx.arc(0, headY - 2, 9.5, Math.PI, 0);
+    ctx.fill();
+
+    // 鬓角 (收窄)
+    ctx.beginPath();
+    ctx.moveTo(-9, headY - 2);
+    ctx.lineTo(-9.5, headY + 4);
+    ctx.lineTo(-8, headY + 8);
+    ctx.lineTo(-7, headY + 4);
+    ctx.lineTo(-7, headY - 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(9, headY - 2);
+    ctx.lineTo(9.5, headY + 4);
+    ctx.lineTo(8, headY + 8);
+    ctx.lineTo(7, headY + 4);
+    ctx.lineTo(7, headY - 2);
+    ctx.fill();
+
+    // 刘海 (改进：更短，露出前面)
+    ctx.beginPath();
+    ctx.moveTo(-4, headY - 8);
+    ctx.quadraticCurveTo(0, headY - 6, 4, headY - 8);
+    ctx.lineTo(10, headY - 10);
+    ctx.lineTo(-10, headY - 10);
+    ctx.fill();
+
+    // 金冠
+    ctx.fillStyle = XUANMEN_PALETTE.GOLD_MAIN;
+    ctx.fillRect(-5, headY - 16, 10, 5);
+
+    // 发髻
+    ctx.fillStyle = XUANMEN_PALETTE.HAIR;
+    ctx.beginPath();
+    ctx.arc(0, headY - 18, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 发簪
+    ctx.strokeStyle = XUANMEN_PALETTE.GOLD_LIGHT;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-12, headY - 16);
+    ctx.lineTo(12, headY - 16);
+    ctx.stroke();
+
+    // 冠上飘带
+    ctx.strokeStyle = XUANMEN_PALETTE.ROBE_DARK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(5, headY - 16);
+    ctx.quadraticCurveTo(15, headY - 12, 18 + ribbonSway * 0.5, headY + 5);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-5, headY - 16);
+    ctx.quadraticCurveTo(-15, headY - 12, -18 + ribbonSway * 0.5, headY + 5);
+    ctx.stroke();
+
+    // --- 7. 五官 ---
+    ctx.fillStyle = '#0f172a';
+
+    // 眉毛
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(-6, headY - 2); ctx.lineTo(-2, headY - 1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(6, headY - 2); ctx.lineTo(2, headY - 1);
+    ctx.stroke();
+
+    // 眼睛
+    ctx.fillRect(-5, headY + 1, 2, 2);
+    ctx.fillRect(3, headY + 1, 2, 2);
+
+    // 嘴巴
+    ctx.fillStyle = '#854d0e';
+    ctx.fillRect(-1, headY + 5, 2, 1);
+
+    ctx.restore();
+};
+
+// 🎨 玄门攻击姿态 V2 (High Fidelity Attack with Improved Face/Cloth)
+// 🎨 玄门待机/移动 V3 (Open Robe & Visible Legs)
+const drawXuanmenHighFidelityV3 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+    const P = XUANMEN_PALETTE;
+
+    // 呼吸动画
+    const breathY = Math.sin(time * 0.002) * 1;
+    ctx.translate(0, breathY);
+
+    // 翻转
+    const dir = entity.facing && entity.facing < 0 ? -1 : 1;
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // --- 1. 后层元素 ---
+
+    // 后飘带 (Ribbons)
+    const sway = Math.sin(time * 0.003) * 5;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(-12, -35); ctx.bezierCurveTo(-30, -35, -45 + sway, -15, -50 + sway, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12, -35); ctx.bezierCurveTo(30, -35, 45 - sway, -15, 50 - sway, 0); ctx.stroke();
+
+    // 后摆 (Inner Lining) - 深色衬底
+    ctx.fillStyle = '#0f172a'; // Deep Dark
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(14, 0);
+    ctx.lineTo(18, 28);
+    ctx.lineTo(-18, 28);
+    ctx.fill();
+
+    // --- 2. 腿部 (Legs & Boots) - 立姿 ---
+    ctx.fillStyle = P.ROBE_DARK; // 裤子颜色
+
+    // 左腿
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(-10, 25); // 裤脚
+    ctx.lineTo(-4, 25);
+    ctx.lineTo(-2, 0);
+    ctx.fill();
+
+    // 右腿
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(10, 25);
+    ctx.lineTo(4, 25);
+    ctx.lineTo(2, 0);
+    ctx.fill();
+
+    // 靴子
+    ctx.fillStyle = P.BELT;
+    // 左靴
+    ctx.beginPath(); ctx.ellipse(-7, 27, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+    // 右靴
+    ctx.beginPath(); ctx.ellipse(7, 27, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+
+
+    // --- 3. 下摆 (Robe Flaps - Open Style) ---
+
+    // 侧边大身 (Side Robes) - 分左右两片，露出中间腿部
+    ctx.fillStyle = P.ROBE_MAIN;
+
+    // 左片 (Left Flap)
+    ctx.beginPath();
+    ctx.moveTo(-11, -2); // Waist
+    ctx.lineTo(-11, 22); // Outer Hem
+    ctx.lineTo(-4, 20);  // Inner Hem (Shorter to reveal leg)
+    ctx.lineTo(-4, -2);
+    ctx.fill();
+    // 左片金边
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-11, 22); ctx.lineTo(-4, 20); ctx.lineTo(-4, 10); ctx.stroke();
+
+    // 右片 (Right Flap)
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(11, -2);
+    ctx.lineTo(11, 22);
+    ctx.lineTo(4, 20);
+    ctx.lineTo(4, -2);
+    ctx.fill();
+    // 右片金边
+    ctx.beginPath(); ctx.moveTo(11, 22); ctx.lineTo(4, 20); ctx.lineTo(4, 10); ctx.stroke();
+
+    // 中央垂片 (Central Panel) - 较短，装饰性
+    ctx.fillStyle = P.ROBE_MAIN; // 或稍深/稍浅
+    ctx.beginPath();
+    ctx.moveTo(-3, -2);
+    ctx.lineTo(3, -2);
+    ctx.lineTo(4, 15);
+    ctx.lineTo(0, 18); // Pointy tip
+    ctx.lineTo(-4, 15);
+    ctx.fill();
+    // 中央金边纹理
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-3, 15); ctx.lineTo(0, 18); ctx.lineTo(3, 15); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 12); ctx.stroke(); // 中线
+
+
+    // --- 4. 上半身 (Torso) ---
+    // D. 躯干
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.fillRect(-11, -28, 22, 28); // Standard Torso
+
+    // 领口
+    ctx.fillStyle = P.GOLD_DARK;
+    ctx.beginPath();
+    ctx.moveTo(-11, -28); ctx.lineTo(0, -12); ctx.lineTo(11, -28); ctx.lineTo(11, -16); ctx.lineTo(0, -2); ctx.lineTo(-11, -16); ctx.fill();
+
+    // 腰带
+    ctx.fillStyle = P.BELT;
+    ctx.fillRect(-10, -2, 20, 4);
+    ctx.fillStyle = P.GOLD_LIGHT;
+    ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+
+    // 肩甲
+    const drawPauldron = (xOffset: number) => {
+        ctx.fillStyle = P.ACCENT_GREY;
+        ctx.beginPath();
+        ctx.moveTo(xOffset, -28);
+        ctx.quadraticCurveTo(xOffset + (xOffset > 0 ? 12 : -12), -28, xOffset + (xOffset > 0 ? 14 : -14), -20);
+        ctx.lineTo(xOffset + (xOffset > 0 ? 10 : -10), -14);
+        ctx.lineTo(xOffset, -14);
+        ctx.fill();
+        ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 1; ctx.stroke();
+    };
+    drawPauldron(-12);
+    drawPauldron(12);
+
+    // 手臂 (Arms) - 自然下垂
+    ctx.fillStyle = P.ROBE_MAIN;
+    const armWiggle = Math.sin(time * 0.005) * 2;
+    // 左臂
+    ctx.beginPath();
+    ctx.moveTo(-16, -24);
+    ctx.lineTo(-24 - armWiggle, -5);
+    ctx.lineTo(-18 - armWiggle, 0);
+    ctx.lineTo(-12, -20);
+    ctx.fill();
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.arc(-21 - armWiggle, -2, 3, 0, Math.PI * 2); ctx.fill();
+    // 右臂
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(16, -24);
+    ctx.lineTo(24 + armWiggle, -5);
+    ctx.lineTo(18 + armWiggle, 0);
+    ctx.lineTo(12, -20);
+    ctx.fill();
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.arc(21 + armWiggle, -2, 3, 0, Math.PI * 2); ctx.fill();
+
+
+    // --- 5. 头部 (Head) ---
+    const headY = -37;
+    const headRadius = 9;
+
+    // 脖子
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.moveTo(-4, -28); ctx.lineTo(4, -28); ctx.lineTo(4, headY + headRadius - 1); ctx.lineTo(-4, headY + headRadius - 1); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(-4, -28, 8, 3); // Shadow
+
+    // 脸
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 头发
+    ctx.fillStyle = P.HAIR;
+    ctx.beginPath(); ctx.arc(0, headY - 2, 9.5, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-9, headY - 2); ctx.lineTo(-9.5, headY + 4); ctx.lineTo(-8, headY + 8); ctx.lineTo(-7, headY + 4); ctx.lineTo(-7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9, headY - 2); ctx.lineTo(9.5, headY + 4); ctx.lineTo(8, headY + 8); ctx.lineTo(7, headY + 4); ctx.lineTo(7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-4, headY - 8); ctx.quadraticCurveTo(0, headY - 6, 4, headY - 8); ctx.lineTo(10, headY - 10); ctx.lineTo(-10, headY - 10); ctx.fill();
+
+    // 冠
+    ctx.fillStyle = P.GOLD_MAIN; ctx.fillRect(-5, headY - 16, 10, 5);
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 18, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, headY - 16); ctx.lineTo(12, headY - 16); ctx.stroke();
+    // 冠带
+    ctx.strokeStyle = P.ROBE_DARK; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(5, headY - 16); ctx.quadraticCurveTo(15, headY - 12, 18, headY + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, headY - 16); ctx.quadraticCurveTo(-15, headY - 12, -18, headY + 5); ctx.stroke();
+
+    // 五官
+    ctx.fillStyle = '#0f172a'; ctx.lineWidth = 1; ctx.strokeStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(-7, headY - 2); ctx.lineTo(-2, headY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7, headY - 2); ctx.lineTo(2, headY); ctx.stroke();
+    ctx.fillRect(-5, headY + 1, 2, 2); ctx.fillRect(3, headY + 1, 2, 2);
+    ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headY + 5, 2, 1);
+
+    ctx.restore();
+};
+
+// 🎨 玄门待机/移动 V4 (Full Reference Alignment: High Collar, Armored, Wide Sleeves)
+const drawXuanmenHighFidelityV4 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+    const P = XUANMEN_PALETTE;
+
+    const breathY = Math.sin(time * 0.002) * 1;
+    ctx.translate(0, breathY);
+
+    const dir = entity.facing && entity.facing < 0 ? -1 : 1;
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // --- 1. 后层 (Back Layer) ---
+    // 飘带
+    const sway = Math.sin(time * 0.003) * 5;
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(-15, -35); ctx.bezierCurveTo(-35, -35, -55 + sway, -15, -60 + sway, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(15, -35); ctx.bezierCurveTo(35, -35, 55 - sway, -15, 60 - sway, 0); ctx.stroke();
+
+    // 后身/内衬 (Back Robe)
+    ctx.fillStyle = '#172554'; // Darker Blue
+    ctx.beginPath(); ctx.moveTo(-18, -20); ctx.lineTo(18, -20); ctx.lineTo(22, 28); ctx.lineTo(-22, 28); ctx.fill();
+
+    // --- 2. 下半身 (Legs) ---
+    // 裤子 (Dark Grey/Black)
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-9, 28); ctx.lineTo(-3, 28); ctx.lineTo(-1, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(9, 28); ctx.lineTo(3, 28); ctx.lineTo(1, 0); ctx.fill();
+
+    // 战靴 (Reference Style: Upturned toe, Gold trim)
+    const drawRefBoot = (x: number) => {
+        ctx.fillStyle = '#0f172a'; // Black Boot
+        ctx.beginPath(); ctx.moveTo(x - 5, 28); ctx.lineTo(x + 5, 28); ctx.lineTo(x + 5, 31); ctx.lineTo(x - 5, 31); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x + 4, 31); ctx.quadraticCurveTo(x + 6, 26, x + 7, 25); ctx.lineTo(x + 5, 31); ctx.fill(); // Toe tip up
+        ctx.strokeStyle = P.GOLD_DARK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 5, 28); ctx.lineTo(x + 5, 28); ctx.stroke();
+    };
+    drawRefBoot(-6);
+    drawRefBoot(6);
+
+
+    // --- 3. 躯干与外袍 (Torso & Outer Robe) ---
+
+    // 主袍 (Main Robe Body)
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.fillRect(-12, -28, 24, 28);
+
+    // 侧摆 (Side Flaps) - 宽大且有云纹金边
+    // 左
+    ctx.beginPath();
+    ctx.moveTo(-12, -2); ctx.lineTo(-20, 25); ctx.lineTo(-6, 22); ctx.lineTo(-6, -2); ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(-20, 25); ctx.lineTo(-6, 22); ctx.lineTo(-6, 10); ctx.stroke();
+    // 装饰纹理点
+    ctx.fillStyle = P.GOLD_LIGHT; ctx.fillRect(-14, 18, 2, 2); ctx.fillRect(-10, 10, 2, 2);
+
+    // 右
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath(); ctx.moveTo(12, -2); ctx.lineTo(20, 25); ctx.lineTo(6, 22); ctx.lineTo(6, -2); ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.beginPath(); ctx.moveTo(12, -2); ctx.lineTo(20, 25); ctx.lineTo(6, 22); ctx.lineTo(6, 10); ctx.stroke();
+    ctx.fillStyle = P.GOLD_LIGHT; ctx.fillRect(12, 18, 2, 2); ctx.fillRect(8, 10, 2, 2);
+
+    // 中央垂片 (Central Panel) - 华丽
+    ctx.fillStyle = P.ROBE_DARK; // Contrast
+    ctx.beginPath(); ctx.moveTo(-5, -2); ctx.lineTo(5, -2); ctx.lineTo(6, 18); ctx.lineTo(0, 22); ctx.lineTo(-6, 18); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-5, -2); ctx.lineTo(-6, 18); ctx.lineTo(0, 22); ctx.lineTo(6, 18); ctx.lineTo(5, -2); ctx.stroke();
+    // 龙纹/云纹暗示
+    ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, 15); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 8, 2, 0, Math.PI * 2); ctx.stroke();
+
+
+    // --- 4. 领口与肩甲 (Collar & Pauldrons) ---
+
+    // 立领 (High Collar)
+    // 白内领
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath(); ctx.moveTo(-6, -28); ctx.lineTo(6, -28); ctx.lineTo(8, -32); ctx.lineTo(-8, -32); ctx.fill();
+    // 蓝外领
+    ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(-9, -28); ctx.lineTo(-7, -28); ctx.lineTo(-8, -33); ctx.lineTo(-10, -31); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9, -28); ctx.lineTo(7, -28); ctx.lineTo(8, -33); ctx.lineTo(10, -31); ctx.fill();
+
+    // 交领线条 (V-Neck lines on torso)
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-6, -28); ctx.lineTo(0, -18); ctx.lineTo(6, -28); ctx.stroke();
+
+    // 宽腰带 (Ornate Belt)
+    ctx.fillStyle = '#451a03'; // Leather base
+    ctx.fillRect(-11, -5, 22, 6);
+    // 金饰
+    ctx.fillStyle = P.GOLD_MAIN;
+    ctx.fillRect(-11, -5, 22, 1); // Top rim
+    ctx.fillRect(-11, 0, 22, 1);  // Bottom rim
+    // 中央护心镜/扣
+    ctx.beginPath(); ctx.arc(0, -2, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, -2, 2, 0, Math.PI * 2); ctx.fill();
+
+
+    // 肩甲 (Layered Pauldrons)
+    const drawLayeredPauldron = (x: number) => {
+        const d = x > 0 ? 1 : -1;
+        // Bottom Layer (Cloth/Leather)
+        ctx.fillStyle = P.ROBE_DARK;
+        ctx.beginPath(); ctx.moveTo(x, -28); ctx.lineTo(x + d * 16, -28); ctx.lineTo(x + d * 14, -18); ctx.lineTo(x, -18); ctx.fill();
+        // Top Layer (Gold Armor)
+        ctx.fillStyle = P.ACCENT_GREY;
+        ctx.beginPath(); ctx.moveTo(x, -28); ctx.lineTo(x + d * 14, -28); ctx.lineTo(x + d * 12, -20); ctx.lineTo(x, -20); ctx.fill();
+        ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 1; ctx.stroke();
+    };
+    drawLayeredPauldron(-12);
+    drawLayeredPauldron(12);
+
+
+    // --- 5. 袖子 (Wide Sleeves) ---
+    // 宽袍大袖
+    const drawSleeve = (isLeft: boolean) => {
+        const d = isLeft ? -1 : 1;
+        const armWave = Math.sin(time * 0.005) * 2;
+        ctx.fillStyle = P.ROBE_MAIN;
+        ctx.beginPath();
+        ctx.moveTo(d * 18, -25); // Shoulder
+        ctx.quadraticCurveTo(d * (35 + armWave), -15, d * (28 + armWave), 5); // Bottom outer
+        ctx.lineTo(d * (18 + armWave), 0); // Bottom inner
+        ctx.lineTo(d * 12, -20); // Armpit
+        ctx.fill();
+
+        // 袖口金边 (Cuff)
+        ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(d * (35 + armWave), -15); ctx.lineTo(d * (28 + armWave), 5); ctx.stroke();
+
+        // 手 (Hand peeking out)
+        ctx.fillStyle = P.SKIN;
+        ctx.beginPath(); ctx.arc(d * (26 + armWave), -2, 3, 0, Math.PI * 2); ctx.fill();
+    };
+    drawSleeve(true);
+    drawSleeve(false);
+
+
+    // --- 6. 头部 (Head) - Same as V2/V3 ---
+    const headY = -37;
+    const headRadius = 9;
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.moveTo(-4, -28); ctx.lineTo(4, -28); ctx.lineTo(4, headY + headRadius - 1); ctx.lineTo(-4, headY + headRadius - 1); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(-4, -28, 8, 3);
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 2, 9.5, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-9, headY - 2); ctx.lineTo(-9.5, headY + 4); ctx.lineTo(-8, headY + 8); ctx.lineTo(-7, headY + 4); ctx.lineTo(-7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9, headY - 2); ctx.lineTo(9.5, headY + 4); ctx.lineTo(8, headY + 8); ctx.lineTo(7, headY + 4); ctx.lineTo(7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-4, headY - 8); ctx.quadraticCurveTo(0, headY - 6, 4, headY - 8); ctx.lineTo(10, headY - 10); ctx.lineTo(-10, headY - 10); ctx.fill();
+    ctx.fillStyle = P.GOLD_MAIN; ctx.fillRect(-5, headY - 16, 10, 5);
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 18, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, headY - 16); ctx.lineTo(12, headY - 16); ctx.stroke();
+    ctx.strokeStyle = P.ROBE_DARK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, headY - 16); ctx.quadraticCurveTo(15, headY - 12, 18, headY + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, headY - 16); ctx.quadraticCurveTo(-15, headY - 12, -18, headY + 5); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.lineWidth = 1; ctx.strokeStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(-7, headY - 2); ctx.lineTo(-2, headY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7, headY - 2); ctx.lineTo(2, headY); ctx.stroke();
+    ctx.fillRect(-5, headY + 1, 2, 2); ctx.fillRect(3, headY + 1, 2, 2);
+    ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headY + 5, 2, 1);
+
+    ctx.restore();
+};
+
+// 🎨 玄门飞行法宝 V2 (2.5D Stereoscopic Golden Bagua Disk)
+const drawXuanmenMountV2 = (ctx: CanvasRenderingContext2D, time: number) => {
+    ctx.save();
+    ctx.translate(0, 32); // Base position
+    const hover = Math.sin(time * 0.005) * 3;
+    ctx.translate(0, hover);
+
+    // Perspective (Flat disk)
+    ctx.scale(1, 0.45);
+
+    // --- 1. 2.5D 厚度 (Thickness/Side) ---
+    // Stack multiple layers to create volume
+    const thickness = 6;
+    const radius = 24;
+
+    // Bottom Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath(); ctx.ellipse(0, thickness + 10, radius * 1.2, radius * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Side Layers (Dark Gold -> Light Gold)
+    for (let i = 0; i < thickness; i++) {
+        const yOff = thickness - i;
+        ctx.fillStyle = i === 0 ? '#b45309' : (i < 3 ? '#d97706' : '#f59e0b'); // Amber-700 -> 600 -> 500
+        ctx.beginPath();
+        ctx.ellipse(0, yOff, radius, radius, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Rim Highlight on side
+        if (i === thickness - 1) {
+            ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 1; ctx.stroke();
+        }
+    }
+
+    // --- 2. 顶面 (Top Face) ---
+    // Main Surface
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.9)'; // Amber-400
+    ctx.beginPath(); ctx.ellipse(0, 0, radius, radius, 0, 0, Math.PI * 2); ctx.fill();
+    // Inner dark ring
+    ctx.fillStyle = 'rgba(69, 26, 3, 0.8)'; // Dark Brown center
+    ctx.beginPath(); ctx.ellipse(0, 0, radius * 0.8, radius * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Rotating Runes (Bagua)
+    ctx.save();
+    ctx.rotate(time * 0.002);
+    ctx.strokeStyle = '#fef3c7'; // Light Yellow lines
+    ctx.lineWidth = 2;
+
+    // Octogon
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const x = Math.cos(ang) * (radius * 0.7);
+        const y = Math.sin(ang) * (radius * 0.7);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Inner details (Trigrams)
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+        ctx.save();
+        ctx.rotate((i / 8) * Math.PI * 2);
+        ctx.translate(radius * 0.5, 0);
+        // Draw 3 lines (Trigram representation)
+        ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(6, -3); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(6, 0); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 3); ctx.lineTo(6, 3); ctx.stroke();
+        ctx.restore();
+    }
+    ctx.restore();
+
+    // --- 3. 核心 (Core Crystal) ---
+    // Floating crystal in center
+    ctx.save();
+    const crystalHover = Math.sin(time * 0.01) * 5; // Fast bob
+    ctx.translate(0, crystalHover - 5); // Pop out
+    // 2.5D Crystal? Just a bright diamond
+    ctx.fillStyle = '#fffbeb';
+    ctx.shadowBlur = 10; ctx.shadowColor = '#fbbf24';
+    ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 0); ctx.lineTo(0, 8); ctx.lineTo(-6, 0); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // --- 4. 环绕粒子 (Orbiting Particles) ---
+    // 3D Orbit effect
+    ctx.save();
+    // No scale here to keep particles round? No, keep scale for orbit path.
+    // Orbit path visual
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.3)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(0, 0, radius * 1.6, radius * 1.6, 0, 0, Math.PI * 2); ctx.stroke();
+
+    const pCount = 3;
+    for (let i = 0; i < pCount; i++) {
+        const offset = (i / pCount) * Math.PI * 2;
+        const pAng = time * 0.003 + offset;
+        const px = Math.cos(pAng) * (radius * 1.6);
+        const py = Math.sin(pAng) * (radius * 1.6);
+
+        // Z-sorting: if py < 0 (back), draw dim. if py > 0 (front), draw bright.
+        const isFront = py > 0;
+        const pSize = isFront ? 3 : 2;
+        ctx.fillStyle = isFront ? '#fbbf24' : '#b45309';
+
+        ctx.beginPath(); ctx.arc(px, py, pSize, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.restore();
+};
+
+const drawXuanmenMount = (ctx: CanvasRenderingContext2D, time: number) => {
+    ctx.save();
+    ctx.translate(0, 32); // Just below feet (Feet at 28-31)
+
+    // 浮动动画 (Hover)
+    const hover = Math.sin(time * 0.005) * 2;
+    ctx.translate(0, hover);
+
+    // Perspective flatten
+    ctx.scale(1, 0.4);
+
+    // --- 1. 光晕 (Aura) ---
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#fbbf24'; // Gold Glow
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.15)';
+    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // --- 2. 旋转法阵 (Rotating Array) ---
+    ctx.save();
+    ctx.rotate(time * 0.002); // Slow Rotate Clockwise
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)'; // Gold Main
+    ctx.lineWidth = 1.5;
+
+    // Outer Ring
+    ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
+
+    // Inner Octogram/Bagua
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.moveTo(18, 0); ctx.lineTo(12, 0); // Trigram dashes
+    }
+    ctx.stroke();
+
+    // Center Square geometry
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-10, -10, 20, 20);
+    ctx.rotate(Math.PI / 4);
+    ctx.strokeRect(-10, -10, 20, 20);
+    ctx.restore();
+
+    // --- 3. 核心流光 (Core) ---
+    ctx.save();
+    ctx.rotate(-time * 0.003); // Counter-Rotate
+    ctx.fillStyle = '#fef3c7'; // Bright center
+    ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+};
+
+// 🎨 玄门待机/移动 V5 (Final Polish: Slimmer, Windy, Shorter Ribbons)
+const drawXuanmenHighFidelityV5 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+
+    // Draw Mount (Underlay) - V2 (2.5D)
+    drawXuanmenMountV2(ctx, time);
+
+    const P = XUANMEN_PALETTE;
+
+    // 呼吸动画 (Up/Down)
+    const breathY = Math.sin(time * 0.003) * 1.5;
+    ctx.translate(0, breathY);
+
+    // 风场 (Wind Effect) - 统一的摆动参数
+    const windBase = Math.sin(time * 0.004);
+    const windStrong = Math.sin(time * 0.006) * 1.5;
+
+    const dir = entity.facing && entity.facing < 0 ? -1 : 1;
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // --- 1. 后层 (Back Layer) ---
+
+    // 头带 (Shorter & Flowing)
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = P.ROBE_DARK;
+    // Length reduced, control points adjusted
+    const ribSway = windStrong * 3;
+    ctx.beginPath(); ctx.moveTo(-12, -37); ctx.bezierCurveTo(-25, -35, -35 + ribSway, -25, -40 + ribSway, -10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12, -37); ctx.bezierCurveTo(25, -35, 35 + ribSway, -25, 40 + ribSway, -10); ctx.stroke();
+
+    // 后摆 (Back Coat Tail) - Narrower, not a cape
+    ctx.fillStyle = '#172554';
+    ctx.beginPath();
+    ctx.moveTo(-10, -10);
+    ctx.lineTo(10, -10);
+    ctx.lineTo(14 + windBase * 2, 25);
+    ctx.lineTo(-14 + windBase * 2, 25);
+    ctx.fill();
+
+    // --- 2. 下半身 (Legs) - Splayed Stance (外八字) ---
+    ctx.fillStyle = '#1e293b';
+    // Legs slightly wider at bottom
+    ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-9, 28); ctx.lineTo(-4, 28); ctx.lineTo(-1, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(9, 28); ctx.lineTo(4, 28); ctx.lineTo(1, 0); ctx.fill();
+
+    // 战靴 (Upturned & Rotated) - BIGGER
+    const drawRefBoot = (x: number, isLeft: boolean) => {
+        ctx.save();
+        ctx.translate(x, 28);
+        const angle = isLeft ? -0.3 : 0.3; // ~17 degrees splay
+        ctx.rotate(angle);
+
+        ctx.fillStyle = '#0f172a';
+        // Base: Wider (-6 to 6), Taller (0 to 4)
+        ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.lineTo(6, 4); ctx.lineTo(-6, 4); ctx.fill();
+
+        // Toe tip (Big Curve)
+        if (isLeft) {
+            // Point Left: Larger curve
+            ctx.beginPath(); ctx.moveTo(-5, 4); ctx.quadraticCurveTo(-9, -2, -10, -4); ctx.lineTo(-6, 4); ctx.fill();
+        } else {
+            // Point Right
+            ctx.beginPath(); ctx.moveTo(5, 4); ctx.quadraticCurveTo(9, -2, 10, -4); ctx.lineTo(6, 4); ctx.fill();
+        }
+
+        ctx.strokeStyle = P.GOLD_DARK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.stroke();
+        ctx.restore();
+    };
+    drawRefBoot(-6, true);
+    drawRefBoot(6, false);
+
+
+    // --- 3. 躯干与外袍 (Torso & Robe) - Slimmer Profile ---
+    const torsoW = 11; // Broader Chest
+
+    // 主袍
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.fillRect(-torsoW, -30, torsoW * 2, 30);
+
+    // 侧摆 (Side Flaps) - 随风摆动
+    // 左
+    const flapSway = windBase * 2;
+    ctx.beginPath();
+    ctx.moveTo(-torsoW, -5);
+    ctx.lineTo(-torsoW - 6 + flapSway, 22); // Flared out + wind
+    ctx.lineTo(-5 + flapSway, 20);
+    ctx.lineTo(-5, -5);
+    ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-torsoW, -5); ctx.lineTo(-torsoW - 6 + flapSway, 22); ctx.lineTo(-5 + flapSway, 20); ctx.lineTo(-5, 10); ctx.stroke();
+    // 装饰
+    ctx.fillStyle = P.GOLD_LIGHT; ctx.fillRect(-torsoW - 2 + flapSway, 18, 2, 2);
+
+    // 右
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(torsoW, -5);
+    ctx.lineTo(torsoW + 6 + flapSway, 22);
+    ctx.lineTo(5 + flapSway, 20);
+    ctx.lineTo(5, -5);
+    ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.beginPath(); ctx.moveTo(torsoW, -5); ctx.lineTo(torsoW + 6 + flapSway, 22); ctx.lineTo(5 + flapSway, 20); ctx.lineTo(5, 10); ctx.stroke();
+    ctx.fillStyle = P.GOLD_LIGHT; ctx.fillRect(torsoW + 2 + flapSway, 18, 2, 2);
+
+    // 垂带 (Hanging Strips from Belt) - NEW Dynamic Detail
+    ctx.fillStyle = '#94a3b8'; // Silver/Grey Strips from ref
+    ctx.beginPath(); ctx.moveTo(-6, -5); ctx.quadraticCurveTo(-8 + windStrong, 10, -7 + windStrong * 1.5, 20); ctx.lineTo(-4 + windStrong * 1.5, 20); ctx.quadraticCurveTo(-5 + windStrong, 10, -3, -5); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(6, -5); ctx.quadraticCurveTo(8 + windStrong, 10, 7 + windStrong * 1.5, 20); ctx.lineTo(4 + windStrong * 1.5, 20); ctx.quadraticCurveTo(5 + windStrong, 10, 3, -5); ctx.fill();
+
+    // 中央垂片 (Central Panel)
+    ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(4, -5); ctx.lineTo(5 + windBase, 16); ctx.lineTo(0 + windBase, 19); ctx.lineTo(-5 + windBase, 16); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(-5 + windBase, 16); ctx.lineTo(0 + windBase, 19); ctx.lineTo(5 + windBase, 16); ctx.lineTo(4, -5); ctx.stroke();
+
+
+    // --- 4. 领口与肩甲 (Slimmer) ---
+
+    // 立领
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath(); ctx.moveTo(-5, -30); ctx.lineTo(5, -30); ctx.lineTo(7, -34); ctx.lineTo(-7, -34); ctx.fill();
+    ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(-8, -30); ctx.lineTo(-6, -30); ctx.lineTo(-7, -35); ctx.lineTo(-9, -33); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(8, -30); ctx.lineTo(6, -30); ctx.lineTo(7, -35); ctx.lineTo(9, -33); ctx.fill();
+    // 交领
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-5, -30); ctx.lineTo(0, -20); ctx.lineTo(5, -30); ctx.stroke();
+
+    // 腰带 (Slimmer)
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(-torsoW - 1, -8, torsoW * 2 + 2, 5);
+    ctx.fillStyle = P.GOLD_MAIN;
+    ctx.fillRect(-torsoW - 1, -8, torsoW * 2 + 2, 1);
+    ctx.fillRect(-torsoW - 1, -3, torsoW * 2 + 2, 1);
+    ctx.beginPath(); ctx.arc(0, -5.5, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, -5.5, 2, 0, Math.PI * 2); ctx.fill();
+
+
+    // 肩甲 (Layered)
+    const drawLayeredPauldron = (x: number) => {
+        const d = x > 0 ? 1 : -1;
+        // Adjusted for slimmer shoulders
+        ctx.fillStyle = P.ROBE_DARK;
+        ctx.beginPath(); ctx.moveTo(x, -30); ctx.lineTo(x + d * 14, -30); ctx.lineTo(x + d * 12, -20); ctx.lineTo(x, -20); ctx.fill();
+        ctx.fillStyle = P.ACCENT_GREY;
+        ctx.beginPath(); ctx.moveTo(x, -30); ctx.lineTo(x + d * 12, -30); ctx.lineTo(x + d * 10, -22); ctx.lineTo(x, -22); ctx.fill();
+        ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 1; ctx.stroke();
+    };
+    drawLayeredPauldron(-torsoW);
+    drawLayeredPauldron(torsoW);
+
+
+    // --- 5. 袖子 (Slimmer Bell) ---
+    const drawSleeve = (isLeft: boolean) => {
+        const d = isLeft ? -1 : 1;
+        const armWave = Math.sin(time * 0.005 + (isLeft ? 0 : 3)) * 1.5; // Asym sway
+        ctx.fillStyle = P.ROBE_MAIN;
+        ctx.beginPath();
+        const sx = d * 14;
+        ctx.moveTo(sx, -26);
+        ctx.quadraticCurveTo(d * (28 + armWave), -15, d * (24 + armWave), 2);
+        ctx.lineTo(d * (16 + armWave), -2);
+        ctx.lineTo(d * 10, -22);
+        ctx.fill();
+
+        ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(d * (28 + armWave), -15); ctx.lineTo(d * (24 + armWave), 2); ctx.stroke();
+
+        ctx.fillStyle = P.SKIN;
+        ctx.beginPath(); ctx.arc(d * (22 + armWave), -4, 2.5, 0, Math.PI * 2); ctx.fill();
+    };
+    drawSleeve(true);
+    drawSleeve(false);
+
+
+    // --- 6. 头部 (Head) - V2 Standard ---
+    const headY = -39; // Slightly higher
+    const headRadius = 8.5; // Slightly slimmer
+    // Neck
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.moveTo(-3, -30); ctx.lineTo(3, -30); ctx.lineTo(3, headY + headRadius); ctx.lineTo(-3, headY + headRadius); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(-3, -30, 6, 2);
+
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 2, 9, Math.PI, 0); ctx.fill(); // Hair
+    ctx.beginPath(); ctx.moveTo(-8.5, headY - 2); ctx.lineTo(-9, headY + 4); ctx.lineTo(-8, headY + 8); ctx.lineTo(-7, headY + 4); ctx.lineTo(-6, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(8.5, headY - 2); ctx.lineTo(9, headY + 4); ctx.lineTo(8, headY + 8); ctx.lineTo(7, headY + 4); ctx.lineTo(6, headY - 2); ctx.fill();
+
+    // Crown
+    ctx.fillStyle = P.GOLD_MAIN; ctx.fillRect(-4, headY - 16, 8, 4);
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 18, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-10, headY - 16); ctx.lineTo(10, headY - 16); ctx.stroke();
+    ctx.strokeStyle = P.ROBE_DARK; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(4, headY - 16); ctx.quadraticCurveTo(12, headY - 12, 14, headY + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-4, headY - 16); ctx.quadraticCurveTo(-12, headY - 12, -14, headY + 5); ctx.stroke();
+
+    // Face
+    ctx.fillStyle = '#0f172a'; ctx.lineWidth = 1; ctx.strokeStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(-6, headY - 2); ctx.lineTo(-2, headY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, headY - 2); ctx.lineTo(2, headY); ctx.stroke();
+    ctx.fillRect(-4, headY + 1, 2, 2); ctx.fillRect(2, headY + 1, 2, 2);
+    ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headY + 5, 2, 1);
+
+    ctx.restore();
+};
+
+const drawCultivatorAttackV2 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+
+    // 1. 震动效果 (施法时的能量爆发感)
+    const shake = Math.sin(time * 0.5) * 1;
+    ctx.translate(shake, 0);
+
+    // 翻转处理
+    const dir = entity.facing && entity.facing < 0 ? -1 : 1;
+    if (dir < 0) ctx.scale(-1, 1);
+
+    const P = XUANMEN_PALETTE; // Use the global palette
+
+    // --- 1. 后层元素 (Back Layer) ---
+
+    // A. 后飘带 (Back Ribbons) - 更加狂野的飘动
+    const fastSway = Math.sin(time * 0.2) * 8;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = P.ROBE_DARK;
+
+    ctx.beginPath();
+    ctx.moveTo(-10, -35);
+    ctx.bezierCurveTo(-30, -45, -50 + fastSway, -25, -60 - fastSway, -5);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(10, -35);
+    ctx.bezierCurveTo(30, -45, 50 - fastSway, -25, 60 + fastSway, -5);
+    ctx.stroke();
+
+    // B. 后手臂 (Back Arm - Left Hand - Mudra/Thrust)
+    ctx.save();
+    ctx.translate(-12, -32); // 肩部
+
+    // 袖子
+    ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-5, -5, -10, 0); // Elbow
+    ctx.lineTo(-20, 10); // Wrist
+    ctx.quadraticCurveTo(-15, 15, -5, 20); // Sleeve hanging
+    ctx.quadraticCurveTo(0, 5, 0, 0);
+    ctx.fill();
+
+    // 手掌 (捏诀)
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.arc(-21, 10, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // --- 2. 身体姿态 (Body - Wide Stance) ---
+
+    // C. 下半身 (Legs Breakdown) - 马步细节
+
+    // 1. 后裙摆 (Back Skirt Shadow)
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.lineTo(0, 25); ctx.fill();
+
+    // 2. 裤子 (Pants)
+    ctx.fillStyle = P.ROBE_DARK;
+    const drawLeg = (isLeft: boolean) => {
+        const dir = isLeft ? -1 : 1;
+        ctx.beginPath();
+        ctx.moveTo(dir * 4, 0);
+        ctx.quadraticCurveTo(dir * 25, 10, dir * 28, 25); // 外侧弧线
+        ctx.lineTo(dir * 18, 25); // 裤脚
+        ctx.quadraticCurveTo(dir * 15, 10, 0, 5);   // 内侧弧线
+        ctx.fill();
+    };
+    drawLeg(true);
+    drawLeg(false);
+
+    // 3. 靴子 (Boots)
+    ctx.fillStyle = P.BELT;
+    const drawBoot = (isLeft: boolean) => {
+        const dir = isLeft ? -1 : 1;
+        ctx.beginPath();
+        ctx.ellipse(dir * 23, 27, 5, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+    };
+    drawBoot(true);
+    drawBoot(false);
+
+    // 外罩前摆
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(18, 20);
+    ctx.quadraticCurveTo(0, 28, -18, 20);
+    ctx.lineTo(-8, 0);
+    ctx.fill();
+
+    // 金边
+    ctx.strokeStyle = P.GOLD_MAIN;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-18, 20);
+    ctx.quadraticCurveTo(0, 28, 18, 20);
+    ctx.stroke();
+
+    // D. 躯干 (Torso) - 完全复刻 V2 标准
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.fillRect(-11, -28, 22, 28);
+
+    // 领口 (V型交领)
+    ctx.fillStyle = P.GOLD_DARK;
+    ctx.beginPath();
+    ctx.moveTo(-11, -28);
+    ctx.lineTo(0, -12);
+    ctx.lineTo(11, -28);
+    ctx.lineTo(11, -16);
+    ctx.lineTo(0, -2);
+    ctx.lineTo(-11, -16);
+    ctx.fill();
+
+    // 腰带
+    ctx.fillStyle = P.BELT;
+    ctx.fillRect(-10, -2, 20, 4);
+    // 腰带扣
+    ctx.fillStyle = P.GOLD_LIGHT;
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+
+    // 肩甲 (Pauldrons) - 使用 V2 样式
+    const drawPauldron = (xOffset: number) => {
+        ctx.fillStyle = P.ACCENT_GREY;
+        ctx.beginPath();
+        ctx.moveTo(xOffset, -28);
+        ctx.quadraticCurveTo(xOffset + (xOffset > 0 ? 12 : -12), -28, xOffset + (xOffset > 0 ? 14 : -14), -20);
+        ctx.lineTo(xOffset + (xOffset > 0 ? 10 : -10), -14);
+        ctx.lineTo(xOffset, -14);
+        ctx.fill();
+
+        ctx.strokeStyle = P.GOLD_MAIN;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    };
+    drawPauldron(-12);
+    drawPauldron(12);
+
+    // --- 3. 头部 (Head) - V2 完美复刻 ---
+    const headY = -37;
+    const headRadius = 9;
+
+    // 脖子
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath();
+    ctx.moveTo(-4, -28);
+    ctx.lineTo(4, -28);
+    ctx.lineTo(4, headY + headRadius - 1);
+    ctx.lineTo(-4, headY + headRadius - 1);
+    ctx.fill();
+    // 脖子阴影
+    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    ctx.fillRect(-4, -28, 8, 3);
+
+    // 脸型
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath();
+    ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 头发
+    ctx.fillStyle = P.HAIR;
+    // 头顶
+    ctx.beginPath(); ctx.arc(0, headY - 2, 9.5, Math.PI, 0); ctx.fill();
+    // 鬓角
+    ctx.beginPath(); ctx.moveTo(-9, headY - 2); ctx.lineTo(-9.5, headY + 4); ctx.lineTo(-8, headY + 8); ctx.lineTo(-7, headY + 4); ctx.lineTo(-7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9, headY - 2); ctx.lineTo(9.5, headY + 4); ctx.lineTo(8, headY + 8); ctx.lineTo(7, headY + 4); ctx.lineTo(7, headY - 2); ctx.fill();
+    // 刘海
+    ctx.beginPath(); ctx.moveTo(-4, headY - 8); ctx.quadraticCurveTo(0, headY - 6, 4, headY - 8); ctx.lineTo(10, headY - 10); ctx.lineTo(-10, headY - 10); ctx.fill();
+
+    // 金冠
+    ctx.fillStyle = P.GOLD_MAIN; ctx.fillRect(-5, headY - 16, 10, 5);
+    // 发髻
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 18, 5, 0, Math.PI * 2); ctx.fill();
+    // 发簪
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, headY - 16); ctx.lineTo(12, headY - 16); ctx.stroke();
+    // 冠上飘带
+    ctx.strokeStyle = P.ROBE_DARK; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(5, headY - 16); ctx.quadraticCurveTo(15, headY - 12, 18, headY + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, headY - 16); ctx.quadraticCurveTo(-15, headY - 12, -18, headY + 5); ctx.stroke();
+
+    // 五官
+    ctx.fillStyle = '#0f172a';
+    // 眉毛 - 稍微愤怒一点？(Angled)
+    ctx.lineWidth = 1; ctx.strokeStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(-7, headY - 2); ctx.lineTo(-2, headY); ctx.stroke(); // Angled down
+    ctx.beginPath(); ctx.moveTo(7, headY - 2); ctx.lineTo(2, headY); ctx.stroke();   // Angled down
+    // 眼睛
+    ctx.fillRect(-5, headY + 1, 2, 2);
+    ctx.fillRect(3, headY + 1, 2, 2);
+    // 嘴巴 (施法时可能微张？或者抿紧)
+    ctx.fillStyle = '#854d0e';
+    ctx.fillRect(-1, headY + 5, 2, 1);
+
+
+    // --- 4. 前层元素 (Front Layer) ---
+
+    // E. 前手臂 (Front Arm - Right Hand - Raised High Casting)
+    ctx.save();
+    ctx.translate(12, -30); // 肩部
+
+    // 袖子
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(15, -20, 22, -25); // Raise 
+    ctx.lineTo(30, -15); // Wrist
+    ctx.quadraticCurveTo(25, 0, 10, 5); // Drape
+    ctx.fill();
+
+    // 金边
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(30, -15); ctx.quadraticCurveTo(25, 0, 10, 5); ctx.stroke();
+
+    // 手掌
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.arc(26, -28, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // --- F. 核心特效：黄金符文法阵 (Magic Rune Circle) ---
+    ctx.save();
+    ctx.translate(40, -55);
+    ctx.rotate(time * 0.05);
+
+    // 光晕
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = P.GOLD_LIGHT;
+
+    // 外圈
+    ctx.strokeStyle = P.GOLD_LIGHT;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke();
+
+    // 内构
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.rect(-14, -14, 28, 28); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(17, 10); ctx.lineTo(-17, 10); ctx.closePath(); ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // --- G. 能量粒子 ---
+    const pY = (time * 0.15) % 30;
+    ctx.fillStyle = 'rgba(252, 211, 77, 0.7)';
+    ctx.beginPath(); ctx.arc(0 - Math.sin(pY) * 5, 10 - pY, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(35 + Math.sin(pY) * 5, -5 - pY, 2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+};
+
+// 🎨 玄门攻击姿态 V3 (Thick Legs & Ma Bu Stance)
+const drawCultivatorAttackV3 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+
+    // 1. 震动效果
+    const shake = Math.sin(time * 0.5) * 1;
+    ctx.translate(shake, 0);
+
+    const dir = entity.facing && entity.facing < 0 ? -1 : 1;
+    if (dir < 0) ctx.scale(-1, 1);
+
+    const P = XUANMEN_PALETTE;
+
+    // --- 1. 后层元素 ---
+
+    // A. 后飘带
+    const fastSway = Math.sin(time * 0.2) * 8;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = P.ROBE_DARK;
+    ctx.beginPath();
+    ctx.moveTo(-10, -35);
+    ctx.bezierCurveTo(-30, -45, -50 + fastSway, -25, -60 - fastSway, -5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(10, -35);
+    ctx.bezierCurveTo(30, -45, 50 - fastSway, -25, 60 + fastSway, -5);
+    ctx.stroke();
+
+    // B. 后手臂
+    ctx.save();
+    ctx.translate(-12, -32);
+    ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-5, -5, -10, 0);
+    ctx.lineTo(-20, 10);
+    ctx.quadraticCurveTo(-15, 15, -5, 20);
+    ctx.quadraticCurveTo(0, 5, 0, 0);
+    ctx.fill();
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.arc(-21, 10, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // --- 2. 身体姿态 (Body - Legs Breakdown V3) ---
+
+    // 1. 后裙摆 (Back Skirt Shadow) - 延伸以填补腿间
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.lineTo(0, 35); ctx.fill();
+
+    // 2. 裤子 (Pants - Baggy & Thick)
+    ctx.fillStyle = P.ROBE_DARK;
+    const drawLeg = (isLeft: boolean) => {
+        const dir = isLeft ? -1 : 1;
+        ctx.beginPath();
+        ctx.moveTo(dir * 5, 0);
+        // 增粗增宽：控制点外移(32)，终点下移(32)
+        ctx.quadraticCurveTo(dir * 32, 12, dir * 30, 32);
+        ctx.lineTo(dir * 16, 32); // 裤脚宽阔
+        ctx.quadraticCurveTo(dir * 12, 12, 0, 8);
+        ctx.fill();
+    };
+    drawLeg(true);
+    drawLeg(false);
+
+    // 3. 靴子 (Boots)
+    ctx.fillStyle = P.BELT;
+    const drawBoot = (isLeft: boolean) => {
+        const dir = isLeft ? -1 : 1;
+        ctx.beginPath();
+        // Move boots to match leg end
+        ctx.ellipse(dir * 23, 34, 6, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+    };
+    drawBoot(true);
+    drawBoot(false);
+
+    // 外罩前摆 (Longer to match legs)
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(20, 25);
+    ctx.quadraticCurveTo(0, 35, -20, 25); // Longer tip
+    ctx.lineTo(-8, 0);
+    ctx.fill();
+
+    // 金边
+    ctx.strokeStyle = P.GOLD_MAIN;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-20, 25);
+    ctx.quadraticCurveTo(0, 35, 20, 25);
+    ctx.stroke();
+
+    // D. 躯干 (Torso) - Slim V2 Standard
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.fillRect(-11, -28, 22, 28);
+
+    // 领口
+    ctx.fillStyle = P.GOLD_DARK;
+    ctx.beginPath();
+    ctx.moveTo(-11, -28);
+    ctx.lineTo(0, -12);
+    ctx.lineTo(11, -28);
+    ctx.lineTo(11, -16);
+    ctx.lineTo(0, -2);
+    ctx.lineTo(-11, -16);
+    ctx.fill();
+
+    // 腰带
+    ctx.fillStyle = P.BELT;
+    ctx.fillRect(-10, -2, 20, 4);
+    ctx.fillStyle = P.GOLD_LIGHT;
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+
+    // 肩甲
+    const drawPauldron = (xOffset: number) => {
+        ctx.fillStyle = P.ACCENT_GREY;
+        ctx.beginPath();
+        ctx.moveTo(xOffset, -28);
+        ctx.quadraticCurveTo(xOffset + (xOffset > 0 ? 12 : -12), -28, xOffset + (xOffset > 0 ? 14 : -14), -20);
+        ctx.lineTo(xOffset + (xOffset > 0 ? 10 : -10), -14);
+        ctx.lineTo(xOffset, -14);
+        ctx.fill();
+        ctx.strokeStyle = P.GOLD_MAIN;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    };
+    drawPauldron(-12);
+    drawPauldron(12);
+
+    // --- 3. 头部 (Head) - V2 Standard ---
+    const headY = -37;
+    const headRadius = 9;
+
+    // 脖子
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath();
+    ctx.moveTo(-4, -28); ctx.lineTo(4, -28); ctx.lineTo(4, headY + headRadius - 1); ctx.lineTo(-4, headY + headRadius - 1); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(-4, -28, 8, 3);
+
+    // 脸
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 头发
+    ctx.fillStyle = P.HAIR;
+    ctx.beginPath(); ctx.arc(0, headY - 2, 9.5, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-9, headY - 2); ctx.lineTo(-9.5, headY + 4); ctx.lineTo(-8, headY + 8); ctx.lineTo(-7, headY + 4); ctx.lineTo(-7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9, headY - 2); ctx.lineTo(9.5, headY + 4); ctx.lineTo(8, headY + 8); ctx.lineTo(7, headY + 4); ctx.lineTo(7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-4, headY - 8); ctx.quadraticCurveTo(0, headY - 6, 4, headY - 8); ctx.lineTo(10, headY - 10); ctx.lineTo(-10, headY - 10); ctx.fill();
+
+    // 冠
+    ctx.fillStyle = P.GOLD_MAIN; ctx.fillRect(-5, headY - 16, 10, 5);
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 18, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, headY - 16); ctx.lineTo(12, headY - 16); ctx.stroke();
+    ctx.strokeStyle = P.ROBE_DARK; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(5, headY - 16); ctx.quadraticCurveTo(15, headY - 12, 18, headY + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, headY - 16); ctx.quadraticCurveTo(-15, headY - 12, -18, headY + 5); ctx.stroke();
+
+    // 五官
+    ctx.fillStyle = '#0f172a';
+    ctx.lineWidth = 1; ctx.strokeStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(-7, headY - 2); ctx.lineTo(-2, headY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7, headY - 2); ctx.lineTo(2, headY); ctx.stroke();
+    ctx.fillRect(-5, headY + 1, 2, 2);
+    ctx.fillRect(3, headY + 1, 2, 2);
+    ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headY + 5, 2, 1);
+
+
+    // --- 4. 前层元素 ---
+
+    // E. 前手臂
+    ctx.save();
+    ctx.translate(12, -30);
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(15, -20, 22, -25);
+    ctx.lineTo(30, -15);
+    ctx.quadraticCurveTo(25, 0, 10, 5);
+    ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(30, -15); ctx.quadraticCurveTo(25, 0, 10, 5); ctx.stroke();
+    ctx.fillStyle = P.SKIN;
+    ctx.beginPath(); ctx.arc(26, -28, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // --- F. 法阵 ---
+    ctx.save();
+    ctx.translate(40, -55);
+    ctx.rotate(time * 0.05);
+    ctx.shadowBlur = 15; ctx.shadowColor = P.GOLD_LIGHT;
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.rect(-14, -14, 28, 28); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(17, 10); ctx.lineTo(-17, 10); ctx.closePath(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // --- G. 粒子 ---
+    const pY = (time * 0.15) % 30;
+    ctx.fillStyle = 'rgba(252, 211, 77, 0.7)';
+    ctx.beginPath(); ctx.arc(0 - Math.sin(pY) * 5, 10 - pY, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(35 + Math.sin(pY) * 5, -5 - pY, 2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+};
+
+// 🎨 玄门攻击姿态 V4 (Straight Legs & Raised Stance)
+const drawCultivatorAttackV4 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+
+    // 1. 震动效果
+    const shake = Math.sin(time * 0.5) * 1;
+    ctx.translate(shake, 0);
+
+    const dir = entity.facing && entity.facing < 0 ? -1 : 1;
+    if (dir < 0) ctx.scale(-1, 1);
+
+    const P = XUANMEN_PALETTE;
+
+    // --- 1. 后层元素 ---
+    // A. 后飘带
+    const fastSway = Math.sin(time * 0.2) * 8;
+    ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(-10, -35); ctx.bezierCurveTo(-30, -45, -50 + fastSway, -25, -60 - fastSway, -5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10, -35); ctx.bezierCurveTo(30, -45, 50 - fastSway, -25, 60 + fastSway, -5); ctx.stroke();
+
+    // B. 后手臂
+    ctx.save(); ctx.translate(-12, -32); ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-5, -5, -10, 0); ctx.lineTo(-20, 10); ctx.quadraticCurveTo(-15, 15, -5, 20); ctx.quadraticCurveTo(0, 5, 0, 0); ctx.fill();
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.arc(-21, 10, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+    // --- 2. 身体姿态 (Body - Legs Breakdown V4) ---
+
+    // 1. 后裙摆 (Back Skirt Shadow)
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.lineTo(0, 30); ctx.fill();
+
+    // 2. 裤子 (Pants - Straight Stance) - 修正罗圈腿
+    ctx.fillStyle = P.ROBE_DARK;
+    const drawLeg = (isLeft: boolean) => {
+        const dir = isLeft ? -1 : 1;
+        ctx.beginPath();
+        ctx.moveTo(dir * 5, 0);
+        // 使用直线或微弧线代替大圆弧，避免罗圈腿
+        ctx.lineTo(dir * 25, 12); // 膝盖外侧 (直线)
+        ctx.lineTo(dir * 28, 30); // 裤脚外侧 (直线)
+        ctx.lineTo(dir * 18, 30); // 裤脚内侧
+        ctx.lineTo(dir * 12, 12); // 膝盖内侧
+        ctx.lineTo(0, 5);         // 裆部连接
+        ctx.fill();
+    };
+    drawLeg(true);
+    drawLeg(false);
+
+    // 3. 靴子 (Boots)
+    ctx.fillStyle = P.BELT;
+    const drawBoot = (isLeft: boolean) => {
+        const dir = isLeft ? -1 : 1;
+        ctx.beginPath();
+        ctx.ellipse(dir * 23, 32, 6, 3, 0, 0, Math.PI * 2); // Slightly higher than V3 (30-32 vs 34)
+        ctx.fill();
+    };
+    drawBoot(true);
+    drawBoot(false);
+
+    // 外罩前摆
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.lineTo(20, 25); ctx.quadraticCurveTo(0, 35, -20, 25); ctx.lineTo(-8, 0); ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-20, 25); ctx.quadraticCurveTo(0, 35, 20, 25); ctx.stroke();
+
+    // D. 躯干 (Torso)
+    ctx.fillStyle = P.ROBE_MAIN; ctx.fillRect(-11, -28, 22, 28);
+    ctx.fillStyle = P.GOLD_DARK; ctx.beginPath(); ctx.moveTo(-11, -28); ctx.lineTo(0, -12); ctx.lineTo(11, -28); ctx.lineTo(11, -16); ctx.lineTo(0, -2); ctx.lineTo(-11, -16); ctx.fill();
+
+    // 腰带
+    ctx.fillStyle = P.BELT; ctx.fillRect(-10, -2, 20, 4);
+    ctx.fillStyle = P.GOLD_LIGHT; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+
+    // 肩甲
+    const drawPauldron = (xOffset: number) => {
+        ctx.fillStyle = P.ACCENT_GREY; ctx.beginPath(); ctx.moveTo(xOffset, -28); ctx.quadraticCurveTo(xOffset + (xOffset > 0 ? 12 : -12), -28, xOffset + (xOffset > 0 ? 14 : -14), -20); ctx.lineTo(xOffset + (xOffset > 0 ? 10 : -10), -14); ctx.lineTo(xOffset, -14); ctx.fill();
+        ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 1.5; ctx.stroke();
+    };
+    drawPauldron(-12); drawPauldron(12);
+
+    // --- 3. 头部 (Head) - V2 Standard ---
+    const headY = -37; const headRadius = 9;
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.moveTo(-4, -28); ctx.lineTo(4, -28); ctx.lineTo(4, headY + headRadius - 1); ctx.lineTo(-4, headY + headRadius - 1); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(-4, -28, 8, 3);
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 2, 9.5, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-9, headY - 2); ctx.lineTo(-9.5, headY + 4); ctx.lineTo(-8, headY + 8); ctx.lineTo(-7, headY + 4); ctx.lineTo(-7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9, headY - 2); ctx.lineTo(9.5, headY + 4); ctx.lineTo(8, headY + 8); ctx.lineTo(7, headY + 4); ctx.lineTo(7, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-4, headY - 8); ctx.quadraticCurveTo(0, headY - 6, 4, headY - 8); ctx.lineTo(10, headY - 10); ctx.lineTo(-10, headY - 10); ctx.fill();
+    ctx.fillStyle = P.GOLD_MAIN; ctx.fillRect(-5, headY - 16, 10, 5);
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 18, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, headY - 16); ctx.lineTo(12, headY - 16); ctx.stroke();
+    ctx.strokeStyle = P.ROBE_DARK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, headY - 16); ctx.quadraticCurveTo(15, headY - 12, 18, headY + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, headY - 16); ctx.quadraticCurveTo(-15, headY - 12, -18, headY + 5); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.lineWidth = 1; ctx.strokeStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(-7, headY - 2); ctx.lineTo(-2, headY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7, headY - 2); ctx.lineTo(2, headY); ctx.stroke();
+    ctx.fillRect(-5, headY + 1, 2, 2); ctx.fillRect(3, headY + 1, 2, 2);
+    ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headY + 5, 2, 1);
+
+    // --- 4. 前层元素 ---
+    // E. 前手臂
+    ctx.save(); ctx.translate(12, -30); ctx.fillStyle = P.ROBE_MAIN; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(15, -20, 22, -25); ctx.lineTo(30, -15); ctx.quadraticCurveTo(25, 0, 10, 5); ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(30, -15); ctx.quadraticCurveTo(25, 0, 10, 5); ctx.stroke();
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.arc(26, -28, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+    // --- F. 法阵 ---
+    ctx.save(); ctx.translate(40, -55); ctx.rotate(time * 0.05); ctx.shadowBlur = 15; ctx.shadowColor = P.GOLD_LIGHT; ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.rect(-14, -14, 28, 28); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(17, 10); ctx.lineTo(-17, 10); ctx.closePath(); ctx.stroke(); ctx.shadowBlur = 0; ctx.restore();
+
+    // --- G. 粒子 ---
+    const pY = (time * 0.15) % 30; ctx.fillStyle = 'rgba(252, 211, 77, 0.7)'; ctx.beginPath(); ctx.arc(0 - Math.sin(pY) * 5, 10 - pY, 2, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(35 + Math.sin(pY) * 5, -5 - pY, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+};
+
+// 🎨 玄门攻击姿态 V5 (Sync with Idle V5: High Fidelity, Micro-Stance)
+const drawCultivatorAttackV5 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
+    ctx.save();
+
+    // Draw Mount (Underlay) - V2 (2.5D)
+    drawXuanmenMountV2(ctx, time);
+
+    const P = XUANMEN_PALETTE;
+
+    // 震动
+    const shake = Math.sin(time * 0.5) * 1;
+    ctx.translate(shake, 0);
+
+    const dir = entity.facing && entity.facing < 0 ? -1 : 1;
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // 风场
+    const windStrong = Math.sin(time * 0.008) * 2;
+
+
+    // --- 1. 后层 (Back Layer) ---
+
+    // 头带 (V5 Style - Short & Flowing)
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = P.ROBE_DARK;
+    const ribSway = windStrong * 4; // Faster movement in attack
+    ctx.beginPath(); ctx.moveTo(-12, -37); ctx.bezierCurveTo(-30, -45, -45 + ribSway, -35, -50 + ribSway, -15); ctx.stroke(); // Creating a dynamic arc
+    ctx.beginPath(); ctx.moveTo(12, -37); ctx.bezierCurveTo(30, -45, 45 + ribSway, -35, 50 + ribSway, -15); ctx.stroke();
+
+    // 后臂 (Back Arm - Casting Mudra)
+    ctx.save(); ctx.translate(-14, -30);
+    ctx.rotate(-0.2); // Slightly back
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-10, 10); ctx.lineTo(-5, 15); ctx.lineTo(0, 5); ctx.fill(); // Sleeve base
+    // Wide Sleeve hanging down
+    ctx.beginPath(); ctx.moveTo(-10, 10); ctx.quadraticCurveTo(-20, 20, -15, 30); ctx.lineTo(-5, 15); ctx.fill();
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.arc(-11, 11, 3, 0, Math.PI * 2); ctx.fill(); // Hand
+    ctx.restore();
+
+    // 后身/内衬
+    ctx.fillStyle = '#172554';
+    ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(10, -10); ctx.lineTo(10, 25); ctx.lineTo(-10, 25); ctx.fill();
+
+
+    // --- 2. 下半身 (Legs) - Separated Stance (分离站姿) ---
+    // Stance: Wider and separated to avoid "glued" look
+    ctx.fillStyle = '#1e293b';
+
+    // Left Leg (Shifted Left)
+    ctx.beginPath();
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(-18, 25); // Outer
+    ctx.lineTo(-11, 25); // Inner (Gap creates separation)
+    ctx.lineTo(-3, 0);
+    ctx.fill();
+
+    // Right Leg (Shifted Right)
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(18, 25);
+    ctx.lineTo(11, 25);
+    ctx.lineTo(3, 0);
+    ctx.fill();
+
+    // 战靴 (Big Boots from V5.2)
+    const drawRefBoot = (x: number, isLeft: boolean) => {
+        ctx.save();
+        ctx.translate(x, 25); // Slightly higher due to knee bend? -> y=25
+        const angle = isLeft ? -0.4 : 0.4; // Wider splay for attack (~23 deg)
+        ctx.rotate(angle);
+
+        ctx.fillStyle = '#0f172a';
+        // Base
+        ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.lineTo(6, 4); ctx.lineTo(-6, 4); ctx.fill();
+        // Toe tip (Big Curve)
+        if (isLeft) {
+            ctx.beginPath(); ctx.moveTo(-5, 4); ctx.quadraticCurveTo(-9, -2, -10, -4); ctx.lineTo(-6, 4); ctx.fill();
+        } else {
+            ctx.beginPath(); ctx.moveTo(5, 4); ctx.quadraticCurveTo(9, -2, 10, -4); ctx.lineTo(6, 4); ctx.fill();
+        }
+        ctx.strokeStyle = P.GOLD_DARK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.stroke();
+        ctx.restore();
+    };
+    drawRefBoot(-17, true);
+    drawRefBoot(17, false);
+
+
+    // --- 3. 躯干与外袍 (Torso) - V5 Broad ---
+    const torsoW = 11;
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.fillRect(-torsoW, -30, torsoW * 2, 30);
+
+    // 侧摆 (Side Flaps) - Shortened to reveal legs
+    // Left
+    ctx.beginPath(); ctx.moveTo(-torsoW, -5); ctx.lineTo(-16, 14); ctx.lineTo(-8, 12); ctx.lineTo(-5, -5); ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-torsoW, -5); ctx.lineTo(-16, 14); ctx.lineTo(-8, 12); ctx.lineTo(-8, 8); ctx.stroke();
+    // Right
+    ctx.beginPath(); ctx.moveTo(torsoW, -5); ctx.lineTo(16, 14); ctx.lineTo(8, 12); ctx.lineTo(5, -5); ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.beginPath(); ctx.moveTo(torsoW, -5); ctx.lineTo(16, 14); ctx.lineTo(8, 12); ctx.lineTo(8, 8); ctx.stroke();
+
+    // 中央垂片 - Shortened
+    ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(4, -5); ctx.lineTo(5, 10); ctx.lineTo(0, 13); ctx.lineTo(-5, 10); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(-5, 10); ctx.lineTo(0, 13); ctx.lineTo(5, 10); ctx.lineTo(4, -5); ctx.stroke();
+
+    // --- 4. 细节 (Collar, Belt, Shoulder) ---
+    // Collar
+    ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(-5, -30); ctx.lineTo(5, -30); ctx.lineTo(7, -34); ctx.lineTo(-7, -34); ctx.fill();
+    ctx.fillStyle = P.ROBE_DARK;
+    ctx.beginPath(); ctx.moveTo(-8, -30); ctx.lineTo(-6, -30); ctx.lineTo(-7, -35); ctx.lineTo(-9, -33); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(8, -30); ctx.lineTo(6, -30); ctx.lineTo(7, -35); ctx.lineTo(9, -33); ctx.fill();
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-5, -30); ctx.lineTo(0, -20); ctx.lineTo(5, -30); ctx.stroke();
+
+    // Belt
+    ctx.fillStyle = '#451a03'; ctx.fillRect(-torsoW - 1, -8, torsoW * 2 + 2, 5);
+    ctx.fillStyle = P.GOLD_MAIN; ctx.fillRect(-torsoW - 1, -8, torsoW * 2 + 2, 1); ctx.fillRect(-torsoW - 1, -3, torsoW * 2 + 2, 1);
+    ctx.beginPath(); ctx.arc(0, -5.5, 4, 0, Math.PI * 2); ctx.fill();
+
+    // Shoulders
+    const drawPauldron = (x: number) => {
+        const d = x > 0 ? 1 : -1;
+        ctx.fillStyle = P.ROBE_DARK; ctx.beginPath(); ctx.moveTo(x, -30); ctx.lineTo(x + d * 14, -30); ctx.lineTo(x + d * 12, -20); ctx.lineTo(x, -20); ctx.fill();
+        ctx.fillStyle = P.ACCENT_GREY; ctx.beginPath(); ctx.moveTo(x, -30); ctx.lineTo(x + d * 12, -30); ctx.lineTo(x + d * 10, -22); ctx.lineTo(x, -22); ctx.fill();
+        ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 1; ctx.stroke();
+    };
+    drawPauldron(-torsoW); drawPauldron(torsoW);
+
+
+    // --- 5. 头部 (Head) - V5 Standard ---
+    const headY = -39; const headRadius = 8.5;
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.moveTo(-3, -30); ctx.lineTo(3, -30); ctx.lineTo(3, headY + headRadius); ctx.lineTo(-3, headY + headRadius); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(-3, -30, 6, 2);
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.ellipse(0, headY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 2, 9, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-8.5, headY - 2); ctx.lineTo(-9, headY + 4); ctx.lineTo(-8, headY + 8); ctx.lineTo(-7, headY + 4); ctx.lineTo(-6, headY - 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(8.5, headY - 2); ctx.lineTo(9, headY + 4); ctx.lineTo(8, headY + 8); ctx.lineTo(7, headY + 4); ctx.lineTo(6, headY - 2); ctx.fill();
+    ctx.fillStyle = P.GOLD_MAIN; ctx.fillRect(-4, headY - 16, 8, 4);
+    ctx.fillStyle = P.HAIR; ctx.beginPath(); ctx.arc(0, headY - 18, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-10, headY - 16); ctx.lineTo(10, headY - 16); ctx.stroke();
+    ctx.strokeStyle = P.ROBE_DARK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4, headY - 16); ctx.quadraticCurveTo(12, headY - 12, 14, headY + 5); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-4, headY - 16); ctx.quadraticCurveTo(-12, headY - 12, -14, headY + 5); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.lineWidth = 1; ctx.strokeStyle = '#0f172a';
+    ctx.beginPath(); ctx.moveTo(-6, headY - 2); ctx.lineTo(-2, headY); ctx.stroke(); ctx.beginPath(); ctx.moveTo(6, headY - 2); ctx.lineTo(2, headY); ctx.stroke();
+    ctx.fillRect(-4, headY + 1, 2, 2); ctx.fillRect(2, headY + 1, 2, 2);
+    ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headY + 5, 2, 1);
+
+
+    // --- 6. 前臂 & 法阵 (Magic) ---
+    // Right Arm (Front) - Casting
+    ctx.save(); ctx.translate(14, -30);
+    ctx.rotate(Math.sin(time * 0.1) * 0.1);
+    ctx.fillStyle = P.ROBE_MAIN;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(15, -15); ctx.lineTo(25, -10); ctx.lineTo(5, 5); ctx.fill(); // Sleeve
+    ctx.strokeStyle = P.GOLD_MAIN; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(25, -10); ctx.lineTo(5, 5); ctx.stroke();
+    ctx.fillStyle = P.SKIN; ctx.beginPath(); ctx.arc(22, -12, 3, 0, Math.PI * 2); ctx.fill(); // Hand
+    ctx.restore();
+
+    // Magic Circle
+    ctx.save(); ctx.translate(40, -55); ctx.rotate(time * 0.05);
+    ctx.shadowBlur = 10; ctx.shadowColor = P.GOLD_LIGHT;
+    ctx.strokeStyle = P.GOLD_LIGHT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.rect(-12, -12, 24, 24); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.restore();
+
+    ctx.restore();
+};
+
 export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, palette: any, time: number, characterClass: CharacterClass) => {
     // Intercept prop drawing
     if (entity.type === 'prop') {
@@ -3000,20 +4740,7 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
 
         // NEW BOSS RENDERER
         if (entity.bossType === BossType.SHOGUN) {
-            const scale = 3.0;
-            ctx.scale(scale, scale);
-            ctx.fillStyle = '#4a0404';
-            ctx.fillRect(-10, -25, 20, 25);
-            ctx.fillStyle = '#000';
-            ctx.fillRect(-4, -25, 8, 25);
-            ctx.fillStyle = '#1f2937';
-            ctx.beginPath(); ctx.moveTo(-12, -25); ctx.lineTo(12, -25); ctx.lineTo(0, -35); ctx.fill();
-            ctx.fillStyle = '#facc15';
-            ctx.beginPath(); ctx.moveTo(-8, -28); ctx.quadraticCurveTo(-15, -40, -5, -45); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(8, -28); ctx.quadraticCurveTo(15, -40, 5, -45); ctx.stroke();
-            const eyeGlow = Math.sin(time * 0.2) * 0.5 + 0.5;
-            ctx.fillStyle = `rgba(239, 68, 68, ${eyeGlow})`;
-            ctx.fillRect(-5, -30, 3, 1); ctx.fillRect(2, -30, 3, 1);
+            drawRottingShogun(ctx, entity, time);
             ctx.restore();
             return;
         } else if (entity.bossType === BossType.CONSTRUCT) {
@@ -3033,6 +4760,10 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
         } else if (entity.bossType === BossType.TOXIC_TITAN) {
             drawEnhancedToxicTitan(ctx, entity, time);
             ctx.restore(); // FIX: Must restore outer ctx.save() before returning
+            return;
+        } else if (entity.bossType === BossType.DEVIL_BOY) {
+            drawDevilBoy(ctx, entity, time);
+            ctx.restore();
             return;
         } else {
             // Normal Enemies Rendering
@@ -3118,6 +4849,12 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
         } else if (characterClass === CharacterClass.SAMURAI) {
             drawHanLiSprite(ctx, entity, SPRITE_PALETTES.SAMURAI, time);
         } else {
+            // [V3.4 Scale Adjustment] Gunner scale reduced by 0.2x (1.4 -> 1.2)
+            const GUNNER_SCALE = 1.2;
+            ctx.save();
+            ctx.scale(GUNNER_SCALE, GUNNER_SCALE);
+            ctx.translate(0, -10);
+
             const p = SPRITE_PALETTES.GUNNER; const breathe = Math.sin(time * 0.1) * 1;
             const coatSway = Math.sin(time * 0.2) * 3; ctx.fillStyle = p.COAT_DARK; ctx.beginPath(); ctx.moveTo(-14, -25); ctx.lineTo(14, -25); ctx.lineTo(18 + coatSway, -5); ctx.lineTo(-18 + coatSway, -5); ctx.fill();
             const armY = -38 + breathe; let recoil = (entity.attackAnim && entity.attackAnim > 0) ? -6 : 0;
@@ -3132,6 +4869,8 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
             ctx.fillStyle = '#000'; ctx.fillRect(-4, headY + 4, 2, 2); ctx.fillRect(2, headY + 4, 2, 2); ctx.fillRect(-2, headY + 8, 4, 1);
             const hatY = headY - 4; ctx.fillStyle = p.HAT_BASE; ctx.beginPath(); ctx.ellipse(0, hatY + 2, 22, 5, 0, Math.PI, 0); ctx.fill(); r(ctx, p.HAT_DARK, -10, hatY - 10, 20, 10); r(ctx, p.HAT_BASE, -10, hatY - 10, 20, 4);
             const funnelCount = entity.modifiers?.funnelCount || 0; if (funnelCount > 0) { const orbitR = 45; const t = time * 0.05; for (let i = 0; i < funnelCount; i++) { const fAngle = t + (i / funnelCount) * Math.PI * 2; const fx = Math.cos(fAngle) * orbitR; const fy = Math.sin(fAngle) * orbitR; ctx.save(); ctx.translate(fx, fy); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 15, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); const hover = Math.sin(t * 4 + i) * 2; ctx.translate(0, hover); ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(6, -6); ctx.lineTo(4, 6); ctx.lineTo(-4, 6); ctx.fill(); ctx.fillStyle = i % 2 === 0 ? '#3b82f6' : '#a855f7'; ctx.fillRect(-4, -4, 8, 8); ctx.fillStyle = '#60a5fa'; ctx.shadowBlur = 4; ctx.shadowColor = '#60a5fa'; ctx.fillRect(-2, -2, 4, 4); ctx.shadowBlur = 0; ctx.fillStyle = '#93c5fd'; ctx.fillRect(-8, -2, 2, 4); ctx.fillRect(6, -2, 2, 4); ctx.restore(); } }
+
+            ctx.restore();
         }
 
         // NEW: MAGE Passive Evolutions Visuals (Soul Harvest & Chaos Barrier)
@@ -5669,6 +7408,12 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
 
         else if (p.projectileType === 'CHIBAKU_CORE') drawChibakuTensei(ctx, p, time);
         else if (p.projectileType === 'CHIBAKU_SHOCKWAVE') drawChibakuShockwave(ctx, p);
+        // DEVIL BOY SKILLS
+        else if (p.projectileType === 'TRIDENT_RAIN') drawTridentProjectile(ctx, p);
+        else if (p.projectileType === 'SHRIEK_WAVE') drawShriekWave(ctx, p);
+        // SHOGUN PROJECTILES
+        else if (p.projectileType === 'SHOGUN_SLASH') drawShogunSlash(ctx, p);
+        else if (p.projectileType === 'GHOST_SPIRIT') drawGhostSpirit(ctx, p, time);
         else if (p.projectileType === 'BEAM') {
             ctx.save();
             ctx.strokeStyle = p.color;
@@ -6539,3 +8284,29 @@ const drawGravityWell = (ctx: CanvasRenderingContext2D, p: Entity, time: number)
 
 
 
+// ==========================================
+// NEW: Atmospheric Perspective (Sky Glow)
+// ==========================================
+export const drawAtmosphere = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+    ctx.save();
+
+    // 1. Create a massive radial gradient
+    // Center (Player view): Clear
+    // Edges: Fade into sky color (Atmospheric Perspective)
+    const cx = width / 2;
+    const cy = height / 2;
+    const maxRadius = Math.max(width, height);
+
+    const fogGrad = ctx.createRadialGradient(cx, cy, maxRadius * 0.3, cx, cy, maxRadius * 0.8);
+
+    // 2. Color Logic: Transparent -> Sky Blue/White
+    fogGrad.addColorStop(0, 'rgba(255, 255, 255, 0.0)');
+    fogGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.2)');
+    fogGrad.addColorStop(1, 'rgba(224, 242, 254, 0.8)'); // Light Sky Blue
+
+    ctx.fillStyle = fogGrad;
+    ctx.globalCompositeOperation = 'source-over'; // Standard blending
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.restore();
+};

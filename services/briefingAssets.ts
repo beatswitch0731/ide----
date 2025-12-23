@@ -7,5 +7,5 @@ import { CharacterClass } from "../types";
  */
 export const getBriefingBackground = (charClass: CharacterClass): string => {
     // 统一使用1.jpg作为任务简报背景
-    return "/background/1.jpg";
+    return "/background/1_upscayl_2x_upscayl-standard-4x.png";
 };

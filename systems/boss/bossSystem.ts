@@ -56,7 +56,7 @@ export const spawnBoss = (
     enemies.push({
         id: `BOSS_${Math.random()}`,
         type: 'enemy',
-        enemyType: bossType === BossType.SHOGUN ? 'BOSS_GRASS' : 'BOSS_ICE', // Legacy fallback
+        enemyType: bossType === BossType.SHOGUN ? 'BOSS_GRASS' : (bossType === BossType.DEVIL_BOY ? 'BOSS_GRASS' : 'BOSS_ICE'), // Legacy fallback
         bossType: bossType,
         bossState: BossState.INTRO,
         pos: { ...pos },
@@ -74,7 +74,7 @@ export const spawnBoss = (
     stats.bossName = config.name;
     stats.bossHp = hp;
     stats.bossMaxHp = hp;
-    stats.bossElement = bossType === BossType.SHOGUN ? 'UNDEAD' : 'MACHINE';
+    stats.bossElement = bossType === BossType.SHOGUN ? 'UNDEAD' : (bossType === BossType.DEVIL_BOY ? 'VOID' : 'MACHINE');
 };
 
 export const updateBosses = (

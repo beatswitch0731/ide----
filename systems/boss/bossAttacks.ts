@@ -1,6 +1,8 @@
 
 import { Entity, BossType, BossState } from '../../types';
 import { AudioSystem } from '../../services/audioSystem';
+import { updateDevilBoy } from '../bosses/DevilBoy';
+import { updateRottingShogun } from '../bosses/RottingShogun';
 
 export const performBossAttack = (
     boss: Entity,
@@ -34,23 +36,25 @@ export const performBossAttack = (
     if (mods.activeSkill) {
         if (boss.bossType === BossType.TOXIC_TITAN) {
             performTitanAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, boss.bossState === BossState.PHASE_2, 0, timeScale);
+        } else if (boss.bossType === BossType.DEVIL_BOY) {
+            updateDevilBoy(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, boss.bossState === BossState.PHASE_2, 0, timeScale);
+        } else if (boss.bossType === BossType.SHOGUN) {
+            updateRottingShogun(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, boss.bossState === BossState.PHASE_2, 0, timeScale);
         }
         return; // BLOCK other logic
     }
 
     // --- PRIORITY 2: IDLE/WINDUP TIMER ---
-    boss.specialAttackTimer -= 16 * timeScale; // Apply timeScale
+    boss.specialAttackTimer -= 16 * timeScale;
 
     // Animation State Machine (Windup)
-    // Look ahead 60 frames (approx 1s) to set animation state
-    const windupTime = 60 * 16; // 960ms
+    const windupTime = 60 * 16;
 
     if (boss.specialAttackTimer > 0 && boss.specialAttackTimer < windupTime) {
-        // We are in WINDUP phase
         const nextRoll = mods.nextAttack || 0.5;
         const isPhase2 = boss.bossState === BossState.PHASE_2;
 
-        if (boss.bossType === BossType.TOXIC_TITAN) {
+        if (boss.bossType === BossType.TOXIC_TITAN || boss.bossType === BossType.DEVIL_BOY) {
             if (nextRoll < 0.45) {
                 mods.animState = 'CAST';
             } else if (nextRoll < 0.75) {
@@ -62,40 +66,31 @@ export const performBossAttack = (
             }
         }
     } else if (boss.specialAttackTimer > windupTime) {
-        // Reset to IDLE if not winding up
         mods.animState = 'IDLE';
     }
 
     if (boss.specialAttackTimer > 0) return;
 
     // --- PRIORITY 3: TRIGGER NEW ATTACK ---
-    // Timer reached 0, Start the specific attack logic
-    // NOTE: The attack function itself is responsible for setting 'activeSkill'
-    // and eventually resetting 'specialAttackTimer' when done.
-
-    // Pre-Roll NEXT attack (for next cycle)
     const currentRoll = mods.nextAttack ?? Math.random();
     mods.nextAttack = Math.random();
-
-    mods.animState = 'IDLE'; // Reset state immediately after firing (or let skill control it)
+    mods.animState = 'IDLE';
 
     const isPhase2 = boss.bossState === BossState.PHASE_2;
 
     if (boss.bossType === BossType.SHOGUN) {
-        // Shogun still uses old logic (immediate fire), so we must reset timer here manually
-        performShogunAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, isPhase2);
-        boss.specialAttackTimer = (isPhase2 ? 1500 : 2500) + Math.random() * 1000;
+        updateRottingShogun(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, isPhase2, currentRoll, timeScale);
     } else if (boss.bossType === BossType.CONSTRUCT) {
-        // Construct uses old logic
         performConstructAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, isPhase2);
         boss.specialAttackTimer = (isPhase2 ? 1500 : 2500) + Math.random() * 1000;
     } else if (boss.bossType === BossType.TOXIC_TITAN) {
-        // Titan uses new Frame-Based logic. 
-        // We call it once to INIT. It will set 'activeSkill'.
-        // We DO NOT reset timer here. The skill will reset it when finished.
         performTitanAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, isPhase2, currentRoll, timeScale);
+    } else if (boss.bossType === BossType.DEVIL_BOY) {
+        updateDevilBoy(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, isPhase2, currentRoll, timeScale);
     }
 };
+
+
 
 const performTitanAttack = (
     boss: Entity, player: Entity, projectiles: Entity[], particles: Entity[],
@@ -292,54 +287,6 @@ const performTitanAttack = (
     }
 };
 
-const performShogunAttack = (
-    boss: Entity, player: Entity, projectiles: Entity[], particles: Entity[],
-    audioManager: AudioSystem, addFloatingText: any, triggerShake: any, isPhase2: boolean
-) => {
-    const roll = Math.random();
-
-    // Attack 1: Void Slash (Linear massive damage)
-    if (roll < 0.4) {
-        addFloatingText("断!", boss.pos.x, boss.pos.y - 80, '#ef4444', 2.0);
-        audioManager.playIaidoSlash();
-        triggerShake(10, 10);
-
-        const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
-        projectiles.push({
-            id: Math.random().toString(), type: 'projectile', owner: 'enemy',
-            projectileType: 'VOID_SLASH', // Reusing the visual
-            pos: { ...boss.pos }, velocity: { x: Math.cos(angle) * 12, y: Math.sin(angle) * 12 },
-            radius: 80, color: '#7f1d1d', hp: 999, maxHp: 999, damage: 40, duration: 60, rotation: angle
-        });
-    }
-    // Attack 2: Summon Spirits (Circular)
-    else if (roll < 0.7) {
-        addFloatingText("醒来!", boss.pos.x, boss.pos.y - 80, '#581c87', 2.0);
-        const count = isPhase2 ? 12 : 6;
-        for (let i = 0; i < count; i++) {
-            const angle = (i / count) * Math.PI * 2;
-            projectiles.push({
-                id: Math.random().toString(), type: 'projectile', owner: 'enemy',
-                projectileType: 'BULLET',
-                pos: { x: boss.pos.x, y: boss.pos.y },
-                velocity: { x: Math.cos(angle) * 5, y: Math.sin(angle) * 5 },
-                radius: 8, color: '#581c87', hp: 1, maxHp: 1, damage: 15, duration: 120
-            });
-        }
-    }
-    // Attack 3: Shadow Dash (Phase 2 only)
-    else if (isPhase2) {
-        addFloatingText("瞬步!", boss.pos.x, boss.pos.y - 80, '#000', 2.0);
-        // Teleport behind player
-        for (let i = 0; i < 10; i++) {
-            particles.push({ id: Math.random().toString(), type: 'particle', pos: { ...boss.pos }, velocity: { x: (Math.random() - 0.5) * 5, y: (Math.random() - 0.5) * 5 }, radius: 5, color: '#000', hp: 0, maxHp: 0, duration: 20 });
-        }
-        const angle = Math.random() * Math.PI * 2;
-        boss.pos.x = player.pos.x + Math.cos(angle) * 150;
-        boss.pos.y = player.pos.y + Math.sin(angle) * 150;
-        audioManager.playDash();
-    }
-};
 
 const performConstructAttack = (
     boss: Entity, player: Entity, projectiles: Entity[], particles: Entity[],

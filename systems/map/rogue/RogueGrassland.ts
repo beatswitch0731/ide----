@@ -1,6 +1,6 @@
-
 import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from '../../../constants';
-import { TileType, Entity, Decoration, DecorationType, WeatherType, ShrineType, PropType, BossType, TreeType, BuildingType, BossTriggerState } from '../../../types';
+import { TileType, Entity, Decoration, DecorationType, WeatherType, ShrineType, PropType, BossType, TreeType, BuildingType, BossTriggerState, MapType } from '../../../types';
+import { getBossForMap } from '../../../data/bosses/bossData';
 
 export const generateRogueGrassland = (weather: WeatherType) => {
     const map: TileType[][] = [];
@@ -146,23 +146,40 @@ export const generateRogueGrassland = (weather: WeatherType) => {
         groundDetails.push(detailRow);
     }
 
-    // --- BOSS ALTAR SPAWN ---
-    // Place altar near center but slightly offset to avoid player spawn conflict
+
+    // --- BOSS TEMPLE SPAWN ---
+    // Place temple near center but slightly offset
     const altarX = Math.floor(MAP_WIDTH / 2);
-    const altarY = Math.floor(MAP_HEIGHT / 2) - 5; // 5 tiles above center
+    const altarY = Math.floor(MAP_HEIGHT / 2) - 5;
+
+    // Determine Boss Type for this run
+    const bossType = getBossForMap(MapType.GRASSLAND);
+    let templeType = DecorationType.BOSS_ALTAR;
+    let templeRadius = 60;
+
+    if (bossType === BossType.TOXIC_TITAN) {
+        templeType = DecorationType.TOXIC_REACTOR;
+        templeRadius = 70;
+    } else if (bossType === BossType.SHOGUN) {
+        templeType = DecorationType.SHOGUN_SHRINE;
+        templeRadius = 70;
+    } else if (bossType === BossType.DEVIL_BOY) {
+        templeType = DecorationType.HELLFIRE_TOTEM;
+        templeRadius = 70;
+    }
 
     props.push({
-        id: 'BOSS_ALTAR_MAIN',
+        id: 'BOSS_TEMPLE_MAIN',
         type: 'prop',
-        subtype: DecorationType.BOSS_ALTAR, // Maps to DecorationType.BOSS_ALTAR
+        subtype: templeType,
         pos: { x: altarX * TILE_SIZE + TILE_SIZE / 2, y: altarY * TILE_SIZE + TILE_SIZE / 2 },
         velocity: { x: 0, y: 0 },
-        radius: 60,
+        radius: templeRadius,
         color: '#ef4444',
         hp: 1000,
         maxHp: 1000,
-        propType: PropType.ALTAR, // Dedicated Altar type
-        propActive: true, // Always active as an entity
+        propType: PropType.ALTAR,
+        propActive: true,
         bossTriggerState: BossTriggerState.IDLE
     });
 

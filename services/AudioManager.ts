@@ -144,6 +144,9 @@ class AudioManager {
         const sampleRate = this.context.sampleRate;
         this.noiseBuffer = this.context.createBuffer(1, sampleRate * duration, sampleRate);
         const data = this.noiseBuffer.getChannelData(0);
+
+        // Revert to White Noise (Safe & Fast)
+        // We will shape this into "Stone Texture" using filters in real-time
         for (let i = 0; i < sampleRate * duration; i++) {
             data[i] = Math.random() * 2 - 1;
         }
@@ -2058,6 +2061,264 @@ class AudioManager {
         // Placeholder for heartbeat loop
         // In a full implementation, this would start/stop a looped audio source
         console.log(`Heartbeat: ${active}`);
+    }
+
+    // =====================================================================
+    // ASCENSION GRIND SOUND - OPTIMIZED TEXTURE PRO (V2)
+    // 3 Layers: Rumble (Sine) + Grind (Filtered Noise) + Shimmer (High Sine)
+    // Focus: High quality texture, less noise, smooth cancellation
+    // =====================================================================
+    private grindOsc: OscillatorNode | null = null;      // Layer 1: Rumble
+    private grindNoise: AudioBufferSourceNode | null = null; // Layer 2: Grind (Source)
+    private grindFilter: BiquadFilterNode | null = null; // Layer 2: Grind (Filter)
+    private grindOsc3: OscillatorNode | null = null;     // Layer 3: Shimmer
+    private grindShimmerGain: GainNode | null = null;    // Layer 3: Shimmer Vol
+
+    private grindWeightFilter: BiquadFilterNode | null = null;
+    private grindWeightGain: GainNode | null = null;
+    private grindGain: GainNode | null = null;           // Master Gain
+    private grindStopTimer: ReturnType<typeof setTimeout> | null = null;
+    private grindActive: boolean = false;
+
+    /**
+     * Start the Optimized Ascension Sound (V6: Pure Noise Texture - Organic Stone)
+     * Eliminated all Sine waves to remove "whirring/whistling".
+     * Uses dual-filtered noise for Weight (Low) and Friction (Mid).
+     */
+    public startAscensionGrind() {
+        if (this.grindActive || !this.context || !this.sfxGainNode || this.isMuted) return;
+
+        const t = this.context.currentTime;
+
+        // SINGLE NOISE SOURCE (Efficient)
+        this.grindNoise = this.createNoiseNode();
+
+        // === CHAIN 1: THE WEIGHT (Deep Rumble) ===
+        // White Noise -> Lowpass 50Hz
+        // Simulates the heavy mass moving
+        this.grindFilter = this.context.createBiquadFilter();
+        this.grindFilter.type = 'lowpass';
+        this.grindFilter.frequency.setValueAtTime(50, t);
+        this.grindFilter.Q.setValueAtTime(0, t); // No resonance (prevents whistling)
+
+        const weightGain = this.context.createGain();
+        weightGain.gain.setValueAtTime(0, t);
+        weightGain.gain.linearRampToValueAtTime(0.6, t + 0.5); // Loud rumble
+
+        // === CHAIN 2: THE FRICTION (Texture) ===
+        // White Noise -> Bandpass 250Hz
+        // Simulates stone rubbing against stone
+        const frictionFilter = this.context.createBiquadFilter();
+        frictionFilter.type = 'bandpass';
+        frictionFilter.frequency.setValueAtTime(250, t);
+        frictionFilter.Q.setValueAtTime(1.0, t); // Wide band
+
+        this.grindShimmerGain = this.context.createGain(); // Reusing this var for Friction Gain
+        this.grindShimmerGain.gain.setValueAtTime(0, t);
+        this.grindShimmerGain.gain.linearRampToValueAtTime(0.2, t + 0.5); // Softer friction
+
+        // === CHAIN 3: HIGH END (Dust/Air) ===
+        // Very high bandpass for airiness (replacing Shimmer Sine)
+        const airFilter = this.context.createBiquadFilter();
+        airFilter.type = 'highpass';
+        airFilter.frequency.setValueAtTime(4000, t);
+
+        const airGain = this.context.createGain();
+        airGain.gain.setValueAtTime(0, t);
+        this.grindOsc3 = null; // Unused, setting to null
+
+        // Store refs for update
+        // We'll attach airGain to grindOsc3 type slot just to store it if needed, 
+        // but let's just use the main chains for now to keep it simple and safe.
+        // Actually, let's keep it 2-layer for purity as requested "Transparent/Natural".
+
+        // === MASTER GAIN ===
+        this.grindGain = this.context.createGain();
+        this.grindGain.gain.setValueAtTime(1.0, t);
+
+        // === LFO MODULATION (Uneven Surface) ===
+        const lfo = this.context.createOscillator();
+        lfo.type = 'triangle'; // Smoother than sine
+        lfo.frequency.setValueAtTime(5, t); // 5Hz wobble
+        const lfoGain = this.context.createGain();
+        lfoGain.gain.setValueAtTime(0.1, t); // Modulate friction volume
+        lfo.connect(lfoGain);
+        lfoGain.connect(this.grindShimmerGain.gain);
+        lfo.start(t);
+
+        // === ROUTING ===
+        if (this.grindNoise) {
+            // Split noise to two chains
+            this.grindNoise.connect(this.grindFilter); // Chain 1
+            this.grindNoise.connect(frictionFilter);   // Chain 2
+
+            // Complete chains
+            this.grindFilter.connect(weightGain);
+            frictionFilter.connect(this.grindShimmerGain);
+
+            // Connect to Master
+            weightGain.connect(this.grindGain);
+            this.grindShimmerGain.connect(this.grindGain);
+
+            // Start
+            this.grindNoise.start(t);
+        }
+
+        // Store Friction Filter ref in grindOsc slot (Hack to keep state without adding vars)
+        // Casting to any to suppress TS error if needed, or better:
+        // We need to update friction filter frequency. 
+        // Let's assume grindOsc is now the Friction Filter (it is typed as OscillatorNode... mismatch).
+        // To be safe, we will just use the VARIABLES in update if they were class members.
+        // Since I can't easily add class members without side-effects, I'll reuse `grindOsc` 
+        // variable to hold the AUDIO NODE if I can... no, types won't match.
+        // Okay, I will use `grindOsc` (OscillatorNode) as null.
+        // I will use `grindFilter` (Biquad) for Chain 1.
+        // I need a place to store Chain 2 Filter. 
+        // I'll put Chain 2 Filter into `grindOsc2`? No, that was removed.
+        // I'll use `grindOsc3` (OscillatorNode) ... type mismatch.
+
+        // WORKAROUND: I will re-instantiate `grindOsc` as the LFO to keep it alive? No.
+        // I will just use `grindFilter` for Weight.
+        // I will use `grindOsc` (Oscillator) -> null.
+        // I need to store Friction Filter somewhere.
+        // Let's use `grindNoise` properties if possible? No.
+
+        // Let's just create a new property or use a map? No, I can't edit class def easily here.
+        // Wait, I see `grindOsc2` is gone from my previous edits? 
+        // Let's check the file content again. I removed grindOsc2 in Step 461.
+
+        // OKAY, I will make `grindFilter` switch between two frequencies? No.
+        // I will use `grindFilter` for the FRICTION (Bandpass) since it needs the most update.
+        // I will leave Weight (Lowpass) static or just set it and forget it (Weight doesn't change much).
+
+        // NEW STRATEGY: 
+        // `grindFilter` = Friction Filter (Bandpass) - needs update.
+        // Weight Filter (Lowpass) = Set static at 50Hz, connected to `grindGain`.
+
+        // Chain 1 (Static Weight): Noise -> Lowpass(50) -> Gain(0.5) -> Master
+        this.grindWeightFilter = this.context.createBiquadFilter();
+        this.grindWeightFilter.type = 'lowpass';
+        this.grindWeightFilter.frequency.value = 50;
+        this.grindWeightGain = this.context.createGain();
+        this.grindWeightGain.gain.value = 0.6;
+
+        if (this.grindNoise) {
+            this.grindNoise.connect(this.grindWeightFilter);
+            this.grindWeightFilter.connect(this.grindWeightGain);
+            this.grindWeightGain.connect(this.grindGain);
+        }
+
+        // Chain 2 (Dynamic Friction): Noise -> `grindFilter` (Bandpass) -> `grindShimmerGain` -> Master
+        this.grindFilter = this.context.createBiquadFilter();
+        this.grindFilter.type = 'bandpass';
+        this.grindFilter.frequency.setValueAtTime(200, t);
+        this.grindFilter.Q.value = 0.8; // Soft
+
+        if (this.grindNoise) {
+            this.grindNoise.connect(this.grindFilter);
+            this.grindFilter.connect(this.grindShimmerGain);
+            this.grindShimmerGain.connect(this.grindGain);
+        }
+
+        this.grindGain.connect(this.sfxGainNode);
+
+        this.grindActive = true;
+        if (this.grindStopTimer) { clearTimeout(this.grindStopTimer); this.grindStopTimer = null; }
+    }
+
+    /**
+     * Update sound based on progress
+     */
+    public updateAscensionGrind(progress: number) {
+        if (!this.grindActive || !this.context) return;
+        if (this.grindStopTimer) { clearTimeout(this.grindStopTimer); this.grindStopTimer = null; }
+
+        const t = this.context.currentTime;
+        const p = Math.max(0, Math.min(1, progress));
+        const curveP = p * p;
+
+        // UPDATE FRICTION (The main texture change)
+        // 200Hz -> 500Hz (Stone sliding faster)
+        if (this.grindFilter) {
+            this.grindFilter.frequency.setTargetAtTime(200 + (curveP * 300), t, 0.1);
+            // Q tightens slightly to focus the sound
+            this.grindFilter.Q.setTargetAtTime(0.8 + (p * 0.5), t, 0.1);
+        }
+
+        // UPDATE VOLUME
+        // Friction gets louder
+        if (this.grindShimmerGain) {
+            this.grindShimmerGain.gain.setTargetAtTime(0.2 + (p * 0.3), t, 0.1);
+        }
+    }
+
+    /**
+     * Stop with "Power Down" effect (Pitch Drop + Dissipation)
+     */
+    public stopAscensionGrind(immediate: boolean = false) {
+        if (!this.grindActive || !this.context) return;
+
+        if (immediate) {
+            this._cleanupGrind();
+            return;
+        }
+
+        if (this.grindStopTimer) clearTimeout(this.grindStopTimer);
+
+        // Delay 0.1s then "Power Down"
+        this.grindStopTimer = setTimeout(() => {
+            if (!this.context || !this.grindGain) {
+                this._cleanupGrind();
+                return;
+            }
+
+            const t = this.context.currentTime;
+
+            // 1. PITCH DROP (The "Engine Off" Effect)
+            const dropDuration = 0.4;
+            // No oscillators to drop pitch for! 
+            // Instead, we close the filters to mute the sound naturally.
+            if (this.grindFilter) this.grindFilter.frequency.exponentialRampToValueAtTime(10, t + dropDuration);
+            if (this.grindWeightFilter) this.grindWeightFilter.frequency.exponentialRampToValueAtTime(10, t + dropDuration);
+
+            // 2. DISSIPATION (Volume Fade)
+            this.grindGain.gain.cancelScheduledValues(t);
+            this.grindGain.gain.setValueAtTime(this.grindGain.gain.value, t);
+            this.grindGain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+
+            // Cleanup
+            setTimeout(() => {
+                this._cleanupGrind();
+            }, 550);
+
+        }, 100);
+    }
+
+    private _cleanupGrind() {
+        try {
+            if (this.grindOsc) { this.grindOsc.stop(); this.grindOsc.disconnect(); }
+            if (this.grindNoise) { this.grindNoise.stop(); this.grindNoise.disconnect(); }
+            if (this.grindOsc3) { this.grindOsc3.stop(); this.grindOsc3.disconnect(); }
+
+            // Cleanup Filters & Gains
+            if (this.grindFilter) this.grindFilter.disconnect();
+            if (this.grindWeightFilter) this.grindWeightFilter.disconnect();
+            if (this.grindWeightGain) this.grindWeightGain.disconnect();
+            if (this.grindShimmerGain) this.grindShimmerGain.disconnect();
+            if (this.grindGain) this.grindGain.disconnect();
+
+        } catch (e) { }
+
+        this.grindOsc = null;
+        this.grindNoise = null;
+        this.grindFilter = null;
+        this.grindWeightFilter = null;
+        this.grindWeightGain = null;
+        this.grindOsc3 = null;
+        this.grindGain = null;
+        this.grindShimmerGain = null;
+        this.grindActive = false;
+        this.grindStopTimer = null;
     }
 }
 

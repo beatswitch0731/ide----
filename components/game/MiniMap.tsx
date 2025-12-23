@@ -28,44 +28,31 @@ const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntiti
         // Disable smoothing for pixel-art look
         ctx.imageSmoothingEnabled = false;
 
-        const width = map[0].length;
-        const height = map.length;
+        const mapWidth = map[0].length;
+        const mapHeight = map.length;
 
-        // Resize canvas to match map dimensions (1 tile = 1 pixel)
+        // [NEW] Scale factor: 3 pixels per tile for better icon visibility
+        const SCALE = 3;
+        const width = mapWidth * SCALE;
+        const height = mapHeight * SCALE;
+
+        // Resize canvas to scaled dimensions
         if (canvas.width !== width || canvas.height !== height) {
             canvas.width = width;
             canvas.height = height;
         }
 
-        // 1. Prepare Image Data (Terrain)
-        const imgData = ctx.createImageData(width, height);
-        const data = imgData.data;
+        // 1. Draw Terrain (Scaled)
+        // Clear canvas first
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, width, height);
 
         // Get Palette
         const palette = MAP_PALETTES[mapType]?.[weather] || MAP_PALETTES[MapType.GRASSLAND]?.[WeatherType.SUNNY];
 
-        const hexToRgb = (hex: string) => {
-            // Handle shorthand #fff
-            if (!hex) return [0, 0, 0];
-            if (hex.length === 4) {
-                const r = parseInt(hex[1] + hex[1], 16);
-                const g = parseInt(hex[2] + hex[2], 16);
-                const b = parseInt(hex[3] + hex[3], 16);
-                return [r, g, b];
-            }
-            const bigint = parseInt(hex.replace('#', ''), 16);
-            return [(bigint >> 16) & 255, (bigint >> 8) & 255, bigint & 255];
-        };
-
-        const colors: Record<string, number[]> = {};
-        const getColor = (hex: string) => {
-            if (!colors[hex]) colors[hex] = hexToRgb(hex);
-            return colors[hex];
-        };
-
-        // Draw Terrain Pixels
-        for (let y = 0; y < height; y++) {
-            for (let x = 0; x < width; x++) {
+        // Draw Terrain (Scaled fillRect)
+        for (let y = 0; y < mapHeight; y++) {
+            for (let x = 0; x < mapWidth; x++) {
                 const tile = map[y][x];
                 let colorHex = palette.DIRT;
 
@@ -83,81 +70,70 @@ const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntiti
                     default: colorHex = palette.DIRT; break;
                 }
 
-                const [r, g, b] = getColor(colorHex);
-                const idx = (y * width + x) * 4;
-                data[idx] = r;
-                data[idx + 1] = g;
-                data[idx + 2] = b;
-                data[idx + 3] = 255;
+                ctx.fillStyle = colorHex;
+                ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
             }
         }
 
-        // Draw Trees Pixels
-        const treeColor = getColor(palette.TREE_DARK || '#14532d');
+        // Draw Trees (Scaled)
+        ctx.fillStyle = palette.TREE_DARK || '#14532d';
         decorations.forEach(d => {
             if (d.type === 'tree') {
                 const tx = Math.floor(d.pos.x / TILE_SIZE);
                 const ty = Math.floor(d.pos.y / TILE_SIZE);
-                if (tx >= 0 && tx < width && ty >= 0 && ty < height) {
-                    const idx = (ty * width + tx) * 4;
-                    data[idx] = treeColor[0];
-                    data[idx + 1] = treeColor[1];
-                    data[idx + 2] = treeColor[2];
-                    data[idx + 3] = 255;
+                if (tx >= 0 && tx < mapWidth && ty >= 0 && ty < mapHeight) {
+                    ctx.fillRect(tx * SCALE, ty * SCALE, SCALE, SCALE);
                 }
             }
         });
 
-        // Push pixels
-        ctx.putImageData(imgData, 0, 0);
-
-        // 2. Draw Vector Overlays (Bosses & Player)
+        // 2. Draw Vector Overlays (Bosses & Player) - Using SCALE
 
         // Draw Bosses
         bossEntities.forEach(boss => {
-            const bx = boss.pos.x / TILE_SIZE;
-            const by = boss.pos.y / TILE_SIZE;
+            const bx = (boss.pos.x / TILE_SIZE) * SCALE;
+            const by = (boss.pos.y / TILE_SIZE) * SCALE;
 
             // Draw Skull / Cross
             ctx.shadowColor = 'black';
             ctx.shadowBlur = 4;
 
-            // Icon Background
+            // Icon Background (LARGER)
             ctx.fillStyle = '#ef4444';
             ctx.beginPath();
-            ctx.arc(bx, by, 3, 0, Math.PI * 2);
+            ctx.arc(bx, by, 12, 0, Math.PI * 2);
             ctx.fill();
 
             // Icon Detail (White X)
             ctx.strokeStyle = '#fff';
-            ctx.lineWidth = 1;
+            ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.moveTo(bx - 1.5, by - 1.5);
-            ctx.lineTo(bx + 1.5, by + 1.5);
-            ctx.moveTo(bx + 1.5, by - 1.5);
-            ctx.lineTo(bx - 1.5, by + 1.5);
+            ctx.moveTo(bx - 6, by - 6);
+            ctx.lineTo(bx + 6, by + 6);
+            ctx.moveTo(bx + 6, by - 6);
+            ctx.lineTo(bx - 6, by + 6);
             ctx.stroke();
 
             ctx.shadowBlur = 0;
         });
 
-        // Draw Player
-        const px = playerPos.x / TILE_SIZE;
-        const py = playerPos.y / TILE_SIZE;
+        // Draw Player (LARGER)
+        const px = (playerPos.x / TILE_SIZE) * SCALE;
+        const py = (playerPos.y / TILE_SIZE) * SCALE;
 
         // Pulse Effect
         const time = Date.now() / 500;
-        const radius = 2 + Math.sin(time) * 0.5;
+        const playerRadius = 18 + Math.sin(time) * 5;
 
         ctx.fillStyle = '#10b981';
         ctx.beginPath();
-        ctx.arc(px, py, 2, 0, Math.PI * 2);
+        ctx.arc(px, py, 15, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.strokeStyle = 'white';
-        ctx.lineWidth = 0.5;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.arc(px, py, playerRadius, 0, Math.PI * 2);
         ctx.stroke();
 
         // Draw Level Altars (Enhanced - Larger Pulsing Diamond Icons)
@@ -167,45 +143,95 @@ const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntiti
 
             props.forEach(p => {
                 if (p.subtype === DecorationType.LEVEL_ALTAR) {
-                    const ax = p.pos.x / TILE_SIZE;
-                    const ay = p.pos.y / TILE_SIZE;
+                    const ax = (p.pos.x / TILE_SIZE) * SCALE;
+                    const ay = (p.pos.y / TILE_SIZE) * SCALE;
 
-                    // Outer Glow Ring (Pulsing)
-                    ctx.strokeStyle = 'rgba(34, 211, 238, 0.4)';
-                    ctx.lineWidth = 1;
+                    // Outer Glow Ring (Pulsing) - MUCH LARGER
+                    ctx.strokeStyle = 'rgba(34, 211, 238, 0.8)';
+                    ctx.lineWidth = 4;
                     ctx.beginPath();
-                    ctx.arc(ax, ay, 5 * pulse, 0, Math.PI * 2);
+                    ctx.arc(ax, ay, 20 * pulse, 0, Math.PI * 2);
                     ctx.stroke();
 
-                    // Diamond Icon (Larger)
+                    // Diamond Icon (MUCH LARGER)
                     ctx.shadowColor = '#22d3ee';
-                    ctx.shadowBlur = 10;
+                    ctx.shadowBlur = 20;
                     ctx.fillStyle = '#22d3ee'; // Bright Cyan
                     ctx.beginPath();
-                    ctx.moveTo(ax, ay - 4);      // Top
-                    ctx.lineTo(ax + 3, ay);      // Right
-                    ctx.lineTo(ax, ay + 4);      // Bottom
-                    ctx.lineTo(ax - 3, ay);      // Left
+                    ctx.moveTo(ax, ay - 15);      // Top
+                    ctx.lineTo(ax + 12, ay);      // Right
+                    ctx.lineTo(ax, ay + 15);      // Bottom
+                    ctx.lineTo(ax - 12, ay);      // Left
                     ctx.closePath();
                     ctx.fill();
 
                     // Inner Highlight
                     ctx.fillStyle = '#ffffff';
                     ctx.beginPath();
-                    ctx.moveTo(ax, ay - 2);
-                    ctx.lineTo(ax + 1.5, ay);
-                    ctx.lineTo(ax, ay + 2);
-                    ctx.lineTo(ax - 1.5, ay);
+                    ctx.moveTo(ax, ay - 8);
+                    ctx.lineTo(ax + 6, ay);
+                    ctx.lineTo(ax, ay + 8);
+                    ctx.lineTo(ax - 6, ay);
                     ctx.closePath();
                     ctx.fill();
 
-                    // Label "祭" (Altar character)
-                    ctx.font = 'bold 4px sans-serif';
+                    // Label "升" (Level Up character) - LARGER
+                    ctx.font = 'bold 14px sans-serif';
                     ctx.textAlign = 'center';
-                    ctx.fillStyle = '#ffffff';
+                    ctx.fillStyle = '#22d3ee';
                     ctx.shadowColor = '#000';
-                    ctx.shadowBlur = 2;
-                    ctx.fillText('祭', ax, ay + 8);
+                    ctx.shadowBlur = 5;
+                    ctx.fillText('升', ax, ay + 30);
+
+                    ctx.shadowBlur = 0;
+                }
+
+                // [NEW] Boss Altars - Skull Icon (MUCH LARGER)
+                if (p.subtype === DecorationType.BOSS_ALTAR ||
+                    p.subtype === DecorationType.TOXIC_REACTOR ||
+                    p.subtype === DecorationType.SHOGUN_SHRINE ||
+                    p.subtype === DecorationType.HELLFIRE_TOTEM ||
+                    p.subtype === DecorationType.GLACIAL_CORE) {
+                    const ax = (p.pos.x / TILE_SIZE) * SCALE;
+                    const ay = (p.pos.y / TILE_SIZE) * SCALE;
+
+                    // Outer Glow Ring (Pulsing - Red) - MUCH LARGER
+                    ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.arc(ax, ay, 20 * pulse, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // Skull Icon (MUCH LARGER)
+                    ctx.shadowColor = '#ef4444';
+                    ctx.shadowBlur = 20;
+
+                    // Skull Head (Circle)
+                    ctx.fillStyle = '#fafafa';
+                    ctx.beginPath();
+                    ctx.arc(ax, ay - 4, 12, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Jaw (Smaller Circle)
+                    ctx.beginPath();
+                    ctx.arc(ax, ay + 7, 8, 0, Math.PI);
+                    ctx.fill();
+
+                    // Eye Sockets
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(ax - 5, ay - 4, 3, 0, Math.PI * 2);
+                    ctx.arc(ax + 5, ay - 4, 3, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Nose (Triangle)
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath();
+                    ctx.moveTo(ax, ay + 2);
+                    ctx.lineTo(ax - 2, ay + 5);
+                    ctx.lineTo(ax + 2, ay + 5);
+                    ctx.closePath();
+                    ctx.fill();
 
                     ctx.shadowBlur = 0;
                 }
@@ -242,16 +268,30 @@ const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntiti
                     }}
                 />
 
-                <div className="w-full grid grid-cols-2 gap-4 mt-1 bg-slate-800 p-2">
-                    <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-emerald-500 border border-white"></div>
-                        <span className="text-xs text-slate-300 font-mono">OPERATOR</span>
+                <div className="w-full grid grid-cols-4 gap-4 mt-2 bg-slate-800 p-4">
+                    {/* Player */}
+                    <div className="flex items-center gap-3">
+                        <div className="w-6 h-6 rounded-full bg-emerald-500 border-2 border-white shadow-lg shadow-emerald-500/50"></div>
+                        <span className="text-slate-200 font-bold text-sm">玩家</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-red-500 border border-white flex items-center justify-center">
-                            <span className="text-[8px] text-white font-bold leading-none">×</span>
+                    {/* Boss (Active) */}
+                    <div className="flex items-center gap-3">
+                        <div className="w-6 h-6 rounded-full bg-red-600 border-2 border-white shadow-lg shadow-red-500/50 flex items-center justify-center">
+                            <span className="text-white font-bold text-xs">×</span>
                         </div>
-                        <span className="text-xs text-slate-300 font-mono">THREAT DETECTED</span>
+                        <span className="text-slate-200 font-bold text-sm">BOSS</span>
+                    </div>
+                    {/* Boss Altar (Skull) */}
+                    <div className="flex items-center gap-3">
+                        <div className="w-6 h-6 rounded-lg bg-stone-200 border-2 border-red-500 shadow-lg shadow-red-500/50 flex items-center justify-center">
+                            <span className="text-lg leading-none">💀</span>
+                        </div>
+                        <span className="text-slate-200 font-bold text-sm">BOSS祭坛</span>
+                    </div>
+                    {/* Level Altar (Diamond) */}
+                    <div className="flex items-center gap-3">
+                        <div className="w-5 h-5 bg-cyan-400 rotate-45 border-2 border-white shadow-lg shadow-cyan-400/50"></div>
+                        <span className="text-slate-200 font-bold text-sm">升级祭坛</span>
                     </div>
                 </div>
             </div>

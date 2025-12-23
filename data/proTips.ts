@@ -9,6 +9,7 @@ export interface ProTip {
 
 // General Tips (shown to all players)
 const GENERAL_TIPS: ProTip[] = [
+    { text: "🎮 【操作指南】 WASD 移动 | 数字键 1-2-3-4 释放技能 | Shift 闪避", color: '#fbbf24', isSlowTip: true }, // [NEW] Controls Tip
     { text: "🏛️ 经验满级后需前往【圣坛】突破等级! (按M查看地图)", color: '#22d3ee', isSlowTip: true }, // [NEW] Altar Tip
     { text: "💡 设置面板可切换外部BGM播放器，支持自定义歌单!", color: '#60a5fa' },
     { text: "🏠 渔夫小屋可以完全恢复生命值，记得寻找!", color: '#22c55e' },
@@ -59,9 +60,12 @@ export const getTipsForClass = (charClass: CharacterClass): ProTip[] => {
             break;
     }
 
-    // Mix: 2-3 general tips + 2-3 class tips
-    const shuffledGeneral = [...GENERAL_TIPS].sort(() => 0.5 - Math.random()).slice(0, 2);
+    // [NEW] Always include the controls tip (first item) + 1-2 random general tips
+    const controlsTip = GENERAL_TIPS[0]; // 操作指南，始终显示
+    const otherGeneralTips = GENERAL_TIPS.slice(1); // 其他通用提示
+    const shuffledGeneral = [...otherGeneralTips].sort(() => 0.5 - Math.random()).slice(0, 2);
     const shuffledClass = [...classTips].sort(() => 0.5 - Math.random()).slice(0, 3);
 
-    return [...shuffledClass, ...shuffledGeneral];
+    // 操作指南放在最前面，确保玩家第一时间看到
+    return [controlsTip, ...shuffledClass, ...shuffledGeneral];
 };

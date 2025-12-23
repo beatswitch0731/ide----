@@ -5,8 +5,10 @@ export interface Vector2 {
 }
 
 export enum GameMode {
-    ROGUE = 'ROGUE',
-    STORY = 'STORY'
+    ROGUE = 'ROGUE',      // Legacy/Default (maps to ENDLESS for backwards compatibility)
+    STORY = 'STORY',
+    ENDLESS = 'ENDLESS',  // [NEW] Endless survival mode
+    TIMED = 'TIMED'       // [NEW] 20-minute timed challenge
 }
 
 export enum CharacterClass {
@@ -25,7 +27,8 @@ export enum WeatherType {
 
 export enum MapType {
     GRASSLAND = 'GRASSLAND',
-    ICE_WORLD = 'ICE_WORLD'
+    ICE_WORLD = 'ICE_WORLD',
+    DRAGON_PLATFORM = 'DRAGON_PLATFORM'
 }
 
 export enum TileType {
@@ -68,7 +71,21 @@ export enum DecorationType {
     // Special Interactive Props
     SPIRIT_CONSOLE = 'SPIRIT_CONSOLE',
     CORRUPTED_HEART = 'CORRUPTED_HEART', // New Boss Trigger
-    WATER_PORTAL = 'WATER_PORTAL'     // [NEW] Boss Defeat Portal
+    WATER_PORTAL = 'WATER_PORTAL',     // [NEW] Boss Defeat Portal
+
+    // Boss Temples [NEW]
+    TOXIC_REACTOR = 'TOXIC_REACTOR', // Toxic Titan
+    SHOGUN_SHRINE = 'SHOGUN_SHRINE', // Rotting Shogun
+    HELLFIRE_TOTEM = 'HELLFIRE_TOTEM', // Devil Boy
+    GLACIAL_CORE = 'GLACIAL_CORE'   // Glacial Construct
+}
+
+// [NEW] Interaction Types
+export enum InteractionType {
+    PRESS = 'PRESS',       // Standard interaction
+    HOLD = 'HOLD',         // Channeling required
+    ATTACK = 'ATTACK',     // Must be destroyed
+    SACRIFICE = 'SACRIFICE' // Costs HP
 }
 
 export enum TreeType {
@@ -118,6 +135,7 @@ export enum BossType {
     SHOGUN = 'SHOGUN',
     CONSTRUCT = 'CONSTRUCT',
     TOXIC_TITAN = 'TOXIC_TITAN',
+    DEVIL_BOY = 'DEVIL_BOY', // [NEW] Elite Boss
     NONE = 'NONE'
 }
 
@@ -530,6 +548,15 @@ export interface Entity {
 
     // NPC Interaction Props (Runtime)
     attitude?: 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE';
+    targetId?: string;
+    attackAnimProgress?: number;
+    isPhase2?: boolean;     // [NEW] For phase-specific visuals
+
+    // [NEW] Generalized Interaction Props
+    interactionType?: InteractionType;
+    interactionCost?: number;     // e.g. HP cost
+    interactionDuration?: number; // Total channeling time in frames
+    interactionProgress?: number; // Current channel progress
 }
 
 // --- STORY MODE TYPES ---

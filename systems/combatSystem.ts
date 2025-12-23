@@ -846,10 +846,17 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
         // Fire talismans during charging
         if (now - lastFire > fireInterval) {
             player.skillState.lastFireTime = now;
-            const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+            // [V5 Fix] Calculate angle from the ACTUAL firing position (Magic Circle)
+            // This fixes the "offset" issue where bullets travel parallel but misaligned
+            const facing = player.facing || 1;
+            const firePos = { x: player.pos.x + (40 * facing), y: player.pos.y - 55 };
+
+            const angle = Math.atan2(worldMouseY - firePos.y, worldMouseX - firePos.x);
+
             projectiles.push({
                 id: Math.random().toString(), type: 'projectile', projectileType: 'SOUL_FIX_TALISMAN',
-                pos: { x: player.pos.x, y: player.pos.y },
+                // [V5 Visual Sync] Validated magic circle pos at (40, -55) in renderSystem
+                pos: firePos,
                 velocity: { x: Math.cos(angle) * 15, y: Math.sin(angle) * 15 },
                 radius: 12, color: '#fbbf24',
                 hp: 1, maxHp: 1,
@@ -944,8 +951,10 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
         const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
 
         const facing = player.facing || 1;
-        const muzzleX = player.pos.x + (35 * facing);
-        const muzzleY = player.pos.y - 34;
+        // [V3.4] Adjusted muzzle offset for 1.2x scale (was 35, -34 at 1.4x)
+        // Gun render pos: (32, -38) * 1.2 + translate(0, -10) = (38, -55)
+        const muzzleX = player.pos.x + (30 * facing);
+        const muzzleY = player.pos.y - 48;
 
         const spreadTotal = 0.1 + (actualShots * 0.05);
 
@@ -1133,9 +1142,14 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
         player.attackAnim = 24; player.maxAttackAnim = 24;
         const worldMouseX = (mouse.x / zoom) + camera.x;
         const worldMouseY = (mouse.y / zoom) + camera.y;
-        const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
-        const muzzleX = player.pos.x + Math.cos(angle) * 30;
-        const muzzleY = player.pos.y + Math.sin(angle) * 30;
+        // [V5 Fix] Mage Attack Origin: Fixed Magic Circle Position (40, -55)
+        // User Request: "不论鼠标往左还是往右都是从进攻姿态里的法阵里出去"
+        const facing = player.facing || 1;
+        const muzzleX = player.pos.x + (40 * facing);
+        const muzzleY = player.pos.y - 55;
+
+        // Calculate angle from the fixed muzzle position to mouse
+        const angle = Math.atan2(worldMouseY - muzzleY, worldMouseX - muzzleX);
         if (characterClass === CharacterClass.MAGE) {
             const talismanCount = 1 + mods.extraProjectiles;
 

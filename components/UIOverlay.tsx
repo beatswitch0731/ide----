@@ -1,8 +1,8 @@
 
 import React from 'react';
-import { GameState, CharacterClass, GameEventType } from '../types';
+import { GameState, CharacterClass, GameEventType, GameMode } from '../types';
 import { CLASS_STATS } from '../constants';
-import { Shield, Skull, Heart, Lock, Zap, Crosshair, Bomb, Snowflake, Flame, Wind, Sword, Moon, Trophy, Flag, AlertTriangle } from 'lucide-react';
+import { Shield, Skull, Heart, Lock, Zap, Crosshair, Bomb, Snowflake, Flame, Wind, Sword, Moon, Trophy, Flag, AlertTriangle, Clock, Layers } from 'lucide-react';
 
 interface UIOverlayProps {
     stats: GameState;
@@ -11,9 +11,19 @@ interface UIOverlayProps {
     playerAmmo?: number;
     playerMaxAmmo?: number;
     isReloading?: boolean;
+    onSkillClick?: (slot: number) => void; // [NEW] Callback for UI skill click
+    aimingSlot?: number | null; // [NEW] Currently aiming skill slot for LOL-style targeting
+    // [NEW] Timed Mode Info
+    timedModeInfo?: {
+        gameMode: GameMode;
+        currentWave: number;
+        totalWaves: number;
+        timeRemainingMs: number;
+        waveDescription?: string;
+    };
 }
 
-const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo = 14, playerMaxAmmo = 14, isReloading }) => {
+const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo = 14, playerMaxAmmo = 14, isReloading, onSkillClick, aimingSlot, timedModeInfo }) => {
     const classStats = CLASS_STATS[characterClass];
 
     // Calculate percentages for SVG ring
@@ -134,18 +144,30 @@ const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo
                         </div>
                     </div>
 
-                    {/* Divider */}
-                    <div className="w-px h-10 bg-slate-700"></div>
+                    {/* [NEW] Timed Mode: Wave & Timer */}
+                    {timedModeInfo && timedModeInfo.gameMode === GameMode.TIMED && (
+                        <>
+                            <div className="w-px h-10 bg-slate-700"></div>
+                            <div className="flex flex-col">
+                                <div className="flex items-center gap-1 text-[12px] text-slate-400 uppercase tracking-wider font-bold">
+                                    <Layers size={14} className="text-purple-400" /> 波次
+                                </div>
+                                <div className="text-2xl font-mono font-bold text-purple-100 leading-none">
+                                    {timedModeInfo.currentWave}/{timedModeInfo.totalWaves}
+                                </div>
+                            </div>
+                            <div className="w-px h-10 bg-slate-700"></div>
+                            <div className="flex flex-col">
+                                <div className="flex items-center gap-1 text-[12px] text-slate-400 uppercase tracking-wider font-bold">
+                                    <Clock size={14} className="text-cyan-400" /> 剩余
+                                </div>
+                                <div className={`text-2xl font-mono font-bold leading-none ${timedModeInfo.timeRemainingMs < 60000 ? 'text-red-400 animate-pulse' : 'text-cyan-100'}`}>
+                                    {Math.floor(timedModeInfo.timeRemainingMs / 60000).toString().padStart(2, '0')}:{Math.floor((timedModeInfo.timeRemainingMs % 60000) / 1000).toString().padStart(2, '0')}
+                                </div>
+                            </div>
+                        </>
+                    )}
 
-                    {/* Wave */}
-                    <div className="flex flex-col">
-                        <div className="flex items-center gap-1 text-[12px] text-slate-400 uppercase tracking-wider font-bold">
-                            <Flag size={14} className="text-cyan-500" /> 波次
-                        </div>
-                        <div className="text-2xl font-mono font-bold text-cyan-100 leading-none">
-                            {stats.wave}
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -264,11 +286,20 @@ const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo
 
                         return (
                             <div key={skill.id} className="relative group">
-                                <div className={`
-                             w-14 h-14 rounded-lg border flex items-center justify-center shadow-lg transition-all duration-200
-                             ${isLocked ? 'bg-slate-800/80 border-slate-700 grayscale' : 'bg-slate-900/60 border-slate-500 backdrop-blur-md'}
-                             ${!isLocked && !onCooldown ? 'hover:border-yellow-400 hover:scale-105 hover:bg-slate-800 cursor-pointer' : ''}
-                        `}>
+                                <div
+                                    className={`
+                                        w-14 h-14 rounded-lg border-2 flex items-center justify-center shadow-lg transition-all duration-200 pointer-events-auto
+                                        ${isLocked ? 'bg-slate-800/80 border-slate-700 grayscale cursor-not-allowed' : 'bg-slate-900/60 border-slate-500 backdrop-blur-md'}
+                                        ${!isLocked && !onCooldown ? 'hover:border-yellow-400 hover:scale-105 hover:bg-slate-800 cursor-pointer active:scale-95' : ''}
+                                        ${onCooldown ? 'cursor-wait' : ''}
+                                        ${aimingSlot === idx ? 'border-yellow-400 ring-2 ring-yellow-400/50 scale-110 animate-pulse shadow-[0_0_15px_rgba(250,204,21,0.5)]' : ''}
+                                    `}
+                                    onClick={() => {
+                                        if (!isLocked && !onCooldown && onSkillClick) {
+                                            onSkillClick(idx);
+                                        }
+                                    }}
+                                >
                                     {isLocked ? <Lock size={20} className="text-slate-600" /> : <div className="text-slate-200 scale-125">{getIcon(skill.icon)}</div>}
 
                                     {/* Key Hint */}

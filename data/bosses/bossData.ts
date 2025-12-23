@@ -55,6 +55,19 @@ export const BOSS_DEFINITIONS: Record<BossType, BossConfig> = {
         themeColor: '#22c55e',
         description: '被腐化之心唤醒的古老自然神灵。'
     },
+    [BossType.DEVIL_BOY]: {
+        type: BossType.DEVIL_BOY,
+        name: '恶魔小子',
+        title: 'THE DEVIL BOY',
+        quote: '欢迎来到地狱！我们要玩得开心点哦！',
+        hpMultiplier: 4500,
+        baseDamage: 55,
+        color: '#ef4444',
+        radius: 50, // Slightly smaller and more agile
+        phases: [0.6, 0.3],
+        themeColor: '#ef4444',
+        description: '地狱深处的调皮恶童，擅长使用烈焰与空间的禁忌力量。'
+    },
     [BossType.NONE]: {
         type: BossType.NONE,
         name: 'Dummy',
@@ -72,7 +85,12 @@ export const BOSS_DEFINITIONS: Record<BossType, BossConfig> = {
 
 export const getBossForMap = (mapType: MapType): BossType => {
     switch (mapType) {
-        case MapType.GRASSLAND: return BossType.SHOGUN;
+        case MapType.GRASSLAND:
+            // Randomly choose between Shogun, Titan, or Devil Boy
+            const roll = Math.random();
+            if (roll < 0.4) return BossType.SHOGUN;
+            if (roll < 0.8) return BossType.TOXIC_TITAN;
+            return BossType.DEVIL_BOY;
         case MapType.ICE_WORLD: return BossType.CONSTRUCT;
         default: return BossType.SHOGUN;
     }

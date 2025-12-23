@@ -731,24 +731,7 @@ export class AudioSystem {
         noise.stop(t + 0.3);
     }
 
-    playExplosion() {
-        if (!this.ctx || this.isMuted) return;
-        const t = this.ctx.currentTime;
-        const noise = this.createNoiseNode();
-        if (!noise) return;
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(1000, t);
-        filter.frequency.exponentialRampToValueAtTime(10, t + 0.8);
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.8, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.masterGain!);
-        noise.start(t);
-        noise.stop(t + 0.8);
-    }
+
 
     playLevelUp() {
         if (!this.ctx || this.isMuted) return;
@@ -1128,6 +1111,107 @@ export class AudioSystem {
         lfo.stop(t + 2.0);
     }
 
+    // S4: CHIBAKU TENSEI (Impact)
+    playExplosion() {
+        if (!this.ctx || this.isMuted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+        const gain = this.ctx.createGain();
+
+        // 1. Core Sub-bass
+        osc.frequency.setValueAtTime(50, t);
+        osc.frequency.exponentialRampToValueAtTime(10, t + 0.8);
+        osc.type = 'sine';
+
+        // 2. Noise debris
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(800, t);
+        filter.frequency.linearRampToValueAtTime(100, t + 1.0);
+
+        osc.connect(gain);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain!);
+
+        gain.gain.setValueAtTime(0.5, t);
+        gain.gain.exponentialRampToValueAtTime(0.01, t + 1.0);
+
+        osc.start(t);
+        noise.start(t);
+        osc.stop(t + 1.0);
+        noise.stop(t + 1.0);
+    }
+
+    // Boss Temple - Toxic Reactor
+    playSludgeBubble() {
+        if (!this.ctx || this.isMuted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.frequency.setValueAtTime(120, t);
+        osc.frequency.exponentialRampToValueAtTime(80, t + 0.3);
+        osc.frequency.linearRampToValueAtTime(200, t + 0.5); // Bubble pop
+        osc.type = 'triangle';
+        osc.connect(gain);
+        gain.connect(this.masterGain!);
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.1, t + 0.2);
+        gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
+        osc.start(t);
+        osc.stop(t + 0.5);
+    }
+
+    // Boss Temple - Shogun Shrine
+    playGhostWhisper() {
+        if (!this.ctx || this.isMuted) return;
+        const t = this.ctx.currentTime;
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(800, t);
+        filter.Q.value = 2; // Resonant wind
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain!);
+
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.08, t + 0.5);
+        gain.gain.exponentialRampToValueAtTime(0.01, t + 1.5);
+
+        noise.start(t);
+        noise.stop(t + 1.5);
+    }
+
+    // Boss Temple - Hellfire Totem
+    playLavaHiss() {
+        if (!this.ctx || this.isMuted) return;
+        const t = this.ctx.currentTime;
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(1000, t);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain!);
+
+        gain.gain.setValueAtTime(0.1, t);
+        gain.gain.exponentialRampToValueAtTime(0.01, t + 0.8);
+
+        noise.start(t);
+        noise.stop(t + 0.8);
+    }
+
     // Deep Earth Rumble for Tectonic Rupture
     public playEarthRupture() {
         if (!this.ctx || this.isMuted || !this.masterGain) return;
@@ -1176,6 +1260,58 @@ export class AudioSystem {
 
         osc.start(t);
         osc.stop(t + 0.8);
+    }
+
+    playThunder() {
+        if (!this.ctx || this.isMuted) return;
+        const t = this.ctx.currentTime;
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(400, t);
+        filter.frequency.exponentialRampToValueAtTime(40, t + 0.8);
+
+        gain.gain.setValueAtTime(0.5, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain!);
+        noise.start(t);
+        noise.stop(t + 1.0);
+    }
+
+    playWaterBalloonPop() {
+        if (!this.ctx || this.isMuted) return;
+        const t = this.ctx.currentTime;
+
+        // High frequency snap
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1200, t);
+        osc.frequency.exponentialRampToValueAtTime(200, t + 0.05);
+        gain.gain.setValueAtTime(0.3, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+        osc.connect(gain);
+        gain.connect(this.masterGain!);
+        osc.start(t); osc.stop(t + 0.05);
+
+        // Low thud
+        const thud = this.ctx.createOscillator();
+        const tGain = this.ctx.createGain();
+        thud.type = 'triangle';
+        thud.frequency.setValueAtTime(80, t);
+        thud.frequency.exponentialRampToValueAtTime(20, t + 0.2);
+        tGain.gain.setValueAtTime(0.4, t);
+        tGain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        thud.connect(tGain);
+        tGain.connect(this.masterGain!);
+        thud.start(t); thud.stop(t + 0.2);
     }
 }
 

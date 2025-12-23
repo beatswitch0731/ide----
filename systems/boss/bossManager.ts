@@ -27,6 +27,7 @@ export interface BossManagerState {
     bossDefeated: boolean;          // Boss 是否已被击杀
     bossName: string;               // Boss 名称
     bossQuote: string;              // Boss 登场台词
+    currentBossType: BossType;      // 当前正在处理的 Boss 类型 [NEW]
 }
 
 const KILL_THRESHOLD = 50;          // 激活道具所需击杀数
@@ -42,7 +43,8 @@ export const createBossManagerState = (): BossManagerState => ({
     bossSpawned: false,
     bossDefeated: false,
     bossName: '',
-    bossQuote: ''
+    bossQuote: '',
+    currentBossType: BossType.NONE
 });
 
 /**
@@ -89,6 +91,7 @@ export const startBossIntro = (
     state.introProgress = 0;
     state.bossName = config?.name || '未知 Boss';
     state.bossQuote = config?.quote || '感受愤怒吧！';
+    state.currentBossType = bossType; // Store the type for spawning later
 };
 
 /**

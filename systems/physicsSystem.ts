@@ -3,6 +3,8 @@ import React from 'react';
 import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from '../constants';
 import { Entity, TileType, MapType, Vector2 } from '../types';
 import { canWalk } from './storyMapSystem';
+import { resolveDragonPlatformCollision } from './dragonCollision';
+
 
 export const updatePlayerMovement = (
     player: Entity,
@@ -251,6 +253,14 @@ export const updatePlayerMovement = (
                     // 不设置 collides = true，让玩家可以滑动
                 }
             }
+        }
+
+        // --- DRAGON PLATFORM SPECIFIC COLLISION (天龙台碰撞) ---
+        if (!collides && currentMapType === MapType.DRAGON_PLATFORM && !player.onBoat) {
+            const playerRad = player.radius * 0.8;
+            const resolved = resolveDragonPlatformCollision(nextX, nextY, playerRad);
+            nextX = resolved.x;
+            nextY = resolved.y;
         }
 
         if (!collides) {

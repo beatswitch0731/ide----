@@ -7,9 +7,10 @@ export const TILE_SIZE = 48;
 export const MAP_WIDTH = 200; // Expanded Map Size (Requested by User)
 export const MAP_HEIGHT = 200; // Expanded Map Size (Requested by User)
 
-// HD Internal resolution
-export const INTERNAL_WIDTH = 1280;
-export const INTERNAL_HEIGHT = 720;
+// HD Internal resolution (1080p for sharp graphics)
+export const INTERNAL_WIDTH = 1920;
+export const INTERNAL_HEIGHT = 1080;
+export const CAMERA_ZOOM = 1.2; // Camera zoom factor (1.0 = normal, higher = closer)
 
 export const IAIDO_CHARGE_FRAMES = 180; // 3.0 seconds at 60fps
 
@@ -411,6 +412,54 @@ export const MAP_PALETTES: Record<MapType, Record<WeatherType, any>> = {
       TREE_DARK: '#1e293b', TREE_LIGHT: '#cbd5e1', TREE_TRUNK: '#475569',
       TINT: 'rgba(203, 213, 225, 0.2)'
     }
+  },
+  [MapType.DRAGON_PLATFORM]: {
+    // Dragon Platform uses a celestial/ethereal palette for all weather types
+    [WeatherType.SUNNY]: {
+      BG: '#e0f2fe', GRASS_VARIANTS: ['#e0f2fe', '#f0f9ff'], GRASS: '#e0f2fe', GRASS_LIGHT: '#f0f9ff', GRASS_SHADOW: '#bae6fd',
+      DIRT: '#94a3b8', DIRT_LIGHT: '#cbd5e1', DIRT_SPEC: '#64748b', PEBBLE: '#475569',
+      LEAF_VARIANTS: ['#7dd3fc'], FLOWER_VARIANTS: ['#a5f3fc'],
+      WATER: '#38bdf8', WATER_LIGHT: '#7dd3fc', WATER_DEEP: '#0284c7', WATER_SHORE: '#bae6fd', WATER_FOAM: 'rgba(255,255,255,0.5)',
+      MOUNTAIN: '#64748b', MOUNTAIN_SHADOW: '#475569', MOUNTAIN_LIGHT: '#94a3b8', MOUNTAIN_HIGHLIGHT: '#f1f5f9', MOUNTAIN_SIDE: '#64748b', MOUNTAIN_TOP: '#e2e8f0',
+      TREE_DARK: '#334155', TREE_LIGHT: '#7dd3fc', TREE_TRUNK: '#475569',
+      TINT: 'rgba(186, 230, 253, 0.1)'
+    },
+    [WeatherType.RAIN]: {
+      BG: '#e0f2fe', GRASS_VARIANTS: ['#bae6fd'], GRASS: '#bae6fd', GRASS_LIGHT: '#e0f2fe', GRASS_SHADOW: '#7dd3fc',
+      DIRT: '#64748b', DIRT_LIGHT: '#94a3b8', DIRT_SPEC: '#475569', PEBBLE: '#334155',
+      LEAF_VARIANTS: ['#7dd3fc'], FLOWER_VARIANTS: ['#38bdf8'],
+      WATER: '#0284c7', WATER_LIGHT: '#38bdf8', WATER_DEEP: '#0369a1', WATER_SHORE: '#7dd3fc', WATER_FOAM: 'rgba(255,255,255,0.3)',
+      MOUNTAIN: '#475569', MOUNTAIN_SHADOW: '#334155', MOUNTAIN_LIGHT: '#64748b', MOUNTAIN_HIGHLIGHT: '#cbd5e1', MOUNTAIN_SIDE: '#475569', MOUNTAIN_TOP: '#94a3b8',
+      TREE_DARK: '#1e293b', TREE_LIGHT: '#38bdf8', TREE_TRUNK: '#334155',
+      TINT: 'rgba(186, 230, 253, 0.2)'
+    },
+    [WeatherType.NEON_NIGHT]: {
+      BG: '#0f172a', GRASS_VARIANTS: ['#1e293b'], GRASS: '#1e293b', GRASS_LIGHT: '#334155', GRASS_SHADOW: '#0f172a',
+      DIRT: '#1e293b', DIRT_LIGHT: '#334155', DIRT_SPEC: '#0f172a', PEBBLE: '#020617',
+      LEAF_VARIANTS: ['#22d3ee'], FLOWER_VARIANTS: ['#06b6d4'],
+      WATER: '#0891b2', WATER_LIGHT: '#22d3ee', WATER_DEEP: '#0e7490', WATER_SHORE: '#67e8f9', WATER_FOAM: 'rgba(34, 211, 238, 0.3)',
+      MOUNTAIN: '#0f172a', MOUNTAIN_SHADOW: '#020617', MOUNTAIN_LIGHT: '#1e293b', MOUNTAIN_HIGHLIGHT: '#06b6d4', MOUNTAIN_SIDE: '#0f172a', MOUNTAIN_TOP: '#22d3ee',
+      TREE_DARK: '#020617', TREE_LIGHT: '#22d3ee', TREE_TRUNK: '#0f172a',
+      TINT: 'rgba(6, 182, 212, 0.15)'
+    },
+    [WeatherType.BLOOD_MOON]: {
+      BG: '#e0f2fe', GRASS_VARIANTS: ['#e0f2fe'], GRASS: '#e0f2fe', GRASS_LIGHT: '#f0f9ff', GRASS_SHADOW: '#bae6fd',
+      DIRT: '#94a3b8', DIRT_LIGHT: '#cbd5e1', DIRT_SPEC: '#64748b', PEBBLE: '#475569',
+      LEAF_VARIANTS: ['#7dd3fc'], FLOWER_VARIANTS: ['#a5f3fc'],
+      WATER: '#38bdf8', WATER_LIGHT: '#7dd3fc', WATER_DEEP: '#0284c7', WATER_SHORE: '#bae6fd', WATER_FOAM: 'rgba(255,255,255,0.5)',
+      MOUNTAIN: '#64748b', MOUNTAIN_SHADOW: '#475569', MOUNTAIN_LIGHT: '#94a3b8', MOUNTAIN_HIGHLIGHT: '#f1f5f9', MOUNTAIN_SIDE: '#64748b', MOUNTAIN_TOP: '#e2e8f0',
+      TREE_DARK: '#334155', TREE_LIGHT: '#7dd3fc', TREE_TRUNK: '#475569',
+      TINT: 'rgba(186, 230, 253, 0.1)'
+    },
+    [WeatherType.FOG]: {
+      BG: '#f0f9ff', GRASS_VARIANTS: ['#e0f2fe'], GRASS: '#e0f2fe', GRASS_LIGHT: '#f0f9ff', GRASS_SHADOW: '#bae6fd',
+      DIRT: '#cbd5e1', DIRT_LIGHT: '#e2e8f0', DIRT_SPEC: '#94a3b8', PEBBLE: '#64748b',
+      LEAF_VARIANTS: ['#bae6fd'], FLOWER_VARIANTS: ['#e0f2fe'],
+      WATER: '#7dd3fc', WATER_LIGHT: '#bae6fd', WATER_DEEP: '#38bdf8', WATER_SHORE: '#e0f2fe', WATER_FOAM: 'rgba(255,255,255,0.6)',
+      MOUNTAIN: '#94a3b8', MOUNTAIN_SHADOW: '#64748b', MOUNTAIN_LIGHT: '#cbd5e1', MOUNTAIN_HIGHLIGHT: '#ffffff', MOUNTAIN_SIDE: '#94a3b8', MOUNTAIN_TOP: '#f8fafc',
+      TREE_DARK: '#475569', TREE_LIGHT: '#bae6fd', TREE_TRUNK: '#64748b',
+      TINT: 'rgba(240, 249, 255, 0.3)'
+    }
   }
 };
 
@@ -475,6 +524,20 @@ export const BOSS_NARRATIVES: Record<BossType, {
     ],
     arrival: {
       id: 'arrival_ice', text: '“永恒的冬日...降临。”', speakerName: '极寒领主', speakerType: 'BOSS', duration: 5000, priority: 3, color: '#bae6fd'
+    }
+  },
+  [BossType.DEVIL_BOY]: {
+    discovery: {
+      [CharacterClass.SAMURAI]: { id: 'disc_db_sam', text: '“这种炙热而浑浊的气息...这就是地狱的恶童吗？”', speakerName: '剑宗', speakerType: 'PLAYER', duration: 4000, priority: 1, color: '#22d3ee' },
+      [CharacterClass.GUNNER]: { id: 'disc_db_gun', text: '“热能特征不符合常理...嘿，这小家伙看起来挺凶的。”', speakerName: '赏金猎人', speakerType: 'PLAYER', duration: 4000, priority: 1, color: '#facc15' },
+      [CharacterClass.MAGE]: { id: 'disc_db_mag', text: '“扭曲的虚空与邪火...它的存在本身就是对法则的亵渎。”', speakerName: '术士', speakerType: 'PLAYER', duration: 4000, priority: 1, color: '#a855f7' }
+    },
+    disturbance: [
+      { id: 'disturb_db_1', text: '“嘻嘻...又有新的玩具了...”', speakerName: '恶魔小子', speakerType: 'BOSS', duration: 3000, priority: 2, color: '#ef4444' },
+      { id: 'disturb_db_2', text: '“我会一点一点...把你撕碎...”', speakerName: '恶魔小子', speakerType: 'BOSS', duration: 3000, priority: 2, color: '#ef4444' },
+    ],
+    arrival: {
+      id: 'arrival_db', text: '“欢迎来到地狱！我们要玩得开心点哦！”', speakerName: '恶魔小子', speakerType: 'BOSS', duration: 5000, priority: 3, color: '#ef4444'
     }
   },
   [BossType.NONE]: { discovery: {} as any, disturbance: [], arrival: {} as any }

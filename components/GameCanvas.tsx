@@ -1,11 +1,14 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_PALETTES, SPRITE_PALETTES, ALL_UPGRADES, IAIDO_CHARGE_FRAMES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '../constants';
-import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, BuildingType, ElementalType, BossTriggerState } from '../types';
+import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM, MAP_PALETTES, SPRITE_PALETTES, ALL_UPGRADES, IAIDO_CHARGE_FRAMES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '../constants';
+import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, BuildingType, ElementalType, BossTriggerState, GameMode } from '../types';
 import { Settings } from 'lucide-react';
+import { WaveSystem, WaveState } from '../systems/WaveSystem';
+import { WAVE_CONFIGS, TIMED_MODE_DURATION } from '../data/waveConfig';
 import SettingsPanel from './game/SettingsPanel';
 import TransitionOverlay from './game/TransitionOverlay';
 import MiniMap from './game/MiniMap';
 import { audioManager } from '../services/audioSystem';
+import { drawDragonPlatform, loadDragonBg } from '../systems/dragonRenderSystem';
 import NewAudioManager from '../services/AudioManager';
 import UpgradeModal from './UpgradeModal';
 import { generateMapData } from '../systems/mapSystem';
@@ -49,6 +52,7 @@ interface GameCanvasProps {
     isPaused: boolean;
     onTogglePause: () => void;
     onGameOver: (score: number) => void;
+    onVictory?: (score: number) => void; // [NEW] Timed mode victory callback
     onStatsUpdate: (stats: GameState) => void;
     isMuted: boolean;
     onToggleMute: () => void;
@@ -62,6 +66,7 @@ interface GameCanvasProps {
     onNextTrack: () => void;
     onPrevTrack: () => void;
     assets: { tree1: HTMLImageElement; bush1: HTMLImageElement; loaded: boolean };
+    gameMode?: GameMode; // [NEW] Game mode (ENDLESS, TIMED, etc.)
 }
 
 // Helper to check if entity is on screen
@@ -76,10 +81,16 @@ const isEntityOnScreen = (e: Entity, camera: Vector2) => {
 let _entityIdCounter = 0;
 const nextId = () => `e${++_entityIdCounter}`;
 
+// [V3.3] Ascension Visual Config
+const ASCENSION_CONFIG = {
+    COLORS: { CYAN: '#22d3ee', GOLD: '#fbbf24', BEAM_CORE: '#ffffff' },
+    DURATIONS: { DEPARTURE: 2500, ARRIVAL: 2000 }
+};
+
 const GameCanvas: React.FC<GameCanvasProps> = ({
-    characterClass, weather, isPaused, onTogglePause, onGameOver, onStatsUpdate,
+    characterClass, weather, isPaused, onTogglePause, onGameOver, onVictory, onStatsUpdate,
     isMuted, onToggleMute, bgmVolume, onSetBgmVolume, sfxVolume, onSetSfxVolume,
-    bgmSource, onSetBgmSource, assets
+    bgmSource, onSetBgmSource, assets, gameMode = GameMode.ENDLESS
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     // Assets passed via props
@@ -91,6 +102,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const [pendingLevelUps, setPendingLevelUps] = useState(0); // New state for batched leveling
     const [playerAmmo, setPlayerAmmo] = useState<number>(14);
     const [isReloading, setIsReloading] = useState<boolean>(false);
+
+    // [NEW] 英雄联盟式技能瞄准模式状态
+    const [aimingSkillSlot, setAimingSkillSlot] = useState<number | null>(null);
+
+    // [NEW] Wave System for Timed Mode
+    const waveSystemRef = useRef<WaveSystem | null>(null);
+    const [waveState, setWaveState] = useState<WaveState | null>(null);
 
     // NEW: BGM Track List State
     const [trackList, setTrackList] = useState<any[]>([]);
@@ -116,6 +134,47 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         }
     }, [showProTips]);
 
+    // [NEW] Initialize WaveSystem for Timed Mode
+    useEffect(() => {
+        waveSystemRef.current = new WaveSystem(gameMode);
+        // Initial state update
+        setWaveState(waveSystemRef.current.update(0));
+
+        // [NEW] Timed Mode: Set initial level to 2
+        if (gameMode === GameMode.TIMED) {
+            statsRef.current.level = 2;
+            statsRef.current.xp = 0;
+            statsRef.current.xpToNextLevel = 150;
+        }
+    }, [gameMode]);
+
+    // [NEW] WaveSystem update interval - runs at 60fps equivalent
+    useEffect(() => {
+        if (gameMode !== GameMode.TIMED || isPaused) return;
+
+        const intervalId = setInterval(() => {
+            if (waveSystemRef.current) {
+                const state = waveSystemRef.current.update(16);
+                setWaveState(state);
+
+                // Check victory condition
+                if (state.isVictory && onVictory) {
+                    onVictory(statsRef.current.score);
+                }
+
+                // [NEW] Wave transition: Grant 3 level-ups worth of XP
+                if (state.waveJustChanged && state.currentWave > 1) {
+                    const xpFor3Levels = statsRef.current.xpToNextLevel * 3.5;
+                    statsRef.current.xp += Math.floor(xpFor3Levels);
+                    addFloatingText(`波次 ${state.currentWave} 开始! +3级`, playerRef.current.pos.x, playerRef.current.pos.y - 80, '#facc15', 3);
+                    audioManager.playLevelUp();
+                }
+            }
+        }, 16);
+
+        return () => clearInterval(intervalId);
+    }, [gameMode, isPaused, onVictory]);
+
     // NEW: Effect to switch internal BGM style
     useEffect(() => {
         if (bgmSource === 'INTERNAL') {
@@ -132,19 +191,75 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         }
     }, [bgmSource, internalBgmStyle]);
 
-    // Transition State
-    const [transition, setTransition] = useState<{ active: boolean, opacity: number, text: string }>({ active: false, opacity: 0, text: '' });
+    // --- LANDING ANIMATION STATE ---
+    const landingRef = useRef<{
+        active: boolean;
+        timer: number;
+        duration: number;
+        startY: number;
+        targetY: number;
+        dustSpawned: boolean;
+        windParticles: Array<{ x: number, y: number, speed: number, len: number }>;
+    }>({
+        active: false,
+        timer: 0,
+        duration: 2500, // 2.5s descent
+        startY: -400,
+        targetY: 0, // will be set dynamic
+        dustSpawned: false,
+        windParticles: []
+    });
+
+    // Helper: Easing easeOutQuart
+    const easeOutQuart = (x: number): number => {
+        return 1 - Math.pow(1 - x, 4);
+    };
+
+    const startLandingSequence = (targetY: number) => {
+        landingRef.current = {
+            active: true,
+            timer: 0,
+            duration: 2000, // 2s descent + recoil
+            startY: targetY - 600, // Start high
+            targetY: targetY,
+            dustSpawned: false,
+            windParticles: []
+        };
+        // Init wind
+        for (let i = 0; i < 30; i++) {
+            landingRef.current.windParticles.push({
+                x: (Math.random() - 0.5) * 100,
+                y: Math.random() * 600,
+                speed: 15 + Math.random() * 20,
+                len: 20 + Math.random() * 30
+            });
+        }
+    };
+
+
+
+    // Transition State (Restored)
+    const [transition, setTransition] = useState<{ active: boolean, opacity: number, text: string, variant?: 'DEFAULT' | 'ASCENSION' }>({ active: false, opacity: 0, text: '' });
     const isTransitioningRef = useRef<boolean>(false);
+
+    // [V3.3] Ascension Departure State
+    const departureRef = useRef<{
+        active: boolean;
+        timer: number;
+        phase: 'CHANNEL' | 'LAUNCH' | 'WHITEOUT';
+    }>({ active: false, timer: 0, phase: 'CHANNEL' });
 
     // Visual Effects State Refs
     const shatterProgressRef = useRef<number>(0);
 
     const statsRef = useRef<GameState>({
-        isPlaying: true, isPaused: false, isGameOver: false, score: 0, wave: 1, enemiesKilled: 0, timeElapsed: 0, level: 1, xp: 0, xpToNextLevel: 100, weather: weather, playerHp: CLASS_STATS[characterClass].maxHp, playerMaxHp: CLASS_STATS[characterClass].maxHp, activeCooldowns: { 0: 0, 1: 0, 2: 0, 3: 0 }, currentDamage: CLASS_STATS[characterClass].damage, currentMapType: MapType.GRASSLAND, bossHp: 0, bossMaxHp: 0, dashCooldownPct: 100, activeEvent: null
+        isPlaying: true, isPaused: false, isGameOver: false, score: 0, wave: 1, enemiesKilled: 0, timeElapsed: 0, level: 1, xp: 0, xpToNextLevel: 100, weather: weather, playerHp: CLASS_STATS[characterClass].maxHp, playerMaxHp: CLASS_STATS[characterClass].maxHp, activeCooldowns: { 0: 0, 1: 0, 2: 0, 3: 0 }, currentDamage: CLASS_STATS[characterClass].damage, currentMapType: MapType.DRAGON_PLATFORM, bossHp: 0, bossMaxHp: 0, dashCooldownPct: 100, activeEvent: null
     });
 
+    const ascensionTimerRef = useRef<number>(0); // Timer for standing on Dragon Platform
+
     const playerRef = useRef<Entity>({
-        id: 'player', type: 'player', pos: { x: MAP_WIDTH * TILE_SIZE / 2, y: MAP_HEIGHT * TILE_SIZE / 2 }, velocity: { x: 0, y: 0 }, radius: 20, color: CLASS_STATS[characterClass].color, hp: CLASS_STATS[characterClass].maxHp, maxHp: CLASS_STATS[characterClass].maxHp, animFrame: 0, hitFlash: 0, attackAnim: 0, maxAttackAnim: 0, chargeTimer: 0, cooldowns: {}, buffs: {}, vampiricCharges: 0, facing: 1, onBoat: false, onRealmBoat: false, dashTimer: 0, dashCooldownTimer: 0, maxDashTimer: 10, dashDir: { x: 0, y: 0 }, stationaryTimer: 0, isIaidoCharged: false, footstepTimer: 0, funnelCooldowns: [],
+        id: 'player', type: 'player', pos: { x: 2016, y: 2016 }, velocity: { x: 0, y: 0 }, radius: 20, color: CLASS_STATS[characterClass].color, hp: CLASS_STATS[characterClass].maxHp, maxHp: CLASS_STATS[characterClass].maxHp, animFrame: 0, hitFlash: 0, attackAnim: 0, maxAttackAnim: 0, chargeTimer: 0, cooldowns: {}, buffs: {}, vampiricCharges: 0, facing: 1, onBoat: false, onRealmBoat: false, dashTimer: 0, dashCooldownTimer: 0, maxDashTimer: 10, dashDir: { x: 0, y: 0 }, stationaryTimer: 0, isIaidoCharged: false, footstepTimer: 0, funnelCooldowns: [],
         modifiers: {
             damageMult: 1.0, fireRateMult: 1.0, speedMult: 1.0, rangeMult: 1.0, maxHpMult: 1.0, extraProjectiles: 0, blockChance: 0, executionThreshold: 0, funnelCount: 0, funnelFireRateMult: 1.0, funnelElectricChance: 0, funnelBurnChance: 0, knockbackMult: 1.0, ricochetCount: 0,
             iaidoMultiplier: 0
@@ -195,6 +310,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         NewAudioManager.init();
         NewAudioManager.setSfxVolume(sfxVolume);
         NewAudioManager.setBgmVolume(bgmVolume);
+
+        // [NEW] Load Dragon Platform Background (5x Upscaled Version)
+        loadDragonBg('/assets/天龙台/unnamed_upscayl_5x_upscayl-standard-4x.png');
+
         return () => { NewAudioManager.stopBGM(); };
     }, []);
 
@@ -338,6 +457,46 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
         if (characterClass === CharacterClass.GUNNER) { if (player.upgradeCounts?.['quick_draw_prep']) { player.quickDrawStacks = 3; player.quickReloadBuffTimer = 3000; addFloatingText("速射准备!", player.pos.x, player.pos.y - 60, '#facc15', 1.2); } }
     };
+
+    // [NEW] 英雄联盟式技能瞄准 - 点击技能图标进入瞄准模式
+    const handleSkillClickWithAutoTarget = (slot: number) => {
+        // 如果正在瞄准同一技能，取消瞄准
+        if (aimingSkillSlot === slot) {
+            setAimingSkillSlot(null);
+            return;
+        }
+        // 进入瞄准模式
+        setAimingSkillSlot(slot);
+    };
+
+    // [NEW] 确认释放瞄准中的技能
+    const confirmAimingSkill = () => {
+        if (aimingSkillSlot === null) return;
+
+        // 使用当前鼠标世界坐标作为技能目标
+        handleTriggerSkill(aimingSkillSlot);
+
+        // 退出瞄准模式
+        setAimingSkillSlot(null);
+    };
+
+    // [NEW] 取消瞄准模式
+    const cancelAiming = () => {
+        setAimingSkillSlot(null);
+    };
+
+    // [NEW] ESC 键取消瞄准模式
+    useEffect(() => {
+        const handleEscCancel = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && aimingSkillSlot !== null) {
+                e.preventDefault();
+                e.stopPropagation();
+                cancelAiming();
+            }
+        };
+        window.addEventListener('keydown', handleEscCancel, true); // 使用 capture 优先处理
+        return () => window.removeEventListener('keydown', handleEscCancel, true);
+    }, [aimingSkillSlot]);
 
     const spawnWaterPortal = (pos: Vector2) => {
         portalRef.current = {
@@ -593,10 +752,63 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (tx >= 0 && tx < MAP_WIDTH && ty >= 0 && ty < MAP_HEIGHT) {
                     const decor = groundDecorationsRef.current[ty][tx];
                     if (decor) {
-                        if (decor.type === DecorationType.BOSS_ALTAR && decor.active !== false) {
-                            const bossType = getBossForMap(statsRef.current.currentMapType);
+                        const isBossTemple = decor.type === DecorationType.BOSS_ALTAR ||
+                            decor.type === DecorationType.TOXIC_REACTOR ||
+                            decor.type === DecorationType.SHOGUN_SHRINE ||
+                            decor.type === DecorationType.HELLFIRE_TOTEM ||
+                            decor.type === DecorationType.GLACIAL_CORE;
+
+                        if (isBossTemple && decor.active !== false) {
+                            const bossState = bossManagerStateRef.current;
+
+                            // Check kill requirement (50 kills)
+                            if (!checkPropActivation(bossState, statsRef.current.enemiesKilled)) {
+                                if (decor.type === DecorationType.TOXIC_REACTOR) addFloatingText("需更强的生物质...", decor.pos.x, decor.pos.y - 50, '#a3e635', 1.0);
+                                else if (decor.type === DecorationType.SHOGUN_SHRINE) addFloatingText("灵魂不足...", decor.pos.x, decor.pos.y - 50, '#60a5fa', 1.0);
+                                else if (decor.type === DecorationType.HELLFIRE_TOTEM) addFloatingText("需更多祭品...", decor.pos.x, decor.pos.y - 50, '#f87171', 1.0);
+                                else if (decor.type === DecorationType.GLACIAL_CORE) addFloatingText("核心能量不足...", decor.pos.x, decor.pos.y - 50, '#0ea5e9', 1.0);
+                                else addFloatingText("封印尚未松动...", decor.pos.x, decor.pos.y - 50, '#9ca3af', 1.0);
+                                audioManager.playUiSelect(); // "Negative" sound ideally
+                                return;
+                            }
+
+                            // Interaction Logic
                             decor.active = false;
-                            BossSystem.spawnBoss(bossType, { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 }, enemiesRef.current, statsRef.current, triggerShake, addFloatingText, audioManager);
+
+                            // Determine boss type from temple type
+                            let bossType = BossType.SHOGUN; // Default fallback
+                            if (decor.type === DecorationType.TOXIC_REACTOR) bossType = BossType.TOXIC_TITAN;
+                            else if (decor.type === DecorationType.SHOGUN_SHRINE) bossType = BossType.SHOGUN;
+                            else if (decor.type === DecorationType.HELLFIRE_TOTEM) bossType = BossType.DEVIL_BOY;
+                            else if (decor.type === DecorationType.GLACIAL_CORE) bossType = BossType.CONSTRUCT;
+
+                            // Specific Temple Effects
+                            if (decor.type === DecorationType.TOXIC_REACTOR) {
+                                if ((audioManager as any).playSludgeBubble) (audioManager as any).playSludgeBubble();
+                                triggerShake(5, 10);
+                                spawnParticle(decor.pos, '#a3e635', 30, 5);
+                            } else if (decor.type === DecorationType.SHOGUN_SHRINE) {
+                                if ((audioManager as any).playGhostWhisper) (audioManager as any).playGhostWhisper();
+                                triggerShake(2, 5);
+                                spawnParticle(decor.pos, '#60a5fa', 20, 3);
+                            } else if (decor.type === DecorationType.HELLFIRE_TOTEM) {
+                                if (player.hp > 10) {
+                                    player.hp -= 10;
+                                    statsRef.current.playerHp = player.hp;
+                                    addFloatingText("-10 HP 献祭", player.pos.x, player.pos.y - 40, '#ef4444', 1.5);
+                                    if ((audioManager as any).playLavaHiss) (audioManager as any).playLavaHiss();
+                                }
+                                triggerShake(10, 20);
+                                spawnParticle(decor.pos, '#ef4444', 40, 6);
+                            } else if (decor.type === DecorationType.GLACIAL_CORE) {
+                                // Ice Crack Sound
+                                if ((audioManager as any).playIceCrack) (audioManager as any).playIceCrack();
+                                triggerShake(8, 15);
+                                spawnParticle(decor.pos, '#0ea5e9', 35, 4); // Cyan particles
+                            }
+
+                            startBossIntro(bossState, bossType, Date.now());
+                            bossManagerSpawnBoss(bossState, bossType, { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 }, enemiesRef.current, statsRef.current, triggerShake, addFloatingText, audioManager);
                             return;
                         }
                         // NEW: Building Interactions
@@ -765,14 +977,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     // --- TRANSITION LOGIC ---
-    const performMapTransition = (newMapType: MapType, playerPos: Vector2) => {
+    const performMapTransition = (newMapType: MapType, playerPos: Vector2, duration: number = 1500, silent: boolean = false) => {
         const destName = newMapType === MapType.ICE_WORLD ? "极寒海域 (Frozen Seas)" : "无尽草原 (Endless Plains)";
         isTransitioningRef.current = true;
-        setTransition({ active: true, opacity: 0, text: `正在前往: ${destName}` });
 
-        // 1. Fade Out
-        setTimeout(() => setTransition(prev => ({ ...prev, opacity: 1 })), 50);
-        audioManager.playChargeReady();
+        if (!silent) {
+            setTransition({ active: true, opacity: 0, text: `正在前往: ${destName}` });
+            // 1. Fade Out
+            setTimeout(() => setTransition(prev => ({ ...prev, opacity: 1 })), 50);
+            audioManager.playChargeReady();
+        }
 
         // 2. Switch (Hidden)
         setTimeout(() => {
@@ -782,7 +996,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             enemiesRef.current = [];
             projectilesRef.current = [];
             itemsRef.current = [];
-            propsRef.current = [];
+            // NOTE: Do NOT clear propsRef here - it was just populated by generateMap!
 
             if (playerPos.x < 0) playerRef.current.pos.x = MAP_WIDTH * TILE_SIZE - TILE_SIZE * 2;
             else if (playerPos.x > MAP_WIDTH * TILE_SIZE) playerRef.current.pos.x = TILE_SIZE * 2;
@@ -800,15 +1014,29 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             // 3. Fade In
-            setTimeout(() => {
+            // 3. Fade In / Landing
+            if (newMapType !== MapType.DRAGON_PLATFORM && newMapType !== MapType.ICE_WORLD) {
+                // [V3.3] Cinematic Landing
+                startLandingSequence(playerRef.current.pos.y);
+
+                // Clear white screen fast so we see the drop
                 setTransition(prev => ({ ...prev, opacity: 0 }));
                 setTimeout(() => {
                     setTransition(prev => ({ ...prev, active: false }));
                     isTransitioningRef.current = false;
-                }, 1000);
-            }, 500);
+                }, 500);
+            } else {
+                // Standard Fade In
+                setTimeout(() => {
+                    setTransition(prev => ({ ...prev, opacity: 0 }));
+                    setTimeout(() => {
+                        setTransition(prev => ({ ...prev, active: false }));
+                        isTransitioningRef.current = false;
+                    }, 1000);
+                }, 500);
+            }
 
-        }, 1500);
+        }, duration);
     };
 
     const handleToggleSettings = () => {
@@ -844,7 +1072,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         NewAudioManager.playCoinPing();
     };
 
-    const handleDebugSpawnBoss = () => {
+    const handleDebugSpawnBoss = (type: BossType) => {
         const state = bossManagerStateRef.current;
         // Reset state
         state.bossSpawned = false;
@@ -852,22 +1080,29 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         state.introActive = false;
         state.propActivated = true; // Force activate
 
-        // Remove existing boss if any
-        enemiesRef.current = enemiesRef.current.filter(e => e.type !== 'enemy' || e.enemyType !== 'BOSS_GRASS');
+        // Remove existing boss if any - filter more broadly to catch all boss types
+        enemiesRef.current = enemiesRef.current.filter(e =>
+            e.type !== 'enemy' ||
+            (e.enemyType !== 'BOSS_GRASS' && e.enemyType !== 'BOSS_ICE' && !e.bossType)
+        );
 
         // Start intro immediately
         const now = Date.now();
-        startBossIntro(state, BossType.TOXIC_TITAN, now);
+        startBossIntro(state, type, now);
 
         // Unpause if paused by settings
         setShowSettings(false);
         statsRef.current.isPaused = false;
 
-        addFloatingText("DEBUG: 重置 BOSS!", playerRef.current.pos.x, playerRef.current.pos.y - 100, '#ef4444', 2);
+        addFloatingText(`DEBUG: 重置为 ${type}!`, playerRef.current.pos.x, playerRef.current.pos.y - 100, '#ef4444', 2);
     };
 
     // Initial Map - 只在角色类型改变时生成地图，避免暂停/升级时重复生成
-    useEffect(() => { generateMap(MapType.GRASSLAND); lastTimeRef.current = Date.now(); }, [characterClass]);
+    useEffect(() => {
+        generateMap(MapType.DRAGON_PLATFORM); // Start at Dragon Platform
+        loadDragonBg('/assets/天龙台/image.png?v=' + (Date.now() + 1)); // Force reload new asset
+        lastTimeRef.current = Date.now();
+    }, [characterClass]);
 
     useEffect(() => {
         const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext('2d', { alpha: false }); if (!ctx) return; canvas.width = INTERNAL_WIDTH; canvas.height = INTERNAL_HEIGHT; let animationFrameId: number; lastTimeRef.current = Date.now();
@@ -880,7 +1115,87 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             if (projectilesRef.current.length > MAX_PROJECTILES) {
                 // Remove oldest non-tracking projectiles first
                 const excess = projectilesRef.current.length - MAX_PROJECTILES;
-                projectilesRef.current.splice(0, excess);
+            }
+
+            // [V3.3] Ascension Departure Update
+            if (departureRef.current.active) {
+                const dr = departureRef.current;
+                dr.timer += 16;
+
+                if (dr.phase === 'LAUNCH') {
+                    // Lock player velocity
+                    playerRef.current.velocity = { x: 0, y: 0 };
+                    // Fly Up Physics (Accelerate)
+                    const speed = 10 + (dr.timer / 1000) * 40;
+                    playerRef.current.pos.y -= speed;
+
+                    // Trigger Whiteout after 1s
+                    if (dr.timer > 1000) {
+                        dr.phase = 'WHITEOUT';
+                        dr.timer = 0;
+                        setTransition({ active: true, opacity: 0, text: '', variant: 'ASCENSION' });
+                    }
+                }
+                else if (dr.phase === 'WHITEOUT') {
+                    // Fade to White
+                    const opacity = Math.min(1, dr.timer / 500);
+                    setTransition(prev => ({ ...prev, opacity }));
+
+                    // Switch Map when fully white
+                    if (dr.timer > 800) {
+                        departureRef.current.active = false;
+                        ascensionTimerRef.current = 0;
+                        // Call performMapTransition (Silent + Fast)
+                        performMapTransition(MapType.GRASSLAND, { x: 0, y: 0 }, 100, true);
+                    }
+                }
+            }
+
+            // [V3.3] Cinematic Landing Update
+            if (landingRef.current.active) {
+                const ls = landingRef.current;
+                ls.timer += 16;
+                if (ls.timer < ls.duration) {
+                    const progress = Math.min(1, ls.timer / ls.duration);
+                    const eased = easeOutQuart(progress);
+                    // Interpolate Y
+                    playerRef.current.pos.y = ls.startY + (ls.targetY - ls.startY) * eased;
+
+                    // Wind Logic
+                    ls.windParticles.forEach(p => {
+                        p.y -= p.speed;
+                        if (p.y < 0) {
+                            p.y = 600;
+                            p.x = (Math.random() - 0.5) * 100;
+                        }
+                    });
+
+                } else if (!ls.dustSpawned) {
+                    // IMPACT PHASE: 2.0s reached
+                    ls.dustSpawned = true;
+                    ls.active = false; // Release control? Or wait for recoil?
+                    // Actually let's just finish it here for simplicity, recoil is implicit in the sudden stop + dust
+
+                    // Spawn Dust Wave
+                    for (let i = 0; i < 24; i++) {
+                        const angle = (i / 24) * Math.PI * 2;
+                        // Flattened circle (oval) for ground impact
+                        const speed = 2 + Math.random() * 3;
+                        particlesRef.current.push({
+                            id: `dust_${Date.now()}_${i}`,
+                            type: 'particle',
+                            particleType: 'DUST', // reuse existing type? Or generic?
+                            pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 10 },
+                            velocity: { x: Math.cos(angle) * speed * 2, y: Math.sin(angle) * speed * 0.5 }, // Oval expansion
+                            radius: 5 + Math.random() * 5,
+                            color: '#e7e5e4', // Stone/Dust color
+                            hp: 0, maxHp: 0, duration: 40,
+                            alpha: 0.8
+                        });
+                    }
+                    triggerShake(15, 80);
+                    audioManager.playEarthRupture(); // Reuse heavy impact sound
+                }
             }
 
             // NEW BOSS SYSTEM: Check prop activation (50 kills)
@@ -901,7 +1216,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         const spawnPos = findSafeSpawnPosition(playerRef.current, mapRef.current);
                         bossManagerSpawnBoss(
                             bossState,
-                            BossType.TOXIC_TITAN,
+                            bossState.currentBossType, // Use dynamic type!
                             spawnPos,
                             enemiesRef.current,
                             statsRef.current,
@@ -1164,6 +1479,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
             }
 
+            // (Legacy ascension logic removed - now uses Hold F mechanic at line ~3020)
+
             // NEW: Five Elements Cycle (Passive for Mage)
             if (characterClass === CharacterClass.MAGE && player.modifiers?.hasFiveElements) {
                 player.fiveElementsTimer = (player.fiveElementsTimer || 0) + timeScale;
@@ -1251,7 +1568,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             const worldMouseX = mouseRef.current.x + cameraRef.current.x; if (worldMouseX < player.pos.x) player.facing = -1; else player.facing = 1;
             if (keysRef.current.has('MOUSE_LEFT')) CombatSystem.fireWeapon(combatCtx, now, characterClass);
 
-            lastEnemySpawnTimeRef.current = EnemySystem.spawnEnemy(enemiesRef.current, player, statsRef.current, lastEnemySpawnTimeRef.current, now, mapRef.current);
+            // Only spawn enemies if NOT on Dragon Platform (it's a spawn area, no combat)
+            if (statsRef.current.currentMapType !== MapType.DRAGON_PLATFORM) {
+                lastEnemySpawnTimeRef.current = EnemySystem.spawnEnemy(enemiesRef.current, player, statsRef.current, lastEnemySpawnTimeRef.current, now, mapRef.current);
+            }
 
             BossSystem.updateBosses(enemiesRef.current, player, projectilesRef.current, particlesRef.current, statsRef.current, audioManager, addFloatingText, triggerShake, timeScale);
 
@@ -1323,7 +1643,14 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     for (let k = propsRef.current.length - 1; k >= 0; k--) {
                         const prop = propsRef.current[k];
 
-                        if (prop.subtype === DecorationType.BOSS_ALTAR) {
+                        // Check ALL Boss Altar types (not just BOSS_ALTAR)
+                        const isBossTemple = prop.subtype === DecorationType.BOSS_ALTAR ||
+                            prop.subtype === DecorationType.TOXIC_REACTOR ||
+                            prop.subtype === DecorationType.SHOGUN_SHRINE ||
+                            prop.subtype === DecorationType.HELLFIRE_TOTEM ||
+                            prop.subtype === DecorationType.GLACIAL_CORE;
+
+                        if (isBossTemple) {
                             // FIXED: Add collision check first!
                             const dist = Math.hypot(p.pos.x - prop.pos.x, p.pos.y - prop.pos.y);
                             if (dist < prop.radius + p.radius) {
@@ -1337,8 +1664,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                                     triggerShake(2, 2);
 
                                     if (prop.hp <= 0) {
-                                        // Trigger Boss
-                                        startBossIntro(bossState, BossType.TOXIC_TITAN, Date.now());
+                                        // Trigger Boss based on Map
+                                        const bType = getBossForMap(statsRef.current.mapType);
+                                        startBossIntro(bossState, bType, Date.now());
 
                                         projectilesRef.current.push({
                                             id: nextId(), type: 'projectile', projectileType: 'EXPLOSIVE',
@@ -1446,6 +1774,60 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         spawnParticle(player.pos, '#ef4444', 5, 5);
                         projectilesRef.current.splice(i, 1);
                     }
+
+                    // --- SHOGUN BOSS PROJECTILE LOGIC ---
+                    if (p.projectileType === 'GHOST_SPIRIT') {
+                        // Homing Logic (Only track for first 2 seconds)
+                        const timeAlive = p.maxDuration! - p.duration!;
+
+                        // Limit tracking to first 2 seconds (assuming 60fps)
+                        if (timeAlive < 120) {
+                            const dx = player.pos.x - p.pos.x;
+                            const dy = player.pos.y - p.pos.y;
+                            const dist = Math.hypot(dx, dy);
+
+                            if (dist > 5) {
+                                // Acceleration Logic: Speed up when close
+                                const baseSpeed = 5;
+                                const boostSpeed = 10;
+                                const speed = dist < 250 ? boostSpeed : baseSpeed;
+                                const turnRate = (dist < 250 ? 0.12 : 0.05) * timeScale; // Sharper turn when close
+
+                                const targetVx = (dx / dist) * speed;
+                                const targetVy = (dy / dist) * speed;
+
+                                p.velocity.x += (targetVx - p.velocity.x) * turnRate;
+                                p.velocity.y += (targetVy - p.velocity.y) * turnRate;
+                            }
+                        }
+                        // Sway animation
+                        if (p.swayPhase !== undefined) p.swayPhase += 0.2 * timeScale;
+
+                        // Trail particles
+                        if (Math.random() > 0.7) {
+                            particlesRef.current.push({
+                                id: nextId(), type: 'particle', pos: { ...p.pos },
+                                velocity: { x: (Math.random() - 0.5) * 2, y: (Math.random() - 0.5) * 2 },
+                                radius: 2, color: (p as any).isPhase2 ? '#ef4444' : '#8b5cf6', hp: 0, maxHp: 0, duration: 20
+                            });
+                        }
+                    }
+                    if (p.projectileType === 'SHOGUN_SLASH') {
+                        // Slash logic: move and fade
+                        p.pos.x += p.velocity.x * 0.5 * timeScale; // Extra speed boost
+                        p.pos.y += p.velocity.y * 0.5 * timeScale;
+
+                        // Spawn shadow trail
+                        if (Math.random() > 0.5) {
+                            particlesRef.current.push({
+                                id: nextId(), type: 'particle', pos: { ...p.pos },
+                                velocity: { x: 0, y: 0 },
+                                radius: 5 + Math.random() * 10, color: '#4c1d95', hp: 0, maxHp: 0, duration: 15,
+                                alpha: 0.5
+                            });
+                        }
+                    }
+
                     continue;
                 }
 
@@ -2776,7 +3158,125 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
             }
 
-            const targetCamX = player.pos.x - INTERNAL_WIDTH / 2; const targetCamY = player.pos.y - INTERNAL_HEIGHT / 2; cameraRef.current.x += (targetCamX - cameraRef.current.x) * 0.1 * timeScale; cameraRef.current.y += (targetCamY - cameraRef.current.y) * 0.1 * timeScale; cameraRef.current.x = Math.max(0, Math.min(cameraRef.current.x, MAP_WIDTH * TILE_SIZE - INTERNAL_WIDTH)); cameraRef.current.y = Math.max(0, Math.min(cameraRef.current.y, MAP_HEIGHT * TILE_SIZE - INTERNAL_HEIGHT));
+            // Camera follows player with zoom consideration
+            // [MODIFIED] Dynamic Zoom for Dragon Platform (Closer View)
+            const isDragonStage = statsRef.current.currentMapType === MapType.DRAGON_PLATFORM;
+
+            // ========================================
+            // [NEW] DRAGON PLATFORM ASCENSION (Hold F)
+            // ========================================
+            if (isDragonStage) {
+                const CENTER_X_WORLD = 2016; // Same as in dragonRenderSystem.ts
+                const CENTER_Y_WORLD = 2016;
+                const ASCENSION_RADIUS = 80; // How close to center
+                // [V3] Taiji Platform Ascension (Duration extended to 5s as per request)
+                // 300 frames @ 60fps = 5.0 seconds
+                const ASCENSION_CHARGE_DURATION = 300; // ~3 seconds at 60fps
+
+                const distToCenter = Math.hypot(player.pos.x - CENTER_X_WORLD, player.pos.y - CENTER_Y_WORLD);
+                const isNearCenter = distToCenter < ASCENSION_RADIUS;
+                const isHoldingF = keysRef.current.has('KeyF');
+
+                if (isNearCenter && isHoldingF) {
+                    // Start grind sound when charging begins
+                    if (ascensionTimerRef.current === 0) {
+                        NewAudioManager.startAscensionGrind();
+                    }
+
+                    ascensionTimerRef.current += timeScale;
+
+                    // Update grind sound with current progress
+                    const grindProgress = Math.min(1.0, ascensionTimerRef.current / ASCENSION_CHARGE_DURATION);
+                    NewAudioManager.updateAscensionGrind(grindProgress);
+
+                    // Visual Feedback: Charging Particles
+                    if (Math.random() > 0.7) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const dist = 60 + Math.random() * 40;
+                        particlesRef.current.push({
+                            id: `asc_${Date.now()}_${Math.random()}`, type: 'particle', particleType: 'LEAF', leafType: 'SUCTION',
+                            pos: { x: player.pos.x + Math.cos(angle) * dist, y: player.pos.y + Math.sin(angle) * dist },
+                            velocity: { x: 0, y: 0 }, radius: 3, color: '#fcd34d', hp: 0, maxHp: 0, duration: 40
+                        });
+                    }
+
+                    // Progress Feedback: Removed periodic floating text, now shown in HUD
+
+                    // Trigger Ascension Departure!
+                    if (ascensionTimerRef.current >= ASCENSION_CHARGE_DURATION) {
+                        if (!departureRef.current.active) {
+                            departureRef.current.active = true;
+                            departureRef.current.phase = 'LAUNCH';
+                            departureRef.current.timer = 0;
+                            // Stop grind and play teleport sound
+                            NewAudioManager.stopAscensionGrind(true);
+                            audioManager.playChargeReady();
+                            addFloatingText("飞升证道!", player.pos.x, player.pos.y - 120, '#fbbf24', 2.0);
+                        }
+                    }
+                } else {
+                    // Reset if not holding or not in center
+                    if (ascensionTimerRef.current > 0) {
+                        ascensionTimerRef.current = Math.max(0, ascensionTimerRef.current - timeScale * 2); // Decay faster
+                        // Stop grind sound with 0.1s delay fade out
+                        NewAudioManager.stopAscensionGrind(false);
+                    }
+                }
+            }
+
+
+            // [NEW] Dragon Platform Collision (Boundary + Pillars)
+            if (isDragonStage) {
+                const CENTER_X_WORLD = 2016;
+                const CENTER_Y_WORLD = 2016;
+                const distToCenter = Math.hypot(player.pos.x - CENTER_X_WORLD, player.pos.y - CENTER_Y_WORLD);
+                const LIMIT_R = 520; // 0.5 scale * ~1050 width approx
+                const PILLAR_DIST = 380;
+                const PILLAR_R = 30;
+
+                // 1. Boundary Constraint (Simple Circle for now, smooth enough for octagon feel)
+                if (distToCenter > LIMIT_R) {
+                    const angle = Math.atan2(player.pos.y - CENTER_Y_WORLD, player.pos.x - CENTER_X_WORLD);
+                    player.pos.x = CENTER_X_WORLD + Math.cos(angle) * LIMIT_R;
+                    player.pos.y = CENTER_Y_WORLD + Math.sin(angle) * LIMIT_R;
+                }
+
+                // 2. Pillar Collision (8 Directions)
+                for (let i = 0; i < 8; i++) {
+                    const angle = i * Math.PI / 4;
+                    const px = CENTER_X_WORLD + Math.cos(angle) * PILLAR_DIST;
+                    const py = CENTER_Y_WORLD + Math.sin(angle) * PILLAR_DIST;
+                    const dx = player.pos.x - px;
+                    const dy = player.pos.y - py;
+                    const d = Math.hypot(dx, dy);
+                    if (d < PILLAR_R + 15) { // 15 = player radius approx
+                        const push = (PILLAR_R + 15 - d) + 1;
+                        const pushAngle = Math.atan2(dy, dx);
+                        player.pos.x += Math.cos(pushAngle) * push;
+                        player.pos.y += Math.sin(pushAngle) * push;
+                    }
+                }
+            }
+
+            // Camera Zoom: Same as Grassland (User requested consistent proportions)
+            const dynamicZoom = isDragonStage ? CAMERA_ZOOM : CAMERA_ZOOM;
+
+            const zoomViewW = INTERNAL_WIDTH / dynamicZoom;
+            const zoomViewH = INTERNAL_HEIGHT / dynamicZoom;
+            const targetCamX = player.pos.x - zoomViewW / 2;
+            const targetCamY = player.pos.y - zoomViewH / 2;
+            // Camera Logic
+            if (!departureRef.current.active) {
+                cameraRef.current.x += (targetCamX - cameraRef.current.x) * 0.1 * timeScale;
+                cameraRef.current.y += (targetCamY - cameraRef.current.y) * 0.1 * timeScale;
+            } else {
+                // LOCK CAMERA during Ascension (Only update X if needed, or lock both)
+                // User request: Screen shouldn't follow player flying up.
+                // We kept x update in case player moves laterally, but usually ascension is vertical.
+                // Let's lock BOTH to be cinematic.
+            }
+            cameraRef.current.x = Math.max(0, Math.min(cameraRef.current.x, MAP_WIDTH * TILE_SIZE - zoomViewW));
+            cameraRef.current.y = Math.max(0, Math.min(cameraRef.current.y, MAP_HEIGHT * TILE_SIZE - zoomViewH));
 
             ctx.fillStyle = currentPalette.BG; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -2788,63 +3288,105 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             if (statsRef.current.currentMapType === MapType.ICE_WORLD && statsRef.current.weather === WeatherType.NEON_NIGHT) { RenderSystem.drawAurora(ctx, timeRef.current); }
-            ctx.save(); ctx.translate(-Math.floor(cameraRef.current.x) + shakeX, -Math.floor(cameraRef.current.y) + shakeY);
-            const startCol = Math.floor(cameraRef.current.x / TILE_SIZE); const endCol = startCol + (INTERNAL_WIDTH / TILE_SIZE) + 1; const startRow = Math.floor(cameraRef.current.y / TILE_SIZE); const endRow = startRow + (INTERNAL_HEIGHT / TILE_SIZE) + 1;
+            ctx.save();
+            ctx.scale(dynamicZoom, dynamicZoom);
+            ctx.translate(-Math.floor(cameraRef.current.x) + shakeX / dynamicZoom, -Math.floor(cameraRef.current.y) + shakeY / dynamicZoom);
 
-            // ============================================
-            // PHASE 1: RENDER WATER BODIES AS UNIFIED REGIONS
-            // PERFORMANCE: Use cached waterRegions instead of per-frame BFS
-            // ============================================
-            const camMinX = cameraRef.current.x - 100;
-            const camMaxX = cameraRef.current.x + INTERNAL_WIDTH + 100;
-            const camMinY = cameraRef.current.y - 100;
-            const camMaxY = cameraRef.current.y + INTERNAL_HEIGHT + 100;
+            const startCol = Math.floor(cameraRef.current.x / TILE_SIZE);
+            const endCol = startCol + Math.ceil(zoomViewW / TILE_SIZE) + 2;
+            const startRow = Math.floor(cameraRef.current.y / TILE_SIZE);
+            const endRow = startRow + Math.ceil(zoomViewH / TILE_SIZE) + 2;
 
-            // Draw visible water regions from cache
-            for (let i = 0; i < waterRegionsRef.current.length; i++) {
-                const region = waterRegionsRef.current[i];
-                // Quick AABB visibility check
-                if (region.maxX < camMinX || region.minX > camMaxX || region.maxY < camMinY || region.minY > camMaxY) continue;
+            // SPECIAL RENDER: DRAGON PLATFORM (TIAN LONG TAI)
+            if (statsRef.current.currentMapType === MapType.DRAGON_PLATFORM) {
+                // Draw Background + Bagua + Particles (Replaces Phase 1 & 2)
+                const ASCENSION_DURATION = 300; // 5s [Synced with Logic]
+                const ascensionProgress = Math.min(1.0, ascensionTimerRef.current / ASCENSION_DURATION);
+                drawDragonPlatform(ctx, timeRef.current, ascensionProgress);
 
-                // SAFETY: Skip abnormally large water regions (prevents fullscreen water bug)
-                const regionW = region.maxX - region.minX;
-                const regionH = region.maxY - region.minY;
-                if (regionW > 4000 || regionH > 4000) {
-                    console.warn('[RenderSystem] Skipping oversized water region:', regionW, regionH);
-                    continue;
+                // [NEW] UI Prompt "Hold F" in World Space
+                if (Math.hypot(player.pos.x - 2016, player.pos.y - 2016) < 100) {
+                    const pct = Math.floor((ascensionTimerRef.current / ASCENSION_DURATION) * 100);
+                    const isCharging = ascensionTimerRef.current > 0;
+
+                    ctx.save();
+                    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+                    ctx.beginPath();
+                    ctx.roundRect(2016 - 70, 2016 - 105, 140, 35, 5);
+                    ctx.fill();
+
+                    ctx.fillStyle = isCharging ? "#fbbf24" : "#ffffff";
+                    ctx.font = "bold 16px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+
+                    if (isCharging) {
+                        // Show charging progress
+                        ctx.fillText(`飞升 ${Math.min(99, pct)}%`, 2016, 2016 - 88);
+                    } else {
+                        // Show prompt
+                        ctx.fillText("按住 [F] 飞升", 2016, 2016 - 88);
+                    }
+                    ctx.restore();
                 }
+            } else {
+                // STANDARD RENDER (Grassland / Snow)
 
-                RenderSystem.drawEastSea(
-                    ctx,
-                    region.minX,
-                    region.minY,
-                    regionW,
-                    regionH,
-                    timeRef.current,
-                    statsRef.current.weather
-                );
-            }
+                // ============================================
+                // PHASE 1: RENDER WATER BODIES AS UNIFIED REGIONS
+                // PERFORMANCE: Use cached waterRegions instead of per-frame BFS
+                // ============================================
+                const camMinX = cameraRef.current.x - 100;
+                const camMaxX = cameraRef.current.x + INTERNAL_WIDTH + 100;
+                const camMinY = cameraRef.current.y - 100;
+                const camMaxY = cameraRef.current.y + INTERNAL_HEIGHT + 100;
 
-            // ============================================
-            // PHASE 2: RENDER NON-WATER TILES (Layer 1 - Ground)
-            // ============================================
-            for (let y = Math.max(0, startRow); y <= Math.min(MAP_HEIGHT - 1, endRow); y++) {
-                for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
-                    const tile = mapRef.current[y][x];
-                    if (tile === TileType.WATER) continue;
-                    const seed = mapSeedsRef.current[y][x];
-                    const decoration = groundDecorationsRef.current[y][x];
+                // Draw visible water regions from cache
+                for (let i = 0; i < waterRegionsRef.current.length; i++) {
+                    const region = waterRegionsRef.current[i];
+                    // Quick AABB visibility check
+                    if (region.maxX < camMinX || region.minX > camMaxX || region.maxY < camMinY || region.minY > camMaxY) continue;
 
-                    // Check for Mountain to the North (for Cliff Overdraw)
-                    let northSeed = undefined;
-                    if (y > 0 && mapRef.current[y - 1][x] === TileType.MOUNTAIN && tile !== TileType.MOUNTAIN) {
-                        northSeed = mapSeedsRef.current[y - 1][x];
+                    // SAFETY: Skip abnormally large water regions (prevents fullscreen water bug)
+                    const regionW = region.maxX - region.minX;
+                    const regionH = region.maxY - region.minY;
+                    if (regionW > 4000 || regionH > 4000) {
+                        console.warn('[RenderSystem] Skipping oversized water region:', regionW, regionH);
+                        continue;
                     }
 
-                    // Render Base Only (Ground)
-                    RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, puddlesRef.current, statsRef.current.weather, true, undefined, assets, false, northSeed);
+                    RenderSystem.drawEastSea(
+                        ctx,
+                        region.minX,
+                        region.minY,
+                        regionW,
+                        regionH,
+                        timeRef.current,
+                        statsRef.current.weather
+                    );
                 }
-            }
+
+                // ============================================
+                // PHASE 2: RENDER NON-WATER TILES (Layer 1 - Ground)
+                // ============================================
+                for (let y = Math.max(0, startRow); y <= Math.min(MAP_HEIGHT - 1, endRow); y++) {
+                    for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
+                        const tile = mapRef.current[y][x];
+                        if (tile === TileType.WATER) continue;
+                        const seed = mapSeedsRef.current[y][x];
+                        const decoration = groundDecorationsRef.current[y][x];
+
+                        // Check for Mountain to the North (for Cliff Overdraw)
+                        let northSeed = undefined;
+                        if (y > 0 && mapRef.current[y - 1][x] === TileType.MOUNTAIN && tile !== TileType.MOUNTAIN) {
+                            northSeed = mapSeedsRef.current[y - 1][x];
+                        }
+
+                        // Render Base Only (Ground)
+                        RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, puddlesRef.current, statsRef.current.weather, true, undefined, assets, false, northSeed);
+                    }
+                }
+            } // END STANDARD RENDER BLOCK
 
             // ============================================
             // PHASE 3: RENDER SPRITES (Layer 2 - Interactables & Decoration)
@@ -2862,7 +3404,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ripplesRef.current.forEach(r => { ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); });
 
             // --- PERFORMANCE: Use for loops instead of filter() to avoid GC pressure ---
-            const viewBuffer = 150; const minX = cameraRef.current.x - viewBuffer; const maxX = cameraRef.current.x + INTERNAL_WIDTH + viewBuffer; const minY = cameraRef.current.y - viewBuffer; const maxY = cameraRef.current.y + INTERNAL_HEIGHT + viewBuffer;
+            const viewBuffer = 150 / dynamicZoom; // Adjust buffer for zoom
+            const minX = cameraRef.current.x - viewBuffer; const maxX = cameraRef.current.x + zoomViewW + viewBuffer; const minY = cameraRef.current.y - viewBuffer; const maxY = cameraRef.current.y + zoomViewH + viewBuffer;
 
             // Build render list directly with for loops (no intermediate arrays)
             const renderList: Entity[] = [player];
@@ -2896,6 +3439,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             renderList.sort((a, b) => a.pos.y - b.pos.y);
             renderList.forEach(e => {
+                // [MODIFIED] Player Scale for Dragon Stage
+                // User spec: player height = 0.67 × dragon pillar height
+                // Setting to 1.0 (no shrink) to match this ratio
+                if (e.type === 'player' && isDragonStage) {
+                    ctx.save();
+                    ctx.translate(e.pos.x, e.pos.y);
+                    ctx.scale(0.85, 0.85); // Adjusted scale
+                    ctx.translate(-e.pos.x, -e.pos.y);
+                }
+
                 if (e.type === 'tree') RenderSystem.drawDetailedTree(ctx, e, currentPalette, timeRef.current, statsRef.current.currentMapType, assets);
                 else if (e.type === 'shrine') RenderSystem.drawShrine(ctx, e, timeRef.current);
                 else if (e.type === 'player' && inkDomain) {
@@ -2915,7 +3468,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     // [NEW] Level Up Altar Rendering
                     RenderSystem.drawLevelAltar(ctx, e.pos.x, e.pos.y, timeRef.current);
                 }
-                else if (e.subtype === DecorationType.BOSS_ALTAR) {
+                else if (e.subtype === DecorationType.BOSS_ALTAR ||
+                    e.subtype === DecorationType.TOXIC_REACTOR ||
+                    e.subtype === DecorationType.SHOGUN_SHRINE ||
+                    e.subtype === DecorationType.HELLFIRE_TOTEM ||
+                    e.subtype === DecorationType.GLACIAL_CORE) {
                     const bossState = bossManagerStateRef.current;
                     // Active = Vulnerable (Unlocked + Not Boss Spawned + No Intro)
                     const isVulnerable = bossState.propActivated && !bossState.bossSpawned && !bossState.introActive;
@@ -2923,7 +3480,64 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     RenderSystem.drawBossAltar(ctx, e.pos.x, e.pos.y, timeRef.current, isVulnerable, isBroken);
                 }
                 else RenderSystem.drawPixelSprite(ctx, e, currentPalette, timeRef.current, characterClass);
+
+                // Restore context if we scaled the player
+                if (e.type === 'player' && isDragonStage) {
+                    ctx.restore();
+                }
             });
+
+            // [V3.3] Cinematic Landing Visuals (Wind & Beam)
+            if (landingRef.current.active) {
+                const ls = landingRef.current;
+                const { CYAN, GOLD } = ASCENSION_CONFIG.COLORS;
+
+                ctx.save();
+
+                // 1. BEAM DOWN (During Descent)
+                if (ls.timer < ls.duration) {
+                    const alpha = Math.min(1, ls.timer / 500); // Fade in
+                    ctx.globalCompositeOperation = 'lighter'; // Additive Glow
+
+                    // Outer Cyan
+                    ctx.fillStyle = `rgba(34, 211, 238, ${0.3 * alpha})`;
+                    ctx.fillRect(player.pos.x - 70, cameraRef.current.y, 140, INTERNAL_HEIGHT);
+
+                    // Core White
+                    ctx.fillStyle = `rgba(255, 255, 255, ${0.6 * alpha})`;
+                    ctx.fillRect(player.pos.x - 30, cameraRef.current.y, 60, INTERNAL_HEIGHT);
+
+                    ctx.globalCompositeOperation = 'source-over';
+                }
+                // 2. IMPACT SHOCKWAVE
+                else if (ls.dustSpawned) {
+                    const impactTime = ls.timer - ls.duration;
+                    const waveAlpha = Math.max(0, 1 - impactTime / 600);
+                    const waveRadius = 20 + impactTime * 1.5;
+
+                    if (waveAlpha > 0) {
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.arc(player.pos.x, player.pos.y, waveRadius, 0, Math.PI * 2);
+                        ctx.strokeStyle = `rgba(34, 211, 238, ${waveAlpha})`; // Cyan Ripple
+                        ctx.lineWidth = 20 * waveAlpha;
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                }
+
+                // 3. WIND LINES (Gold/Cyan)
+                ctx.translate(player.pos.x, player.pos.y);
+                ls.windParticles.forEach(p => {
+                    const localY = p.y - 300;
+                    const alpha = Math.min(1, Math.max(0, 1 - Math.abs(localY) / 300));
+                    ctx.globalAlpha = alpha * 0.8;
+                    // Mix Cyan and Gold based on random index
+                    ctx.fillStyle = Math.random() > 0.5 ? GOLD : CYAN;
+                    ctx.fillRect(p.x, localY, 2 + Math.random(), p.len);
+                });
+                ctx.restore();
+            }
 
             // Build visible projectiles with for loop
             const visibleProjectiles: Entity[] = [];
@@ -3012,7 +3626,14 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             ctx.restore();
 
             // --- AFTER WORLD RENDER (Screen Space Effects) ---
-            RenderSystem.drawAtmosphericLight(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT, timeRef.current, statsRef.current.weather);
+            if (statsRef.current.currentMapType === MapType.DRAGON_PLATFORM) {
+                RenderSystem.drawAtmosphere(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+            } else {
+                // Keep existing lighting for other maps
+                if (RenderSystem.drawAtmosphericLight) {
+                    RenderSystem.drawAtmosphericLight(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT, timeRef.current, statsRef.current.weather);
+                }
+            }
 
             // CINEMATIC VFX V2 (Vignette & Glitch)
             if (statsRef.current.bossHp > 0) {
@@ -3055,13 +3676,31 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
     return (
         <div className="relative w-full h-full">
-            <canvas ref={canvasRef} className="block w-full h-full bg-slate-900" />
+            <canvas
+                ref={canvasRef}
+                className={`block w-full h-full bg-slate-900 ${aimingSkillSlot !== null ? 'cursor-crosshair' : ''}`}
+                onClick={(e) => {
+                    // [NEW] 瞄准模式下左键点击释放技能
+                    if (aimingSkillSlot !== null) {
+                        e.preventDefault();
+                        confirmAimingSkill();
+                    }
+                }}
+                onContextMenu={(e) => {
+                    // [NEW] 右键取消瞄准
+                    if (aimingSkillSlot !== null) {
+                        e.preventDefault();
+                        cancelAiming();
+                    }
+                }}
+            />
 
             {/* --- MAP TRANSITION OVERLAY --- */}
             <TransitionOverlay
                 isActive={transition.active}
                 opacity={transition.opacity}
                 text={transition.text}
+                variant={transition.variant}
             />
 
             <NarrativeOverlay key={currentNarrative?.id || 'empty'} event={currentNarrative} />
@@ -3122,6 +3761,15 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     playerAmmo={playerAmmo}
                     playerMaxAmmo={playerRef.current.maxAmmo}
                     isReloading={isReloading}
+                    onSkillClick={handleSkillClickWithAutoTarget}
+                    aimingSlot={aimingSkillSlot}
+                    timedModeInfo={waveState ? {
+                        gameMode,
+                        currentWave: waveState.currentWave,
+                        totalWaves: WAVE_CONFIGS.length,
+                        timeRemainingMs: waveState.timeRemainingMs,
+                        waveDescription: waveState.waveConfig?.description
+                    } : undefined}
                 />
             </div>
 
@@ -3135,6 +3783,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     ...enemiesRef.current.filter(e => e.bossType && e.bossType !== BossType.NONE)
                 ]}
                 decorations={decorationsRef.current}
+                props={propsRef.current}
                 mapType={MapType.GRASSLAND}
                 weather={weather}
                 onClose={() => setShowMiniMap(false)}
