@@ -8,6 +8,27 @@ import { drawDevilBoy, drawTridentProjectile, drawShriekWave } from './bosses/De
 import { drawRottingShogun, drawShogunSlash, drawGhostSpirit } from './bosses/RottingShogun';
 import { drawBuilding, drawStoneFloor } from './buildingRenderSystem';
 
+// [NEW] 从新模块导入已迁移的函数（用于内部调用）
+import { drawBossAltar as _drawBossAltar, drawLevelAltar as _drawLevelAltar } from '../src/features/props/AltarRenderer';
+import { drawCampfire as _drawCampfire } from '../src/features/props/CampfireRenderer';
+import { drawMountain as _drawMountain, drawCliff as _drawCliff } from '../src/features/environment/MountainRenderer';
+import { drawHanLiSprite as _drawHanLiSprite } from '../src/features/player/PlayerRenderer';
+import { drawGunnerSprite as _drawGunnerSprite } from '../src/features/player/GunnerRenderer';
+import { getCachedTree as _getCachedTree, renderDeadTree as _renderDeadTree, renderIceCrystal as _renderIceCrystal } from '../src/features/environment/TreeRenderer';
+import { drawFiveElementsSpirit as _drawFiveElementsSpirit } from '../src/features/effects/SpiritRenderer';
+import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderCorruptedHeart } from '../src/features/environment/DecorRenderer';
+import { renderBoatSprite as _renderBoatSprite } from '../src/features/props/VehicleRenderer';
+import { drawShrine as _drawShrine } from '../src/features/props/ShrineRenderer';
+import { drawTornado as _drawTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '../src/features/effects/WeatherEffectRenderer';
+import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon } from '../src/features/characters/swordsman/SwordsmanSkillRenderer';
+import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '../src/features/effects/AuraEffectRenderer';
+import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawNebulaField as _drawNebulaField, drawMeteorImpact as _drawMeteorImpact } from '../src/features/effects/ProjectileEffectRenderer';
+import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb } from '../src/features/effects/ToxicEffectRenderer';
+import { drawDetailedBullet as _drawDetailedBullet, drawMuzzleFlash as _drawMuzzleFlash, drawHighNoonTarget as _drawHighNoonTarget, drawHighNoonImpact as _drawHighNoonImpact, drawTNTBarrel as _drawTNTBarrel, drawElectroBlast as _drawElectroBlast, drawTeslaDetonation as _drawTeslaDetonation, drawElectroLasso as _drawElectroLasso } from '../src/features/characters/gunner/GunnerSkillRenderer';
+export { renderNewEnemy } from '../src/features/enemies/EnemyRenderer'; // New Enemy Renderer Export
+import { renderLightningStrike, renderMushroomSpore } from '../src/features/projectiles/ProjectilesRenderer';
+
+
 // Helper for drawing rectangles
 const r = (ctx: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number) => {
     ctx.fillStyle = c;
@@ -54,151 +75,11 @@ export const loadStoryBackground = (url: string) => {
 export const getStoryBackground = (): HTMLImageElement | null => {
     return cachedStoryBg;
 };
-
 /**
- * Renders the East Sea with dynamic shader-like effects.
- * Includes gradients, rolling waves, shoreline foam, and specular highlights.
+ * @deprecated 已迁移到 src/features/environment/WaterRenderer.ts
+ * 保留此导出以保持向后兼容
  */
-export const drawEastSea = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, time: number, weather: WeatherType) => {
-    ctx.save();
-
-    // 1. Clip Area (Efficiency)
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-
-    // 2. Deep Sea Gradient (Base) - Now vertical for general water bodies
-    const gradient = ctx.createLinearGradient(x, y, x, y + h);
-    if (weather === WeatherType.NEON_NIGHT || weather === WeatherType.BLOOD_MOON) {
-        gradient.addColorStop(0, '#0c4a6e'); // Dark Blue shore
-        gradient.addColorStop(0.5, '#082f49'); // Deep Navy
-        gradient.addColorStop(1, '#0c4a6e'); // Back to shore
-    } else {
-        gradient.addColorStop(0, '#0ea5e9'); // Azure Shore
-        gradient.addColorStop(0.5, '#0284c7'); // Ocean Blue (deepest in center)
-        gradient.addColorStop(1, '#0ea5e9'); // Back to shore
-    }
-    ctx.fillStyle = gradient;
-    ctx.fillRect(x, y, w, h);
-
-    // 3. Caustics / Wave Pattern (OPTIMIZED - every 80px instead of 40px)
-    ctx.globalCompositeOperation = 'overlay';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    const t = time * 0.02;
-    for (let i = y; i < y + h; i += 80) { // PERF: Was 40, now 80
-        const offset = Math.sin((i - y) * 0.05 + t) * 15;
-        ctx.fillRect(x + offset, i, w, 35); // Wider bands to compensate
-    }
-
-    // 4. Rolling Waves - OPTIMIZED (fewer waves, larger spacing)
-    ctx.globalCompositeOperation = 'source-over';
-    const waveCount = Math.max(2, Math.floor(w / 100)); // PERF: Was 60, now 100
-    const spacing = w / waveCount;
-
-    for (let i = 0; i < waveCount; i++) {
-        const wx = x + i * spacing + (t * 20) % spacing;
-        ctx.beginPath();
-        for (let wy = y; wy <= y + h; wy += 30) { // PERF: Was 15, now 30
-            const waveX = wx + Math.sin((wy - y) * 0.03 + t + i) * 8;
-            if (wy === y) ctx.moveTo(waveX, wy);
-            else ctx.lineTo(waveX, wy);
-        }
-        ctx.lineWidth = 3 + Math.sin(i + t) * 1.5;
-        const alpha = Math.max(0.03, 0.15 - (i / waveCount) * 0.12);
-        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-        ctx.stroke();
-    }
-
-    // 5. Shoreline Foam (OPTIMIZED - every 16px instead of 8px)
-    const foamW = 8 + Math.abs(Math.sin(t * 0.5)) * 6;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-
-    // Top edge
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    for (let fx = 0; fx <= w; fx += 16) { // PERF: Was 8, now 16
-        const fy = Math.sin((x + fx) * 0.1 + t * 2) * 3 + Math.sin((x + fx) * 0.05 + t) * 2;
-        ctx.lineTo(x + fx, y + foamW + fy);
-    }
-    ctx.lineTo(x + w, y);
-    ctx.closePath();
-    ctx.fill();
-
-    // Bottom edge
-    ctx.beginPath();
-    ctx.moveTo(x, y + h);
-    for (let fx = 0; fx <= w; fx += 16) { // PERF: Was 8, now 16
-        const fy = Math.sin((x + fx) * 0.1 + t * 2) * 3;
-        ctx.lineTo(x + fx, y + h - foamW + fy);
-    }
-    ctx.lineTo(x + w, y + h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Left edge
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    for (let fy = 0; fy <= h; fy += 16) { // PERF: Was 8, now 16
-        const fx = Math.sin((y + fy) * 0.1 + t * 2) * 3 + Math.abs(Math.sin(t)) * 4;
-        ctx.lineTo(x + foamW + fx, y + fy);
-    }
-    ctx.lineTo(x, y + h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Right edge
-    ctx.beginPath();
-    ctx.moveTo(x + w, y);
-    for (let fy = 0; fy <= h; fy += 16) { // PERF: Was 8, now 16
-        const fx = Math.sin((y + fy) * 0.1 + t * 2) * 3;
-        ctx.lineTo(x + w - foamW - fx, y + fy);
-    }
-    ctx.lineTo(x + w, y + h);
-    ctx.closePath();
-    ctx.fill();
-
-    // 6. Sparkles / Glimmer - OPTIMIZED (fewer sparkles, simpler drawing)
-    if (weather === WeatherType.SUNNY) {
-        const sparkleCount = Math.max(2, Math.floor((w * h) / 15000)); // PERF: Was 8000, now 15000
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-        for (let i = 0; i < sparkleCount; i++) {
-            const rx = (i * 137.5) % w;
-            const ry = (i * 83.3) % h;
-            const phase = (t * 0.3 + i * 0.8) % (Math.PI * 2);
-            const alpha = (Math.sin(phase) + 1) * 0.3;
-            if (alpha > 0.1) {
-                ctx.globalAlpha = alpha;
-                const size = 2 + Math.sin(phase * 0.5);
-                // Simple circle instead of expensive radial gradient
-                ctx.beginPath();
-                ctx.arc(x + rx, y + ry, size, 0, Math.PI * 2);
-                ctx.fill();
-            }
-        }
-        ctx.globalAlpha = 1.0;
-    }
-
-    // 7. Night Reflection (Moon)
-    if (weather === WeatherType.NEON_NIGHT || weather === WeatherType.BLOOD_MOON) {
-        ctx.globalCompositeOperation = 'screen';
-        const moonColor = weather === WeatherType.BLOOD_MOON ? 'rgba(239, 68, 68, 0.08)' : 'rgba(100, 116, 139, 0.08)';
-        ctx.fillStyle = moonColor;
-        ctx.fillRect(x, y, w, h);
-
-        // Reflection strip (centered)
-        const refW = Math.min(80, w / 3);
-        const refX = x + w / 2;
-        const refGrad = ctx.createLinearGradient(refX - refW, 0, refX + refW, 0);
-        refGrad.addColorStop(0, 'rgba(255,255,255,0)');
-        refGrad.addColorStop(0.5, weather === WeatherType.BLOOD_MOON ? 'rgba(239, 68, 68, 0.2)' : 'rgba(203, 213, 225, 0.2)');
-        refGrad.addColorStop(1, 'rgba(255,255,255,0)');
-
-        ctx.fillStyle = refGrad;
-        ctx.fillRect(refX - refW, y, refW * 2, h);
-    }
-
-    ctx.restore();
-};
+export { drawEastSea } from '../src/features/environment/WaterRenderer';
 
 // --- ATMOSPHERIC & FOV SYSTEMS ---
 
@@ -357,772 +238,92 @@ export const drawVoidDash = (ctx: CanvasRenderingContext2D, player: Entity, time
     ctx.restore();
 };
 
-// --- CACHE & HELPERS ---
-const treeCache: Map<string, HTMLCanvasElement> = new Map();
 
-/**
- * Procedural Tree Generation v2.0 (High Fidelity 2.5D)
- */
-const getCachedTree = (palette: any, mapType: MapType, treeType: TreeType = TreeType.OAK): HTMLCanvasElement => {
-    // Unique key including v4 to bust cache
-    const key = `${palette.TREE_LIGHT}-${palette.TREE_DARK}-${palette.TREE_TRUNK}-${mapType}-${treeType}-v4`;
-    if (treeCache.has(key)) return treeCache.get(key)!;
+// =====================================================================
+// [MIGRATED] TREE RENDERING - 已迁移到 src/features/environment/TreeRenderer.ts
+// =====================================================================
+// - getCachedTree
+// - renderDeadTree (原 drawDeadTree)
+// - renderIceCrystal (原 drawIceCrystal)
+// - clearTreeCache
 
-    const canvas = document.createElement('canvas');
-    const size = 200; // Large buffer
-    canvas.width = size; canvas.height = size;
-    const ctx = canvas.getContext('2d')!;
-    const cx = size / 2;
-    const cy = size - 30;
-    const scale = 1.0;
+// [MIGRATED] drawRuinPillar → src/features/environment/DecorRenderer.ts
 
-    // Palette Selection
-    let trunkColor = palette.TREE_TRUNK || '#365314';
-    let leafColor = palette.TREE_LIGHT || '#65a30d';
-    let leafShadow = palette.TREE_DARK || '#1e293b';
-    let leafHighlight = '#a3e635';
+// =====================================================================
+// [MIGRATED] MOUNTAIN - 已迁移到 src/features/environment/MountainRenderer.ts
+// =====================================================================
+export { drawMountain, drawCliff } from '../src/features/environment/MountainRenderer';
 
-    if (treeType === TreeType.GINKGO) {
-        trunkColor = '#57534e'; // Greyer trunk
-        leafColor = '#fbbf24';  // Amber/Gold
-        leafShadow = '#b45309'; // Dark Orange/Brown shadow
-        leafHighlight = '#fcd34d'; // Bright Yellow highlight
-    }
-
-    // --- Helper: Draw Natural Trunk ---
-    const drawNaturalTrunk = (w: number, h: number) => {
-        ctx.fillStyle = trunkColor;
-        ctx.beginPath();
-        const rootSpread = w * 1.5;
-        ctx.moveTo(cx - w * 0.4, cy - h);
-        ctx.quadraticCurveTo(cx - w * 0.5, cy - h * 0.5, cx - rootSpread, cy + 10);
-        ctx.lineTo(cx + rootSpread, cy + 10);
-        ctx.quadraticCurveTo(cx + w * 0.5, cy - h * 0.5, cx + w * 0.4, cy - h);
-        ctx.closePath(); ctx.fill();
-
-        // Bark Texture
-        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(cx - w * 0.3, cy - h * 0.8); ctx.lineTo(cx - w * 0.4, cy + 5); ctx.stroke();
-    };
-
-    // --- Helper: Draw Volumetric Foliage Clump ---
-    const drawFoliageClump = (x: number, y: number, r: number, color: string, shadow: string, highlight: string) => {
-        ctx.save(); ctx.translate(x, y);
-
-        // 1. Shadow Layer (AO)
-        ctx.fillStyle = shadow;
-        ctx.beginPath(); ctx.arc(5, 5, r, 0, Math.PI * 2); ctx.fill();
-
-        // 2. Main Volume with Gradient
-        const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.2, 0, 0, r);
-        grad.addColorStop(0, highlight);
-        grad.addColorStop(0.4, color);
-        grad.addColorStop(1, shadow);
-        ctx.fillStyle = grad;
-
-        ctx.beginPath();
-        const segments = 8; ctx.moveTo(r, 0);
-        for (let i = 0; i <= segments; i++) {
-            const angle = (i / segments) * Math.PI * 2;
-            const wobble = Math.sin(angle * 5) * (r * 0.05);
-            ctx.lineTo(Math.cos(angle) * (r + wobble), Math.sin(angle) * (r + wobble));
-        }
-        ctx.fill();
-
-        // 3. Leaf Texture
-        ctx.fillStyle = highlight;
-        for (let i = 0; i < 6; i++) {
-            const angle = Math.random() * Math.PI * 2;
-            const dist = Math.random() * r * 0.7;
-            ctx.beginPath(); ctx.arc(Math.cos(angle) * dist, Math.sin(angle) * dist, Math.random() * 2 + 1, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
-    };
-
-    // --- RENDER SHADOW ---
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    ctx.beginPath(); ctx.ellipse(cx, cy + 5, 24 * scale, 8 * scale, 0, 0, Math.PI * 2); ctx.fill();
-
-    if (treeType === TreeType.PINE) {
-        drawNaturalTrunk(10, 80);
-        const layers = 6;
-        const baseW = 50; const topW = 10; const startY = cy - 20; const endY = cy - 110;
-        for (let i = 0; i < layers; i++) {
-            const progress = i / layers;
-            const layerY = startY - (startY - endY) * progress;
-            const layerW = baseW - (baseW - topW) * progress;
-            ctx.fillStyle = '#064e3b';
-            ctx.beginPath(); ctx.moveTo(cx, layerY - 15); ctx.lineTo(cx + layerW, layerY + 10); for (let j = 0; j < 5; j++) ctx.lineTo(cx + layerW - j * (layerW * 0.4), layerY + 15 + (j % 2) * 5); ctx.lineTo(cx, layerY + 20); ctx.lineTo(cx - layerW, layerY + 10); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = mapType === MapType.ICE_WORLD ? '#f1f5f9' : '#065f46';
-            ctx.beginPath(); ctx.moveTo(cx, layerY - 20); ctx.lineTo(cx + layerW - 5, layerY + 5); ctx.lineTo(cx + layerW / 2, layerY + 12); ctx.lineTo(cx, layerY + 15); ctx.lineTo(cx - layerW / 2, layerY + 12); ctx.lineTo(cx - layerW + 5, layerY + 5); ctx.closePath(); ctx.fill();
-        }
-    }
-    else if (treeType === TreeType.WILLOW) {
-        drawNaturalTrunk(10, 50);
-        ctx.strokeStyle = leafColor; ctx.lineWidth = 2;
-        for (let i = 0; i < 30; i++) {
-            ctx.beginPath(); ctx.moveTo(cx + (Math.random() - 0.5) * 20, cy - 50); ctx.bezierCurveTo(cx + (Math.random() - 0.5) * 60, cy - 30, cx + (Math.random() - 0.5) * 60, cy + 20, cx + (Math.random() - 0.5) * 10, cy + 30); ctx.stroke();
-        }
-    }
-    else {
-        // OAK & GINKGO
-        drawNaturalTrunk(16, 50);
-        const clumps = [
-            { x: -40, y: -70, r: 35 }, { x: 40, y: -70, r: 35 }, { x: 0, y: -95, r: 40 },
-            { x: -25, y: -50, r: 35 }, { x: 25, y: -50, r: 35 }, { x: 0, y: -65, r: 45 }
-        ];
-        clumps.forEach(c => drawFoliageClump(cx + c.x, cy + c.y, c.r, leafColor, leafShadow, leafHighlight));
-
-        if (mapType === MapType.ICE_WORLD && treeType !== TreeType.GINKGO) {
-            ctx.fillStyle = '#f8fafc';
-            clumps.forEach(c => { ctx.beginPath(); ctx.arc(cx + c.x, cy + c.y - c.r * 0.7, c.r * 0.5, Math.PI, 0); ctx.fill(); });
-        }
-    }
-
-    treeCache.set(key, canvas); return canvas;
-};
-
-// NEW: Draw Dead Tree (Spooky/Frozen)
-const drawDeadTree = (ctx: CanvasRenderingContext2D, t: Entity) => {
-    ctx.save();
-    ctx.translate(t.pos.x, t.pos.y);
-    const scale = t.scale || 1.0;
-    ctx.scale(scale, scale);
-
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    ctx.beginPath(); ctx.ellipse(0, 5, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
-
-    // Trunk
-    ctx.fillStyle = '#292524'; // Very dark stone/wood
-    ctx.beginPath();
-    ctx.moveTo(-4, 0);
-    ctx.lineTo(4, 0);
-    ctx.lineTo(2, -30);
-    ctx.lineTo(-2, -30);
-    ctx.fill();
-
-    // Branches
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#292524';
-    ctx.lineCap = 'round';
-
-    ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-10, -25); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(12, -22); ctx.lineTo(14, -28); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(-6, -38); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(5, -40); ctx.stroke();
-
-    ctx.restore();
-};
-
-// NEW: Draw Ice Crystal (Translucent)
-const drawIceCrystal = (ctx: CanvasRenderingContext2D, t: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(t.pos.x, t.pos.y);
-    const scale = t.scale || 1.0;
-    ctx.scale(scale, scale);
-
-    // Pulse effect
-    const glow = Math.sin(time * 0.05 + t.pos.x) * 5;
-
-    // Shadow
-    ctx.fillStyle = 'rgba(6, 182, 212, 0.1)';
-    ctx.beginPath(); ctx.ellipse(0, 5, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
-
-    // Crystal Shape
-    ctx.fillStyle = 'rgba(165, 243, 252, 0.4)'; // Cyan tint
-    ctx.strokeStyle = '#22d3ee';
-    ctx.lineWidth = 1;
-    ctx.shadowBlur = 10 + glow;
-    ctx.shadowColor = '#67e8f9';
-
-    // Main shard
-    ctx.beginPath();
-    ctx.moveTo(0, -40);
-    ctx.lineTo(10, -10);
-    ctx.lineTo(0, 0);
-    ctx.lineTo(-10, -10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Side shards
-    ctx.fillStyle = 'rgba(207, 250, 254, 0.5)';
-    ctx.beginPath(); ctx.moveTo(-5, -25); ctx.lineTo(-15, -5); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(5, -30); ctx.lineTo(18, -8); ctx.lineTo(5, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-
-    ctx.restore();
-};
-
-// NEW: Draw Ruin Pillar (Ancient Stone)
-const drawRuinPillar = (ctx: CanvasRenderingContext2D, t: Entity) => {
-    ctx.save();
-    ctx.translate(t.pos.x, t.pos.y);
-    const scale = t.scale || 1.0;
-    ctx.scale(scale, scale);
-
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.beginPath(); ctx.ellipse(0, 5, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
-
-    // Pillar Body (Broken)
-    ctx.fillStyle = '#57534e'; // Stone 600
-    ctx.fillRect(-10, -35, 20, 35);
-
-    // Shading
-    ctx.fillStyle = '#44403c'; // Darker side
-    ctx.fillRect(5, -35, 5, 35);
-
-    // Cracks
-    ctx.strokeStyle = '#292524';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-5, -30); ctx.lineTo(0, -25); ctx.lineTo(-2, -20); ctx.stroke();
-
-    // Moss/Frost (Top)
-    ctx.fillStyle = '#e5e7eb'; // Frost
-    ctx.beginPath();
-    ctx.moveTo(-10, -35); ctx.lineTo(10, -35); ctx.lineTo(10, -30);
-    ctx.lineTo(5, -25); ctx.lineTo(0, -30); ctx.lineTo(-5, -28); ctx.lineTo(-10, -30);
-    ctx.fill();
-
-    ctx.restore();
-};
-
-// ================== CONTINUOUS MOUNTAIN RENDERING v2 (Seamless) ==================
-// ================== CONTINUOUS MOUNTAIN RENDERING v3 (Green/Brown Pixel Art) ==================
-export const drawMountain = (ctx: CanvasRenderingContext2D, x: number, y: number, seed: number, palette: any, neighbors?: { n: boolean, s: boolean, e: boolean, w: boolean, ne: boolean, nw: boolean, se: boolean, sw: boolean }) => {
-    // Palette: Green Grass + Brown Cliffs (Pixel Art Style)
-    const C_GRASS_BASE = '#5D9F45'; // Vibrant Green
-    const C_GRASS_LIGHT = '#9CCB5B'; // Sunny Highlights
-    const C_ROCK_BASE = '#634938'; // Medium Brown
-    const C_ROCK_SHADOW = '#3E2D24'; // Dark Brown/Black
-    const C_ROCK_LIGHT = '#8D6F53'; // Light Brown
-
-    const px = Math.floor(x);
-    const py = Math.floor(y);
-
-    // 1. Plateau (Grass Top) V2 - Organic Textures
-    // ---------------------------------------------------------
-    ctx.fillStyle = C_GRASS_BASE;
-    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-
-    // Grass Texture: Tufts/Blades instead of noise
-    // We want a "lush" feel.
-    const numTufts = 8;
-    for (let i = 0; i < numTufts; i++) {
-        const tx = (px + (seed * 17 + i * 13) % (TILE_SIZE - 4));
-        const ty = (py + (seed * 23 + i * 7) % (TILE_SIZE - 4));
-
-        ctx.fillStyle = C_GRASS_LIGHT;
-        // Draw a small "V" or blade shape (2 pixels high)
-        ctx.fillRect(tx, ty, 2, 2);
-        ctx.fillRect(tx + 2, ty - 1, 1, 2); // Varying height
-    }
-
-    // Grass Rim Light (South Edge) - Thicker and brighter for "Majestic" feel
-    if (neighbors && !neighbors.s) {
-        // Main Highlights
-        ctx.fillStyle = C_GRASS_LIGHT;
-        ctx.fillRect(px, py + TILE_SIZE - 3, TILE_SIZE, 3);
-
-        // Edge Pop (Almost white/yellowish for sun hit)
-        ctx.fillStyle = '#C2D686';
-        ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 1);
-    }
-
-    // 2. Cliff Face (South) - The "Height" of the mountain
-    // ---------------------------------------------------------
-    // South Cliff Removed (Moved to drawCliff)
-    /*
+// =====================================================================
+// [MIGRATED] BOSS ALTAR - 已迁移到 src/features/props/AltarRenderer.ts
+// =====================================================================
+export { drawBossAltar } from '../src/features/props/AltarRenderer';
 
 
-        // Base Rock Block
-        ctx.fillStyle = C_ROCK_BASE;
-        ctx.fillRect(px, baseY, TILE_SIZE, cliffHeight);
+// =====================================================================
+// [MIGRATED] CAMPFIRE - 已迁移到 src/features/props/CampfireRenderer.ts
+// =====================================================================
+export { drawCampfire } from '../src/features/props/CampfireRenderer';
 
-        // Columnar Striations (The "Basalt" Look)
-        // Divide width into columns
-        const colWidth = 10;
-        const cols = TILE_SIZE / colWidth; // 48 / 10 = 4.8
+// =====================================================================
+// [MIGRATED] LEVEL ALTAR - 已迁移到 src/features/props/AltarRenderer.ts  
+// =====================================================================
+export { drawLevelAltar } from '../src/features/props/AltarRenderer';
 
-        for (let i = 0; i < cols; i++) {
-            const cx = px + i * colWidth;
-            const colSeed = (seed + i * 13) % 100;
+/*
 
-            // Jitter the top of the column (Grass Overhang)
-            const jitterY = (colSeed % 4) - 2; // -2 to +1
 
-            // Draw Column Body (slightly different brown for variety?)
-            if (colSeed % 3 === 0) ctx.fillStyle = C_ROCK_LIGHT;
-            else ctx.fillStyle = C_ROCK_BASE;
-
-            const h = cliffHeight;
-            ctx.fillRect(cx, baseY + jitterY, colWidth, h - jitterY);
-
-            // Vertical Crack (separator)
-            ctx.fillStyle = C_ROCK_SHADOW;
-            ctx.fillRect(cx + colWidth - 2, baseY, 2, cliffHeight);
-
-            // Horizontal Ledges / Cracks inside column
-            if (colSeed % 2 === 0) {
-                const crackY = baseY + 10 + (colSeed % 20);
-                ctx.fillRect(cx + 2, crackY, colWidth - 4, 2);
-            }
-        }
-
-        // 3. Grass Overhang (Jagged Edge)
-        // ---------------------------------------------------------
-        ctx.fillStyle = C_GRASS_BASE;
-        const overhangCount = TILE_SIZE / 4;
-        for (let i = 0; i < overhangCount; i++) {
-            const ox = px + i * 4;
-            // Random length extending down
-            const len = 2 + ((seed + i * 7) % 4);
-            ctx.fillRect(ox, baseY, 4, len);
-        }
-
-        // 4. Cast Shadow (Base)
-        // ---------------------------------------------------------
-        ctx.fillStyle = 'rgba(0,0,0,0.3)';
-        ctx.fillRect(px, baseY + cliffHeight - 5, TILE_SIZE, 10);
-    */
-
-    // 5. Side Walls (East/West) - For depth
-    // ---------------------------------------------------------
-    if (neighbors) {
-        // West Wall (Left side visible?) -> Usually not visible in top-down 
-        // unless implies height. We'll use shadow to imply it.
-        if (!neighbors.w) {
-            ctx.fillStyle = 'rgba(0,0,0,0.2)'; // Self-shadow on the grass
-            ctx.fillRect(px, py, 4, TILE_SIZE);
-        }
-        // East Wall (Right Side)
-        if (!neighbors.e) {
-            ctx.fillStyle = 'rgba(0,0,0,0.2)';
-            ctx.fillRect(px + TILE_SIZE - 4, py, 4, TILE_SIZE);
-        }
-    }
-};
-
-export const drawCliff = (ctx: CanvasRenderingContext2D, x: number, y: number, seed: number) => {
-    // Palette: Organic Rock Colors V2
-    const C_GRASS_BASE = '#5D9F45';
-    const C_ROCK_BASE = '#634938';
-    const C_ROCK_SHADOW = '#3E2D24'; // Deep cracks
-    const C_ROCK_DARK = '#4E382C';   // Shadow side
-    const C_ROCK_LIGHT = '#8D6F53';  // Highlights
-    const C_ROCK_HIGHLIGHT = '#A68A64'; // Top edge light
-
-    const px = Math.floor(x);
-    const py = Math.floor(y); // This is the TOP of the current tile (where cliff starts covering)
-
-    const cliffHeight = 40; // Cliff covers most of the tile (TileSize=48)
-
-    // 1. Base Fill
+    // Base Rock Block
     ctx.fillStyle = C_ROCK_BASE;
-    ctx.fillRect(px, py, TILE_SIZE, cliffHeight);
+    ctx.fillRect(px, baseY, TILE_SIZE, cliffHeight);
 
-    // 2. Organic Rock Blocks (Noise Pattern)
-    // Grid size for "chunks" of rock
-    const BLOCK_SIZE = 6;
-    const cols = TILE_SIZE / BLOCK_SIZE;
-    const rows = Math.ceil(cliffHeight / BLOCK_SIZE);
+    // Columnar Striations (The "Basalt" Look)
+    // Divide width into columns
+    const colWidth = 10;
+    const cols = TILE_SIZE / colWidth; // 48 / 10 = 4.8
 
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            // Pseudo-random hash for this block
-            const blockSeed = (seed * 11 + c * 7 + r * 13) % 100;
-            const bx = px + c * BLOCK_SIZE;
-            const by = py + r * BLOCK_SIZE;
+    for (let i = 0; i < cols; i++) {
+        const cx = px + i * colWidth;
+        const colSeed = (seed + i * 13) % 100;
 
-            // Clip bottom height
-            const h = Math.min(BLOCK_SIZE, (py + cliffHeight) - by);
-            if (h <= 0) continue;
+        // Jitter the top of the column (Grass Overhang)
+        const jitterY = (colSeed % 4) - 2; // -2 to +1
 
-            if (blockSeed < 20) {
-                // deep crack / shadow
-                ctx.fillStyle = C_ROCK_SHADOW;
-                ctx.fillRect(bx, by, BLOCK_SIZE, h);
-            } else if (blockSeed > 60) {
-                // Protruding Rock Block
-                ctx.fillStyle = C_ROCK_LIGHT;
-                ctx.fillRect(bx, by, BLOCK_SIZE, h);
+        // Draw Column Body (slightly different brown for variety?)
+        if (colSeed % 3 === 0) ctx.fillStyle = C_ROCK_LIGHT;
+        else ctx.fillStyle = C_ROCK_BASE;
 
-                // Highlight on top edge of this block
-                ctx.fillStyle = C_ROCK_HIGHLIGHT;
-                ctx.fillRect(bx, by, BLOCK_SIZE, 2);
+        const h = cliffHeight;
+        ctx.fillRect(cx, baseY + jitterY, colWidth, h - jitterY);
 
-                // Shadow on right/bottom side for depth
-                ctx.fillStyle = C_ROCK_SHADOW;
-                ctx.fillRect(bx + BLOCK_SIZE - 2, by, 2, h); // Right
-                ctx.fillRect(bx, by + h - 2, BLOCK_SIZE, 2); // Bottom
-            } else {
-                // Slight variation of base
-                if (blockSeed % 2 === 0) {
-                    ctx.fillStyle = C_ROCK_DARK;
-                    ctx.fillRect(bx, by, BLOCK_SIZE, h);
-                }
-            }
+        // Vertical Crack (separator)
+        ctx.fillStyle = C_ROCK_SHADOW;
+        ctx.fillRect(cx + colWidth - 2, baseY, 2, cliffHeight);
+
+        // Horizontal Ledges / Cracks inside column
+        if (colSeed % 2 === 0) {
+            const crackY = baseY + 10 + (colSeed % 20);
+            ctx.fillRect(cx + 2, crackY, colWidth - 4, 2);
         }
     }
 
-    // 3. Grass Overhang (Detailed V2)
+    // 3. Grass Overhang (Jagged Edge)
+    // ---------------------------------------------------------
     ctx.fillStyle = C_GRASS_BASE;
-    const overhangCount = TILE_SIZE / 2; // Every 2 pixels
+    const overhangCount = TILE_SIZE / 4;
     for (let i = 0; i < overhangCount; i++) {
-        const ox = px + i * 2;
-        // More organic lengths: 2, 4, 3, 5...
-        const len = 3 + ((seed * 7 + i * 3) % 4);
-        ctx.fillRect(ox, py, 2, len);
-
-        // Random chance for longer vine/grass
-        if ((seed + i) % 10 === 0) {
-            ctx.fillRect(ox, py, 2, len + 3);
-        }
+        const ox = px + i * 4;
+        // Random length extending down
+        const len = 2 + ((seed + i * 7) % 4);
+        ctx.fillRect(ox, baseY, 4, len);
     }
 
-    // 4. Cast Shadow
+    // 4. Cast Shadow (Base)
+    // ---------------------------------------------------------
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(px, py + cliffHeight - 5, TILE_SIZE, 10);
-};
+    ctx.fillRect(px, baseY + cliffHeight - 5, TILE_SIZE, 10);
+*/
 
-
-
-
-export const drawBossAltar = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number, active: boolean, broken: boolean) => {
-    ctx.save();
-    ctx.translate(x, y);
-
-    // Scaling
-    const scale = 1.0;
-    ctx.scale(scale, scale);
-
-    const shake = broken ? (Math.random() - 0.5) * 2 : 0;
-    ctx.translate(shake, shake);
-
-    // 1. Stone Base (Raised Platform)
-    // Shadow
-    ctx.fillStyle = broken ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.4)';
-    ctx.beginPath();
-    ctx.ellipse(0, 30, 60, 20, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Steps (3 layers)
-    for (let i = 0; i < 3; i++) {
-        const w = 70 - i * 10;
-        const h = 40 - i * 6;
-        const yOff = 20 - i * 12;
-
-        // Face
-        ctx.fillStyle = i % 2 === 0 ? (broken ? '#334155' : '#475569') : (broken ? '#1e293b' : '#334155');
-        ctx.beginPath();
-        ctx.ellipse(0, yOff, w, h / 2, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Side (Thickness)
-        ctx.fillStyle = broken ? '#0f172a' : '#1e293b';
-        ctx.fillRect(-w + 5, yOff - 5, (w - 5) * 2, 10);
-    }
-
-    // Top Platform
-    ctx.fillStyle = broken ? '#94a3b8' : '#cbd5e1'; // Darker if broken
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 40, 15, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (broken) {
-        // Cracks on floor
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-10, 0); ctx.lineTo(10, 5); ctx.lineTo(20, -5);
-        ctx.stroke();
-    }
-
-    // 2. Pillars (Red Torii Style)
-    const drawPillar = (px: number, py: number, isBroken: boolean) => {
-        if (isBroken && Math.random() > 0.8) return; // Flickering/missing parts if super broken?
-
-        ctx.fillStyle = broken ? '#7f1d1d' : '#b91c1c'; // Darker red
-        const h = broken ? 30 : 60; // Snapped off
-        ctx.fillRect(px - 4, py - h, 8, h);
-
-        // Gold bands (tarnished)
-        ctx.fillStyle = broken ? '#713f12' : '#facc15';
-        if (!broken) {
-            ctx.fillRect(px - 5, py - 50, 10, 4);
-            ctx.fillRect(px - 5, py - 10, 10, 4);
-        } else {
-            ctx.fillRect(px - 5, py - 10, 10, 4); // Only bottom band remains
-        }
-
-        // Base
-        ctx.fillStyle = '#171717';
-        ctx.beginPath(); ctx.ellipse(px, py, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
-    };
-
-    drawPillar(-25, 5, false);
-    drawPillar(25, 5, false);
-    drawPillar(-25, -20, true); // Back ones might be broken
-    drawPillar(25, -20, true);
-
-    // 3. Roof / Lintel (Simplified Torii top)
-    if (!broken) {
-        ctx.fillStyle = '#991b1b';
-        ctx.beginPath();
-        // Curved roof shape
-        ctx.moveTo(-40, -60);
-        ctx.quadraticCurveTo(0, -70, 40, -60); // Top curve
-        ctx.lineTo(45, -50);
-        ctx.quadraticCurveTo(0, -60, -45, -50);
-        ctx.closePath();
-        ctx.fill();
-        // Gold tips
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(-42, -62, 4, 14);
-        ctx.fillRect(38, -62, 4, 14);
-    } else {
-        // Collapsed Roof Debris
-        ctx.fillStyle = '#7f1d1d';
-        ctx.save();
-        ctx.translate(10, 10);
-        ctx.rotate(0.5);
-        ctx.fillRect(-20, -5, 40, 10);
-        ctx.restore();
-    }
-
-    // 4. Center Artifact (Floating Seal)
-    const hover = broken ? 0 : Math.sin(time * 0.003) * 5;
-    ctx.translate(0, -30 + hover);
-
-    if (broken) {
-        // SHATTERED STATE
-        // Dark Void
-        ctx.fillStyle = '#000';
-        ctx.beginPath(); ctx.ellipse(0, 10, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
-
-        // Smoke
-        const smokeCount = 5;
-        for (let i = 0; i < smokeCount; i++) {
-            const a = time * 0.002 + i;
-            const r = 10 + Math.sin(time * 0.005 + i) * 5;
-            ctx.fillStyle = 'rgba(100, 116, 139, 0.4)';
-            ctx.beginPath();
-            ctx.arc(Math.cos(a) * r, Math.sin(a) * r - 10 - i * 5, 5, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-    } else if (active) {
-        // VULNERABLE STATE: Glowing Red Seal
-        const glow = Math.sin(time * 0.01) * 10 + 20;
-        ctx.shadowBlur = glow;
-        ctx.shadowColor = '#ef4444';
-
-        // Spinning Talismans
-        const numTalismans = 4;
-        for (let i = 0; i < numTalismans; i++) {
-            const angle = time * 0.001 + (i * Math.PI * 2 / numTalismans);
-            const r = 35;
-            const tx = Math.cos(angle) * r;
-            const ty = Math.sin(angle) * (r * 0.3); // Isometric tilt
-
-            ctx.save();
-            ctx.translate(tx, ty);
-            ctx.fillStyle = '#fef2f2'; // Paper
-            ctx.fillRect(-4, -6, 8, 12);
-            ctx.fillStyle = '#ef4444'; // Ink
-            ctx.fillRect(-2, -4, 4, 8);
-            ctx.restore();
-        }
-
-        // Core Orb
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(0, 0, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
-    } else {
-        // LOCKED STATE: Stone/Grey Seal
-        ctx.fillStyle = '#475569';
-        ctx.beginPath();
-        ctx.arc(0, 0, 10, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Chains
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-20, 20); ctx.lineTo(20, -20);
-        ctx.moveTo(20, 20); ctx.lineTo(-20, -20);
-        ctx.stroke();
-
-        // Locked Text hint overhead
-        if (Math.sin(time * 0.005) > 0) {
-            ctx.shadowBlur = 5; ctx.shadowColor = '#fff';
-            ctx.fillStyle = '#fff';
-            ctx.font = '12px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillText("🔒", 0, -20);
-        }
-    }
-
-    // Reset shadow
-    ctx.shadowBlur = 0;
-    ctx.restore();
-};
-
-// =====================================================================
-// [NEW] LEVEL UP ALTAR (Jade/Cyan Style - 2.5D)
-// Interactive altar for player level ups
-// =====================================================================
-export const drawLevelAltar = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number) => {
-    ctx.save();
-    ctx.translate(x, y);
-
-    // Color Palette: Jade/Cyan/White
-    const C_JADE_DARK = '#0d4f4f';
-    const C_JADE_MID = '#0d9488';
-    const C_JADE_LIGHT = '#5eead4';
-    const C_GOLD = '#fcd34d';
-    const C_WHITE = '#f0fdfa';
-    const C_STONE = '#64748b';
-    const C_STONE_DARK = '#334155';
-
-    // 1. Ground Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.beginPath();
-    ctx.ellipse(0, 35, 55, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. Stone Base (3 Stepped Layers)
-    for (let i = 0; i < 3; i++) {
-        const w = 60 - i * 12;
-        const h = 35 - i * 8;
-        const yOff = 25 - i * 15;
-
-        // Top Face (Ellipse)
-        ctx.fillStyle = i === 2 ? C_JADE_MID : (i % 2 === 0 ? C_STONE : C_STONE_DARK);
-        ctx.beginPath();
-        ctx.ellipse(0, yOff, w, h / 2.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Side Face (Thickness) - Only visible layers
-        if (i < 2) {
-            ctx.fillStyle = C_STONE_DARK;
-            ctx.beginPath();
-            ctx.moveTo(-w, yOff);
-            ctx.lineTo(-w, yOff + 10);
-            ctx.lineTo(0, yOff + 18);
-            ctx.lineTo(w, yOff + 10);
-            ctx.lineTo(w, yOff);
-            ctx.ellipse(0, yOff, w, h / 2.5, 0, Math.PI, 0, true);
-            ctx.closePath();
-            ctx.fill();
-        }
-    }
-
-    // 3. Inner Jade Ring (Top Platform)
-    ctx.strokeStyle = C_JADE_LIGHT;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, -5, 28, 10, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Rune Markings (4 glowing symbols)
-    const runeGlow = Math.sin(time * 0.005) * 0.3 + 0.7;
-    ctx.shadowColor = C_JADE_LIGHT;
-    ctx.shadowBlur = 10 * runeGlow;
-    ctx.fillStyle = C_JADE_LIGHT;
-    ctx.font = 'bold 12px serif';
-    ctx.textAlign = 'center';
-    const runes = ['☰', '☵', '☲', '☳'];
-    runes.forEach((r, i) => {
-        const angle = (i * Math.PI / 2) + time * 0.0005;
-        const rx = Math.cos(angle) * 22;
-        const ry = Math.sin(angle) * 8 - 5;
-        ctx.fillText(r, rx, ry + 4);
-    });
-    ctx.shadowBlur = 0;
-
-    // 4. Central Pillar (Jade Column)
-    const pillarH = 50;
-    // Pillar Body
-    ctx.fillStyle = C_JADE_DARK;
-    ctx.fillRect(-8, -pillarH - 5, 16, pillarH);
-    // Pillar Highlight (Left Edge)
-    ctx.fillStyle = C_JADE_MID;
-    ctx.fillRect(-8, -pillarH - 5, 4, pillarH);
-    // Pillar Rim Light (Top)
-    ctx.fillStyle = C_JADE_LIGHT;
-    ctx.fillRect(-8, -pillarH - 5, 16, 3);
-    // Pillar Base Ring
-    ctx.fillStyle = C_JADE_MID;
-    ctx.beginPath();
-    ctx.ellipse(0, -5, 12, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 5. Floating Crystal (Levitating Gem)
-    const hover = Math.sin(time * 0.003) * 6;
-    const crystalY = -pillarH - 25 + hover;
-
-    // Crystal Glow Aura
-    const glowPulse = Math.sin(time * 0.008) * 10 + 15;
-    ctx.shadowColor = '#22d3ee';
-    ctx.shadowBlur = glowPulse;
-
-    // Crystal Body (Diamond Shape)
-    ctx.fillStyle = C_JADE_LIGHT;
-    ctx.beginPath();
-    ctx.moveTo(0, crystalY - 15); // Top
-    ctx.lineTo(10, crystalY);      // Right
-    ctx.lineTo(0, crystalY + 12);  // Bottom
-    ctx.lineTo(-10, crystalY);     // Left
-    ctx.closePath();
-    ctx.fill();
-
-    // Crystal Inner Highlight
-    ctx.fillStyle = C_WHITE;
-    ctx.beginPath();
-    ctx.moveTo(0, crystalY - 10);
-    ctx.lineTo(5, crystalY - 2);
-    ctx.lineTo(0, crystalY + 5);
-    ctx.lineTo(-3, crystalY - 2);
-    ctx.closePath();
-    ctx.fill();
-
-    // 6. Orbiting Particles (Spirit Energy)
-    const numOrbs = 4;
-    for (let i = 0; i < numOrbs; i++) {
-        const angle = time * 0.002 + (i * Math.PI * 2 / numOrbs);
-        const orbR = 25;
-        const ox = Math.cos(angle) * orbR;
-        const oy = Math.sin(angle) * (orbR * 0.4) + crystalY; // Isometric tilt
-
-        ctx.fillStyle = `rgba(94, 234, 212, ${0.6 + Math.sin(time * 0.01 + i) * 0.3})`;
-        ctx.beginPath();
-        ctx.arc(ox, oy, 3, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    // 7. Light Rays (Upward)
-    ctx.globalCompositeOperation = 'lighter';
-    const rayAlpha = 0.1 + Math.sin(time * 0.004) * 0.05;
-    ctx.fillStyle = `rgba(94, 234, 212, ${rayAlpha})`;
-    ctx.beginPath();
-    ctx.moveTo(-5, crystalY - 15);
-    ctx.lineTo(-12, crystalY - 80);
-    ctx.lineTo(12, crystalY - 80);
-    ctx.lineTo(5, crystalY - 15);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-
-    ctx.shadowBlur = 0;
-    ctx.restore();
-};
 
 const drawDock = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
     ctx.save();
@@ -1142,54 +343,7 @@ const drawDock = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
     ctx.restore();
 };
 
-const drawBoatSprite = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
-    ctx.save();
-    const rotation = entity.rotation || 0;
-    ctx.rotate(rotation);
-
-    if (entity.isSpecial) {
-        // Realm Ferry Visuals
-        const pulse = Math.sin(time * 0.1) * 5 + 10;
-        ctx.shadowBlur = pulse;
-        ctx.shadowColor = '#3b82f6';
-
-        r(ctx, '#450a0a', -28, -12, 56, 24);
-        r(ctx, '#7f1d1d', -28, -22, 56, 10);
-
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(-28, -24, 56, 2);
-        ctx.fillRect(-28, 12, 56, 2);
-
-        r(ctx, '#e2e8f0', -5, -50, 10, 35);
-        r(ctx, '#1e293b', 0, -50, 2, 35);
-
-        ctx.fillStyle = '#facc15';
-        ctx.beginPath();
-        ctx.moveTo(28, -12);
-        ctx.lineTo(45, 0);
-        ctx.lineTo(28, 12);
-        ctx.fill();
-
-        ctx.fillStyle = '#3b82f6';
-        ctx.beginPath(); ctx.arc(32, -5, 2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(32, 5, 2, 0, Math.PI * 2); ctx.fill();
-
-        ctx.shadowBlur = 0;
-    } else {
-        // Standard Boat
-        r(ctx, '#3f2c22', -25, -10, 50, 20);
-        r(ctx, '#8b4513', -25, -20, 50, 10);
-        r(ctx, '#fff', -5, -45, 10, 30);
-        r(ctx, '#5d4037', 0, -45, 2, 30);
-        ctx.fillStyle = '#8b4513';
-        ctx.beginPath();
-        ctx.moveTo(25, -10);
-        ctx.lineTo(35, 0);
-        ctx.lineTo(25, 10);
-        ctx.fill();
-    }
-    ctx.restore();
-};
+// [MIGRATED] drawBoatSprite → src/features/props/VehicleRenderer.ts
 
 export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: number, tile: TileType, seed: number, decoration: Decoration | undefined, palette: any, time: number, puddles: { x: number, y: number, w: number, h: number }[], weather: WeatherType, renderBase: boolean = true, neighbors?: { n: boolean, s: boolean, e: boolean, w: boolean, ne: boolean, nw: boolean, se: boolean, sw: boolean }, assets?: { tree1: HTMLImageElement, bush1: HTMLImageElement }, renderDecor: boolean = true, northMountainSeed?: number) => {
     ctx.save();
@@ -1349,7 +503,7 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
             // Base ground for mountain (Grass underneath)
             ctx.fillStyle = palette.GRASS_DARK || '#14532d';
             ctx.fillRect(px, py, TILE_SIZE + 1, TILE_SIZE + 1); // Fill gaps
-            drawMountain(ctx, px, py, seed, palette, neighbors);
+            _drawMountain(ctx, px, py, seed, palette, neighbors);
         } else if (tile === TileType.GRASS || tile === TileType.SNOW || tile === TileType.SAND) {
             let baseColor = (tile === TileType.GRASS) ? (palette.GRASS_BASE || '#166534') : (tile === TileType.SNOW ? (palette.SNOW_BASE || '#f1f5f9') : (palette.SAND_BASE || '#d6d3d1'));
 
@@ -1360,7 +514,7 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
 
                 // Draw Cliff from North Mountain if present (Overdraws ground)
                 if (northMountainSeed !== undefined) {
-                    drawCliff(ctx, px, py, northMountainSeed);
+                    _drawCliff(ctx, px, py, northMountainSeed);
                 }
             }
 
@@ -1392,7 +546,7 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
             if (decoration && decoration.type && renderDecor) {
                 const dx = px + decoration.x; const dy = py + decoration.y;
                 if (decoration.type === DecorationType.BOSS_ALTAR) {
-                    drawBossAltar(ctx, dx, dy, time, !!decoration.active, false);
+                    _drawBossAltar(ctx, dx, dy, time, !!decoration.active, false);
                 } else if (decoration.type === DecorationType.DOCK) {
                     drawDock(ctx, dx, dy);
                 } else if (decoration.type === DecorationType.GRASS_TUFT) {
@@ -1547,7 +701,7 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
             if (decoration && decoration.type) {
                 const dx = px + decoration.x; const dy = py + decoration.y;
                 if (decoration.type === DecorationType.BOSS_ALTAR) {
-                    drawBossAltar(ctx, dx, dy, time, !!decoration.active, false);
+                    _drawBossAltar(ctx, dx, dy, time, !!decoration.active, false);
                 }
                 else if (decoration.type === DecorationType.DOCK) {
                     drawDock(ctx, dx, dy);
@@ -1564,107 +718,24 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
     ctx.restore();
 };
 
-const drawCorruptedHeart = (ctx: CanvasRenderingContext2D, t: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(t.pos.x, t.pos.y);
-
-    // ENHANCED: Larger base scale (2x) + heartbeat animation
-    const baseScale = 2.0; // Enlarged from 1.0
-    const scale = (t.scale || 1.0) * baseScale * (1 + Math.sin(time * 0.005) * 0.15);
-    ctx.scale(scale, scale);
-
-    // ENHANCED: Multi-layer glow effect
-    // Layer 1: Outer aura (large, soft)
-    ctx.shadowBlur = 50 + Math.sin(time * 0.008) * 20;
-    ctx.shadowColor = '#ef4444';
-
-    // Draw outer glow ring
-    const ringPulse = 1 + Math.sin(time * 0.01) * 0.2;
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, -8, 35 * ringPulse, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Layer 2: Inner ring (brighter)
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -8, 25 * ringPulse, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Heart Shape (main body - deep red)
-    ctx.shadowBlur = 30 + Math.sin(time * 0.01) * 15;
-    ctx.shadowColor = '#dc2626';
-    ctx.fillStyle = '#7f1d1d';
-    ctx.beginPath();
-    ctx.moveTo(0, 10);
-    ctx.bezierCurveTo(15, 10, 25, -15, 0, -25);
-    ctx.bezierCurveTo(-25, -15, -15, 10, 0, 10);
-    ctx.fill();
-
-    // Pulse Inner (breathing glow)
-    const pulse = Math.abs(Math.sin(time * 0.005));
-    ctx.fillStyle = `rgba(239, 68, 68, ${pulse * 0.6})`;
-    ctx.fill();
-
-    // ENHANCED: Core bright spot
-    ctx.shadowBlur = 15;
-    ctx.shadowColor = '#fca5a5';
-    ctx.fillStyle = `rgba(252, 165, 165, ${0.3 + pulse * 0.4})`;
-    ctx.beginPath();
-    ctx.arc(0, -8, 8, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Veins / Cracks
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = '#991b1b';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -20); ctx.quadraticCurveTo(5, -10, 10, -5);
-    ctx.moveTo(0, -15); ctx.quadraticCurveTo(-5, -5, -8, 0);
-    ctx.stroke();
-
-    // Critical State Visuals (activated/disturbed)
-    if (t.bossTriggerState && t.bossTriggerState !== BossTriggerState.IDLE) {
-        // Enhanced warning effect
-        ctx.shadowBlur = 25;
-        ctx.shadowColor = '#facc15';
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, 10);
-        ctx.bezierCurveTo(15, 10, 25, -15, 0, -25);
-        ctx.bezierCurveTo(-25, -15, -15, 10, 0, 10);
-        ctx.stroke();
-
-        // Shake effect
-        if (Math.random() > 0.7) {
-            const jx = (Math.random() - 0.5) * 8;
-            const jy = (Math.random() - 0.5) * 8;
-            ctx.translate(jx, jy);
-        }
-    }
-
-    ctx.restore();
-};
+// [MIGRATED] drawCorruptedHeart → src/features/environment/DecorRenderer.ts
 
 export const drawDetailedTree = (ctx: CanvasRenderingContext2D, t: Entity, palette: any, time: number, mapType: MapType, assets?: { tree1: HTMLImageElement, bush1: HTMLImageElement }) => {
     // --- SPECIAL SNOW MAP OBJECTS ---
     if (t.subtype === DecorationType.ICE_CRYSTAL) {
-        drawIceCrystal(ctx, t, time);
+        _renderIceCrystal(ctx, t.pos, time, t.scale);
         return;
     }
     if (t.subtype === DecorationType.RUIN_PILLAR) {
-        drawRuinPillar(ctx, t);
+        _renderRuinPillar(ctx, t.pos, t.scale);
         return;
     }
     if (t.subtype === DecorationType.DEAD_TREE) {
-        drawDeadTree(ctx, t);
+        _renderDeadTree(ctx, t.pos, t.scale);
         return;
     }
     if (t.subtype === DecorationType.CORRUPTED_HEART) {
-        drawCorruptedHeart(ctx, t, time);
+        _renderCorruptedHeart(ctx, t, time);
         return;
     }
 
@@ -1722,7 +793,7 @@ export const drawDetailedTree = (ctx: CanvasRenderingContext2D, t: Entity, palet
     }
 
     // Default Tree (Fallback to Procedural)
-    const cachedCanvas = getCachedTree(palette, mapType, t.treeType); // Uses new TreeType logic
+    const cachedCanvas = _getCachedTree(palette, mapType, t.treeType); // Uses new TreeType logic
 
     // Wind Effect Calculation: Slower, more natural sway
     const windForce = Math.sin(time * 0.003 + t.pos.x * 0.01) * 0.1 + Math.sin(time * 0.01) * 0.05;
@@ -1740,289 +811,41 @@ export const drawDetailedTree = (ctx: CanvasRenderingContext2D, t: Entity, palet
     ctx.restore();
 };
 
-export const drawShrine = (ctx: CanvasRenderingContext2D, s: Entity, time: number) => {
-    ctx.save(); ctx.translate(s.pos.x, s.pos.y);
-    const glow = Math.sin(time * 0.1) * 5; ctx.shadowBlur = 15 + glow; ctx.shadowColor = s.color;
-    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(0, 10, 25, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-    ctx.fillStyle = '#334155'; ctx.fillRect(-10, -30, 20, 40);
-    ctx.fillStyle = s.color; const hover = Math.sin(time * 0.05) * 4; ctx.translate(0, hover);
-    if (s.shrineType === ShrineType.LEGENDARY) {
-        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(0, -50); ctx.lineTo(15, -20); ctx.lineTo(-15, -20); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -35, 5, 0, Math.PI * 2); ctx.fill();
-    }
-    else if (s.shrineType === ShrineType.BLOOD) { ctx.beginPath(); ctx.moveTo(0, -50); ctx.lineTo(10, -40); ctx.lineTo(0, -30); ctx.lineTo(-10, -40); ctx.fill(); }
-    else if (s.shrineType === ShrineType.HEAL) { ctx.fillRect(-4, -50, 8, 20); ctx.fillRect(-10, -44, 20, 8); }
-    else if (s.shrineType === ShrineType.COOLDOWN) { ctx.beginPath(); ctx.moveTo(0, -50); ctx.lineTo(8, -35); ctx.lineTo(0, -20); ctx.lineTo(-8, -35); ctx.fill(); }
-    else { ctx.beginPath(); ctx.arc(0, -40, 8, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -40, 12, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.restore();
-};
+// [MIGRATED] drawShrine → src/features/props/ShrineRenderer.ts
+export { drawShrine } from '../src/features/props/ShrineRenderer';
 
-export const drawElectroBlast = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { const maxDur = 25; const progress = 1 - (p.duration! / maxDur); ctx.save(); ctx.translate(p.pos.x, p.pos.y); const r = Math.min(250, p.radius + (progress * 80)); ctx.lineWidth = 4 * (1 - progress); ctx.strokeStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2 * (1 - progress); ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, Math.PI * 2); ctx.stroke(); if (progress < 0.3) { ctx.fillStyle = '#bae6fd'; ctx.globalAlpha = 0.8 * (1 - progress * 3); ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill(); } ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 2; ctx.globalAlpha = 1.0 - progress; const arcs = 6; for (let i = 0; i < arcs; i++) { const angle = (i / arcs) * Math.PI * 2 + time * 0.5; ctx.beginPath(); ctx.moveTo(0, 0); const midX = Math.cos(angle) * r * 0.5 + (Math.random() - 0.5) * 10; const midY = Math.sin(angle) * r * 0.5 + (Math.random() - 0.5) * 10; const endX = Math.cos(angle) * r; const endY = Math.sin(angle) * r; ctx.lineTo(midX, midY); ctx.lineTo(endX, endY); ctx.stroke(); } ctx.restore(); };
-export const drawTeslaDetonation = (ctx: CanvasRenderingContext2D, p: Entity) => { const maxDur = 30; const progress = 1 - (p.duration! / maxDur); ctx.save(); ctx.translate(p.pos.x, p.pos.y); const r = Math.min(300, p.radius + (progress * 150)); ctx.globalAlpha = 1 - progress; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 10 * (1 - progress); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; const sparks = 12; for (let i = 0; i < sparks; i++) { const angle = (i / sparks) * Math.PI * 2 + Math.random(); const dist = r * 0.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(angle) * dist, Math.sin(angle) * dist); ctx.stroke(); } ctx.restore(); };
-export const drawDetailedBullet = (ctx: CanvasRenderingContext2D, p: Entity) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); const angle = Math.atan2(p.velocity.y, p.velocity.x); ctx.rotate(angle); const casingColor = '#facc15'; const rimColor = '#854d0e'; const warheadColor = '#cbd5e1'; const highlight = 'rgba(255,255,255,0.7)'; const glowColor = p.color; ctx.shadowBlur = 10; ctx.shadowColor = glowColor; ctx.fillStyle = casingColor; ctx.fillRect(-6, -3, 8, 6); ctx.fillStyle = rimColor; ctx.fillRect(-8, -3, 2, 6); ctx.fillStyle = warheadColor; ctx.beginPath(); ctx.moveTo(2, -3); ctx.lineTo(6, -2); ctx.lineTo(8, 0); ctx.lineTo(6, 2); ctx.lineTo(2, 3); ctx.fill(); ctx.fillStyle = highlight; ctx.fillRect(-6, -1, 10, 1); ctx.shadowBlur = 0; ctx.restore(); };
-export const drawElectroLasso = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { const t = time; ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.fillStyle = '#0ea5e9'; ctx.shadowBlur = 20; ctx.shadowColor = '#0ea5e9'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.rotate(t * 0.5); ctx.fillStyle = '#facc15'; ctx.fillRect(-4, -15, 8, 30); ctx.fillRect(-15, -4, 30, 8); ctx.restore(); };
-export const drawMagneticField = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    const r = p.radius;
-    const pulse = 0.5 + Math.sin(time * 0.2) * 0.2;
 
-    // Radial gradient background
-    const grad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r);
-    grad.addColorStop(0, 'rgba(34, 211, 238, 0)');
-    grad.addColorStop(0.7, `rgba(6, 182, 212, ${0.1 + pulse * 0.1})`);
-    grad.addColorStop(1, `rgba(250, 204, 21, ${0.3 + pulse * 0.2})`);
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
+// [MIGRATED] Gunner Skills → src/features/characters/gunner/GunnerSkillRenderer.ts
+export { drawElectroBlast, drawTeslaDetonation, drawDetailedBullet, drawElectroLasso } from '../src/features/characters/gunner/GunnerSkillRenderer';
+// [MIGRATED] drawMagneticField → src/features/effects/WeatherEffectRenderer.ts (共享天气效果)
+export { drawMagneticField } from '../src/features/effects/WeatherEffectRenderer';
+// [MIGRATED] More Gunner Skills
+export { drawTNTBarrel, drawHighNoonTarget, drawHighNoonImpact, drawMuzzleFlash } from '../src/features/characters/gunner/GunnerSkillRenderer';
+// [MIGRATED] Swordsman Skills → src/features/characters/swordsman/SwordsmanSkillRenderer.ts
+export { drawVoidSlash, drawInkSlash, drawInkCyclone, drawWindDragon } from '../src/features/characters/swordsman/SwordsmanSkillRenderer';
 
-    // Rotating dashed outer ring
-    ctx.save();
-    ctx.rotate(time * 0.05);
-    ctx.shadowBlur = 15;
-    ctx.shadowColor = '#22d3ee';
-    ctx.strokeStyle = '#0891b2';
-    ctx.lineWidth = 6;
-    ctx.setLineDash([15, 10]);
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Counter-rotating inner ring
-    ctx.rotate(time * -0.15);
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([5, 8]);
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 4, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Electric arcs
-    const segments = 5;
-    ctx.strokeStyle = 'rgba(165, 243, 252, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([]);
-    ctx.shadowBlur = 5;
-    ctx.shadowColor = '#67e8f9';
-    for (let i = 0; i < segments; i++) {
-        const angle = (time * 0.1) + (i / segments) * Math.PI * 2;
-        const startX = Math.cos(angle) * r;
-        const startY = Math.sin(angle) * r;
-        const jitterX = (Math.random() - 0.5) * 30;
-        const jitterY = (Math.random() - 0.5) * 30;
-        ctx.beginPath();
-        ctx.moveTo(startX, startY);
-        const midX = (startX + jitterX) / 2 + (Math.random() - 0.5) * 20;
-        const midY = (startY + jitterY) / 2 + (Math.random() - 0.5) * 20;
-        ctx.lineTo(midX, midY);
-        ctx.lineTo(jitterX, jitterY);
-        ctx.stroke();
-    }
-
-    // Pulsing center core
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.beginPath();
-    ctx.arc(0, 0, 10 + Math.random() * 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-};
-export const drawTNTBarrel = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); const distTraveled = Math.hypot(p.velocity.x, p.velocity.y) * time; ctx.rotate(distTraveled * 0.05); ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(16, 0); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, 16); ctx.stroke(); ctx.translate(0, -16); ctx.fillStyle = '#ef4444'; if (Math.random() > 0.5) ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore(); };
-export const drawHighNoonTarget = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y - p.radius - 20); const scale = 1.0 + Math.sin(time * 0.2) * 0.2; ctx.scale(scale, scale); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(-4, 2); ctx.moveTo(4, -2); ctx.lineTo(4, 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, -5); ctx.moveTo(0, 5); ctx.lineTo(0, 15); ctx.moveTo(-15, 0); ctx.lineTo(-5, 0); ctx.moveTo(5, 0); ctx.lineTo(15, 0); ctx.stroke(); ctx.restore(); };
-export const drawHighNoonImpact = (ctx: CanvasRenderingContext2D, p: Entity) => { const maxDur = 10; const progress = 1 - (p.duration! / maxDur); ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.fillStyle = '#facc15'; ctx.globalAlpha = Math.max(0, 1 - progress * 1.5); ctx.beginPath(); ctx.arc(0, 0, 60 * progress, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = Math.max(0, 1 - progress); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; const cracks = 8; for (let i = 0; i < cracks; i++) { const angle = (i / cracks) * Math.PI * 2; const dist = 30 + progress * 20; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(angle) * dist * 0.5 + (Math.random() - 0.5) * 10, Math.sin(angle) * dist * 0.5 + (Math.random() - 0.5) * 10); ctx.lineTo(Math.cos(angle) * dist, Math.sin(angle) * dist); ctx.stroke(); } ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4 * (1 - progress); ctx.beginPath(); ctx.arc(0, 0, 40 + progress * 40, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-export const drawMuzzleFlash = (ctx: CanvasRenderingContext2D, p: Entity) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); const size = p.radius; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, size * 0.4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#facc15'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(0, 0, size * 0.7, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.globalAlpha = 0.6; const spikes = 5; ctx.beginPath(); for (let i = 0; i < spikes * 2; i++) { const a = (i / (spikes * 2)) * Math.PI * 2; const r = (i % 2 === 0) ? size : size * 0.5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore(); };
-export const drawVoidSlash = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    const maxDur = 15; // Synced with duration in combatSystem
-    const progress = 1 - (p.duration! / maxDur);
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    ctx.rotate(p.rotation || 0);
-
-    const w = p.radius * (1 + progress);
-
-    // Simplified Trails
-    ctx.fillStyle = 'rgba(124, 58, 237, 0.3)';
-    for (let i = 0; i < 3; i++) {
-        const offset = -i * 10 * progress;
-        const spread = ((i * 17) % 20 - 10) * progress;
-        ctx.fillRect(-20 + offset, spread - 2, 40, 4);
-    }
-
-    // Main Slash - Replaced shadowBlur with bright stroke
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(-10, -w / 2);
-    ctx.quadraticCurveTo(20, 0, -10, w / 2);
-    ctx.quadraticCurveTo(40, 0, -10, -w / 2);
-    ctx.fill();
-
-    ctx.strokeStyle = '#d8b4fe';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.restore();
-};
-export const drawInkSlash = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { const maxDur = 25; const progress = 1 - (p.duration! / maxDur); ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(p.rotation || 0); const r = p.radius * (0.8 + progress * 0.2); ctx.fillStyle = '#000000'; ctx.beginPath(); const points = 30; for (let i = 0; i <= points; i++) { const a = (i / points) * Math.PI * 2; const offset = Math.sin(a * 10 + time * 0.5) * 10; ctx.lineTo(Math.cos(a) * (r + offset), Math.sin(a) * (r + offset)); } ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * (1 - progress); ctx.beginPath(); ctx.moveTo(-r * 1.2, 0); ctx.lineTo(r * 1.2, 0); ctx.stroke(); ctx.fillStyle = '#1e293b'; for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2; const d = r + Math.random() * 30; const s = 4 + Math.random() * 6; ctx.fillRect(Math.cos(a) * d, Math.sin(a) * d, s, s); } ctx.restore(); };
+// [MIGRATED above]
 export const drawElementalSword = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(p.rotation || 0); const length = 40; const width = 8; const element = p.element || 'METAL'; const drawHandle = (color: string, guardColor: string, gripColor: string) => { ctx.fillStyle = guardColor; ctx.beginPath(); ctx.moveTo(-width, 0); ctx.lineTo(width, 0); ctx.lineTo(0, 4); ctx.fill(); ctx.fillStyle = color; ctx.fillRect(-2, 2, 4, 12); ctx.fillStyle = gripColor; ctx.fillRect(-2, 5, 4, 1); ctx.fillRect(-2, 9, 4, 1); ctx.fillStyle = guardColor; ctx.beginPath(); ctx.arc(0, 14, 3, 0, Math.PI * 2); ctx.fill(); }; if (element === 'METAL') { ctx.shadowBlur = 10; ctx.shadowColor = '#facc15'; drawHandle('#e2e8f0', '#facc15', '#94a3b8'); const grad = ctx.createLinearGradient(0, -length, 0, 0); grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, '#e2e8f0'); grad.addColorStop(1, '#94a3b8'); ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(0, -length); ctx.lineTo(width, 0); ctx.lineTo(0, 5); ctx.lineTo(-width, 0); ctx.fill(); ctx.fillStyle = '#facc15'; ctx.fillRect(-1, -length * 0.8, 2, length * 0.8); if (Math.floor(time * 0.2) % 10 === 0) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -length * 0.8, 3, 0, Math.PI * 2); ctx.fill(); } } else if (element === 'WOOD') { ctx.shadowBlur = 5; ctx.shadowColor = '#22c55e'; ctx.fillStyle = '#78350f'; ctx.fillRect(-2, 0, 4, 14); ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.ellipse(-5, 2, 4, 8, Math.PI / 4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(5, 2, 4, 8, -Math.PI / 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#15803d'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(width, -10, 0, -length); ctx.quadraticCurveTo(-width, -10, 0, 0); ctx.stroke(); ctx.fillStyle = '#4ade80'; ctx.fill(); ctx.fillStyle = '#facc15'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(width, -10 - i * 10); ctx.lineTo(width + 4, -10 - i * 10 - 2); ctx.lineTo(width, -10 - i * 10 - 4); ctx.fill(); } ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.ellipse(0, -length / 2, 4, 8, Math.PI / 4, 0, Math.PI * 2); ctx.fill(); } else if (element === 'WATER') { ctx.shadowBlur = 8; ctx.shadowColor = '#38bdf8'; drawHandle('#0c4a6e', '#38bdf8', '#0ea5e9'); ctx.fillStyle = 'rgba(56, 189, 248, 0.8)'; ctx.beginPath(); ctx.moveTo(0, -length); for (let y = -length; y < 0; y += 5) { const wave = Math.sin(y * 0.3 + time * 0.2) * 3; ctx.lineTo(width + wave, y); } ctx.lineTo(0, 5); for (let y = 0; y > -length; y -= 5) { const wave = Math.sin(y * 0.3 + time * 0.2) * 3; ctx.lineTo(-width + wave, y); } ctx.fill(); ctx.fillStyle = '#fff'; if (Math.random() > 0.8) { ctx.beginPath(); ctx.arc((Math.random() - 0.5) * 10, -length / 2 + (Math.random() - 0.5) * 20, 2, 0, Math.PI * 2); ctx.fill(); } } else if (element === 'FIRE') { ctx.shadowBlur = 15; ctx.shadowColor = '#ef4444'; drawHandle('#1c1917', '#7f1d1d', '#b91c1c'); ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(0, -length); ctx.lineTo(width * 1.5, 0); ctx.lineTo(0, 5); ctx.lineTo(-width * 1.5, 0); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.beginPath(); const flick = Math.sin(time * 0.5) * 2; ctx.moveTo(0, -length - 5 + flick); ctx.lineTo(width, -length / 2); ctx.lineTo(width + flick, 0); ctx.lineTo(0, 5); ctx.lineTo(-width - flick, 0); ctx.lineTo(-width, -length / 2); ctx.fill(); ctx.fillStyle = '#fef08a'; ctx.fillRect(-2, -length / 2, 4, length / 2); } else if (element === 'EARTH') { ctx.shadowBlur = 5; ctx.shadowColor = '#000'; drawHandle('#78350f', '#92400e', '#573010'); ctx.fillStyle = '#78350f'; ctx.fillRect(-width, -length, width * 2, length); ctx.fillStyle = '#b45309'; ctx.fillRect(-width + 2, -length + 2, width * 2 - 4, length - 4); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-width + 4, -length + 10); ctx.lineTo(0, -length + 20); ctx.lineTo(-2, -length + 25); ctx.stroke(); } ctx.restore(); };
-export const drawWindDragon = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { if (!p.trail) p.trail = []; p.trail.unshift({ x: p.pos.x, y: p.pos.y }); if (p.trail.length > 30) p.trail.pop(); ctx.save(); ctx.strokeStyle = '#4ade80'; ctx.lineWidth = p.radius; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; if (p.trail.length > 2) { ctx.beginPath(); ctx.moveTo(p.trail[0].x, p.trail[0].y); for (let i = 1; i < p.trail.length; i++) { const point = p.trail[i]; const size = p.radius * (1 - i / p.trail.length); ctx.lineWidth = size; ctx.lineTo(point.x, point.y); if (i % 3 === 0) { ctx.save(); ctx.translate(point.x, point.y); ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'; ctx.beginPath(); ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } } ctx.shadowBlur = 15; ctx.shadowColor = '#22c55e'; ctx.stroke(); ctx.shadowBlur = 0; } ctx.translate(p.pos.x, p.pos.y); const angle = Math.atan2(p.velocity.y, p.velocity.x); ctx.rotate(angle); ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-10, -15); ctx.lineTo(-5, 0); ctx.lineTo(-10, 15); ctx.fill(); ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(-5, -5, 3, 0, Math.PI * 2); ctx.arc(5, 5, 2, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#ecfccb'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, 5); ctx.quadraticCurveTo(20, 10, 5, 20); ctx.moveTo(10, -5); ctx.quadraticCurveTo(20, -10, 5, -20); ctx.stroke(); ctx.restore(); };
+// [MIGRATED above]
 export const drawSlash = (ctx: CanvasRenderingContext2D, p: Entity, isProjectile: boolean = false) => { const maxDur = p.maxDuration || 15; const isBlood = p.color === '#ef4444'; ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(p.rotation || 0); if (isProjectile) { const r = p.radius || 60; const arcLength = Math.PI / 3; const steps = 30; ctx.fillStyle = isBlood ? '#fca5a5' : '#fff'; for (let i = 0; i < steps; i++) { const angle = -arcLength / 2 + (i / steps) * arcLength; const x = Math.cos(angle) * r; const y = Math.sin(angle) * r; ctx.fillRect(x, y, 4, 6); } ctx.fillStyle = isBlood ? '#7f1d1d' : '#000'; for (let j = 0; j < 3; j++) { const layerR = r - (j * 5 + 5); for (let i = 0; i < steps; i++) { if (Math.random() > 0.8) continue; const angle = -arcLength / 2 + (i / steps) * arcLength; const x = Math.cos(angle) * layerR; const y = Math.sin(angle) * layerR; const size = 4 + Math.random() * 4; ctx.fillRect(x - size / 2, y - size / 2, size, size); } } if (Math.random() > 0.3) { const angle = -arcLength / 2 + Math.random() * arcLength; const dist = r - Math.random() * 30; const size = 2 + Math.random() * 3; ctx.fillStyle = isBlood ? '#ef4444' : (Math.random() > 0.6 ? '#000' : 'rgba(0,0,0,0.5)'); ctx.fillRect(Math.cos(angle) * dist - 10 - Math.random() * 40, Math.sin(angle) * dist, size, size); } } else { if (p.alpha) ctx.globalAlpha = p.alpha; const progress = 1 - (p.duration! / maxDur); const swingProgress = 1 - Math.pow(1 - progress, 3); const totalArc = Math.PI / 2; const startAngle = -totalArc / 2; const endAngle = totalArc / 2; const currentEndAngle = startAngle + (endAngle - startAngle) * swingProgress; const r = p.radius; const drawKatana = (angle: number, alpha: number, type: 'SHADOW' | 'NORMAL' | 'GHOST') => { ctx.save(); ctx.rotate(angle); ctx.globalAlpha = alpha; const handleOffset = 10; const hiltLen = 20; const guardPos = handleOffset + hiltLen; const bladeLen = r - guardPos - 15; if (type === 'SHADOW') { ctx.fillStyle = isBlood ? 'rgba(50, 0, 0, 0.8)' : 'rgba(0, 0, 0, 0.8)'; ctx.fillRect(guardPos + 2, -2, bladeLen, 6); ctx.fillRect(handleOffset, -3, hiltLen, 6); } else if (type === 'GHOST') { const grad = ctx.createLinearGradient(guardPos, 0, guardPos + bladeLen, 0); if (isBlood) { grad.addColorStop(0, 'rgba(239, 68, 68, 0)'); grad.addColorStop(0.1, 'rgba(239, 68, 68, 0.3)'); grad.addColorStop(0.5, 'rgba(255, 200, 200, 0.1)'); grad.addColorStop(1, 'rgba(239, 68, 68, 0)'); } else { grad.addColorStop(0, 'rgba(255, 255, 255, 0)'); grad.addColorStop(0.1, 'rgba(186, 230, 253, 0.3)'); grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.1)'); grad.addColorStop(1, 'rgba(255, 255, 255, 0)'); } ctx.fillStyle = grad; ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.moveTo(guardPos + 5, -2); ctx.lineTo(guardPos + bladeLen, -4); ctx.lineTo(guardPos + bladeLen + 15, 0); ctx.lineTo(guardPos + bladeLen, 4); ctx.lineTo(guardPos + 5, 2); ctx.fill(); } else { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(handleOffset, -3, hiltLen, 6); ctx.fillStyle = '#0f172a'; for (let k = 0; k < 4; k++) { const hx = handleOffset + 2 + k * 5; ctx.beginPath(); ctx.moveTo(hx, -3); ctx.lineTo(hx + 2, 3); ctx.lineTo(hx + 3, 3); ctx.lineTo(hx + 1, -3); ctx.fill(); ctx.beginPath(); ctx.moveTo(hx, 3); ctx.lineTo(hx + 2, -3); ctx.lineTo(hx + 3, -3); ctx.lineTo(hx + 1, 3); ctx.fill(); } ctx.fillStyle = '#f59e0b'; ctx.fillRect(handleOffset - 2, -3, 2, 6); ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.ellipse(guardPos, 0, 3, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fcd34d'; ctx.beginPath(); ctx.ellipse(guardPos, 0, 1.5, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#b45309'; ctx.fillRect(guardPos + 1, -2, 4, 4); const grad = ctx.createLinearGradient(0, -5, 0, 5); if (isBlood) { grad.addColorStop(0, '#7f1d1d'); grad.addColorStop(0.5, '#ef4444'); grad.addColorStop(1, '#7f1d1d'); } else { grad.addColorStop(0, '#94a3b8'); grad.addColorStop(0.3, '#cbd5e1'); grad.addColorStop(0.5, '#f8fafc'); grad.addColorStop(0.6, '#e2e8f0'); grad.addColorStop(1, '#ffffff'); } ctx.fillStyle = grad; const bStart = guardPos + 5; ctx.beginPath(); ctx.moveTo(bStart, -2); ctx.lineTo(bStart + bladeLen, -1); ctx.lineTo(bStart + bladeLen + 8, 0); ctx.lineTo(bStart + bladeLen, 3); ctx.lineTo(bStart, 3); ctx.fill(); ctx.fillStyle = 'rgba(255, 255, 255, 0.4)'; for (let k = 0; k < bladeLen; k += 3) { const wave = (k % 6 === 0) ? 1 : 0; ctx.fillRect(bStart + k, 1 + wave, 2, 1); } const glintPos = (swingProgress * 2) % 1.5; if (glintPos < 1.0) { const glintX = bStart + bladeLen * glintPos; ctx.save(); ctx.beginPath(); ctx.rect(bStart, -3, bladeLen, 8); ctx.clip(); ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'; ctx.lineWidth = 3; ctx.shadowBlur = 5; ctx.shadowColor = 'white'; ctx.beginPath(); ctx.moveTo(glintX, -5); ctx.lineTo(glintX - 15, 5); ctx.stroke(); ctx.restore(); } if (swingProgress < 0.8) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(bStart + 10, -12, bladeLen * 0.6, 1); ctx.fillRect(bStart + 20, 10, bladeLen * 0.4, 1); } } ctx.restore(); }; for (let i = 1; i <= 5; i++) { const lag = i * 0.05; const shadowAngle = currentEndAngle - lag; if (shadowAngle < startAngle) continue; const shadowAlpha = (1 - swingProgress) * 0.3 * (1 - i / 6); drawKatana(shadowAngle, shadowAlpha, 'SHADOW'); } if (swingProgress > 0.1 && swingProgress < 0.95) { for (let i = 1; i <= 3; i++) { const ghostAngle = currentEndAngle - (i * 0.06); if (ghostAngle > startAngle) { drawKatana(ghostAngle, 0.4 - (i * 0.1), 'GHOST'); } } } const steps = 120; const stepSize = (currentEndAngle - startAngle) / steps; for (let i = 0; i < steps; i++) { const angle = startAngle + i * stepSize; if (angle > currentEndAngle) continue; const globalPos = i / steps; const distFromTip = Math.abs(currentEndAngle - angle); let baseColor; if (isBlood) { if (distFromTip < 0.15) baseColor = '#fff'; else if (distFromTip < 0.35) baseColor = '#ef4444'; else baseColor = '#450a0a'; } else { if (distFromTip < 0.15) { baseColor = '#ffffff'; } else if (distFromTip < 0.35) { baseColor = Math.random() > 0.3 ? '#e2e8f0' : '#bae6fd'; } else { baseColor = '#000000'; } } let thickness = Math.sin(globalPos * Math.PI) * 50; if (thickness < 2) thickness = 2; if (Math.random() > 0.92) continue; const cx = Math.cos(angle) * r; const cy = Math.sin(angle) * r; const px = Math.cos(angle + Math.PI / 2); const py = Math.sin(angle + Math.PI / 2); const bleedWidth = thickness + 20; ctx.fillStyle = baseColor; ctx.globalAlpha = p.alpha ?? 0.7; for (let j = 0; j < 6; j++) { const offset = (Math.random() - 0.5) * bleedWidth; const size = Math.random() * 4 + 1; const jitterX = (Math.random() - 0.5) * 4; const jitterY = (Math.random() - 0.5) * 4; ctx.fillRect(cx + px * offset + jitterX, cy + py * offset + jitterY, size, size); } if (distFromTip < 0.3) ctx.fillStyle = isBlood ? '#fca5a5' : '#ffffff'; else ctx.fillStyle = baseColor; ctx.globalAlpha = 1.0; for (let j = 0; j < 3; j++) { const offset = (Math.random() - 0.5) * thickness; ctx.fillRect(cx + px * offset, cy + py * offset, 2, 2); } if (Math.random() > 0.9) { const sprayDist = bleedWidth * 0.8 + Math.random() * 20; const sprayOffset = (Math.random() > 0.5 ? 1 : -1) * sprayDist; ctx.fillStyle = isBlood ? '#7f1d1d' : '#000000'; ctx.globalAlpha = 0.6; ctx.fillRect(cx + px * sprayOffset, cy + py * sprayOffset, 2, 2); } } let mainSwordAlpha = 1.0; if (swingProgress > 0.4) { mainSwordAlpha = Math.max(0, 1.0 - Math.pow((swingProgress - 0.4) * 1.6, 2)); } drawKatana(currentEndAngle, mainSwordAlpha, 'NORMAL'); if (swingProgress > 0.1 && swingProgress < 0.8) { const speedFactor = Math.sin(swingProgress * Math.PI); const shakeCount = Math.floor(speedFactor * 12) + 3; for (let k = 0; k < shakeCount; k++) { const distAlongBlade = 20 + Math.random() * (r - 20); const particleX = Math.cos(currentEndAngle) * distAlongBlade; const particleY = Math.sin(currentEndAngle) * distAlongBlade; const tangent = currentEndAngle + Math.PI / 2; const jitterAmt = (Math.random() - 0.5) * 40 * speedFactor; const lagAmt = -Math.random() * 30 * speedFactor; const px = particleX + Math.cos(tangent) * jitterAmt + Math.cos(currentEndAngle) * lagAmt; const py = particleY + Math.sin(tangent) * jitterAmt + Math.sin(currentEndAngle) * lagAmt; const size = Math.random() * 3 + 1; let pColor = Math.random() > 0.6 ? '#000000' : '#ffffff'; if (isBlood) pColor = Math.random() > 0.6 ? '#7f1d1d' : '#ef4444'; ctx.fillStyle = pColor; ctx.globalAlpha = Math.random() * 0.8 + 0.2; ctx.fillRect(px, py, size, size); } } if (swingProgress < 0.9) { const tipAngle = currentEndAngle; const tipX = Math.cos(tipAngle) * r; const tipY = Math.sin(tipAngle) * r; ctx.fillStyle = isBlood ? '#450a0a' : '#000'; for (let k = 0; k < 4; k++) { if (Math.random() > 0.4) { const scatterD = Math.random() * 60; const scatterA = tipAngle + (Math.random() - 0.5) * 0.8; const sx = tipX + Math.cos(scatterA) * scatterD; const sy = tipY + Math.sin(scatterA) * scatterD; const s = Math.random() * 4 + 1; ctx.fillRect(sx, sy, s, s); } } if (swingProgress > 0.1 && swingProgress < 0.6) { ctx.fillStyle = isBlood ? '#fca5a5' : '#fff'; const sx = Math.cos(tipAngle) * (r * 0.8); const sy = Math.sin(tipAngle) * (r * 0.8); ctx.fillRect(sx + (Math.random() - 0.5) * 20, sy + (Math.random() - 0.5) * 20, 2, 2); } } } ctx.restore(); };
-export const drawInkCyclone = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { const maxDur = 25; const progress = 1 - (p.duration! / maxDur); const t = time; ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(t * 0.5); const r = p.radius * (0.5 + progress * 0.5); ctx.fillStyle = '#000'; const spikes = 24; ctx.beginPath(); for (let i = 0; i <= spikes; i++) { const angle = (i / spikes) * Math.PI * 2; const jitter = Math.sin(t + i * 5) * 10; const dist = r + jitter; ctx.lineTo(Math.cos(angle) * dist, Math.sin(angle) * dist); } ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = '#000'; for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2; const d = r + Math.random() * 40; const s = 4 + Math.random() * 6; ctx.fillRect(Math.cos(a) * d, Math.sin(a) * d, s, s); } ctx.restore(); };
+// [MIGRATED above]
 export const drawBloodRitual = (ctx: CanvasRenderingContext2D, p: Entity) => { const maxDur = 40; const progress = 1 - (p.duration! / maxDur); ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.globalAlpha = 1 - progress; ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 3; const r = progress * 100; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); for (let i = 0; i < 10; i++) { const yOff = -progress * 80 - Math.random() * 20; const xOff = (Math.random() - 0.5) * 60; ctx.fillRect(xOff, yOff, 4, 4); } ctx.restore(); };
-export const drawBlizzard = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { const t = time; ctx.save(); ctx.translate(p.pos.x, p.pos.y); const lines = 12; const r = p.radius; ctx.rotate(t * 0.05); ctx.strokeStyle = 'rgba(186, 230, 253, 0.15)'; ctx.lineWidth = 40; ctx.beginPath(); for (let i = 0; i < lines; i++) { const angle = (i / lines) * Math.PI * 2; const dist = r * 0.6 + Math.sin(t * 0.1 + i) * (r * 0.2); const x = Math.cos(angle) * dist; const y = Math.sin(angle) * dist; ctx.moveTo(x, y); ctx.arc(0, 0, dist, angle, angle + 0.5); } ctx.stroke(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = '#fff'; const particles = 20; for (let i = 0; i < particles; i++) { const pAngle = (i / particles) * Math.PI * 2 + (t * 0.1 * (i % 2 === 0 ? 1 : -0.5)); const pDist = (r * 0.2) + ((t * 20 + i * 50) % (r * 0.8)); const px = Math.cos(pAngle) * pDist; const py = Math.sin(pAngle) * pDist; const size = (Math.sin(t * 0.2 + i) + 1.5) * 2; ctx.beginPath(); ctx.arc(px, py, size, 0, Math.PI * 2); ctx.fill(); } ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)'; ctx.lineWidth = 2; ctx.setLineDash([10, 20]); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); };
+// [MIGRATED] drawBlizzard → src/features/effects/WeatherEffectRenderer.ts
+export { drawBlizzard } from '../src/features/effects/WeatherEffectRenderer';
 export const drawAurora = (ctx: CanvasRenderingContext2D, time: number) => { const t = time * 0.001; const gradient = ctx.createLinearGradient(0, 0, 0, INTERNAL_HEIGHT * 0.6); gradient.addColorStop(0, 'rgba(56, 189, 248, 0.0)'); gradient.addColorStop(0.3, 'rgba(56, 189, 248, 0.15)'); gradient.addColorStop(0.6, 'rgba(168, 85, 247, 0.15)'); gradient.addColorStop(1, 'rgba(168, 85, 247, 0.0)'); ctx.save(); ctx.fillStyle = gradient; ctx.globalCompositeOperation = 'screen'; ctx.beginPath(); ctx.moveTo(0, INTERNAL_HEIGHT); for (let x = 0; x <= INTERNAL_WIDTH; x += 10) { const y = (INTERNAL_HEIGHT * 0.2) + Math.sin(x * 0.005 + t) * 50 + Math.sin(x * 0.01 + t * 2) * 30; ctx.lineTo(x, y); } ctx.lineTo(INTERNAL_WIDTH, 0); ctx.lineTo(0, 0); ctx.fill(); ctx.restore(); };
 export const drawDragon = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); const angle = Math.atan2(p.velocity.y, p.velocity.x); ctx.rotate(angle); ctx.fillStyle = '#10b981'; ctx.shadowBlur = 15; ctx.shadowColor = '#10b981'; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-10, -15); ctx.lineTo(-5, 0); ctx.lineTo(-10, 15); ctx.fill(); ctx.fillStyle = 'rgba(16, 185, 129, 0.5)'; ctx.beginPath(); ctx.arc(-15, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(5, -5, 2, 0, Math.PI * 2); ctx.arc(5, 5, 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); };
 
-export const drawTornado = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-
-    const height = 180;
-    const maxRadius = p.radius * 1.5;
-    const minRadius = p.radius * 0.2;
-
-    const renderList: {
-        z: number,
-        draw: (ctx: CanvasRenderingContext2D) => void
-    }[] = [];
-
-    const numLeaves = 80;
-    const numWindStrands = 20;
-
-    for (let i = 0; i < numLeaves; i++) {
-        const speed = 0.002;
-        const progress = (time * speed + (i / numLeaves)) % 1.0;
-
-        const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 2);
-
-        const spiralFreq = 20.0;
-        const angle = -time * 0.03 + progress * spiralFreq + (i * 10);
-
-        const x = Math.cos(angle) * currentRadius;
-        const y = -progress * height;
-        const z = Math.sin(angle) * currentRadius;
-
-        let color = '#facc15';
-        if (progress < 0.2) color = '#451a03';
-        else if (progress < 0.4) color = '#991b1b';
-        else if (progress < 0.7) color = '#ea580c';
-
-        renderList.push({
-            z: z,
-            draw: (c) => {
-                c.save();
-                c.translate(x, y);
-                const scale = 0.6 + (z / maxRadius) * 0.4;
-                c.scale(scale, scale);
-                c.rotate(angle + time * 0.1);
-                c.fillStyle = color;
-                c.beginPath();
-                c.ellipse(0, 0, 8, 4, Math.PI / 4, 0, Math.PI * 2);
-                c.fill();
-                c.strokeStyle = 'rgba(0,0,0,0.2)';
-                c.lineWidth = 1;
-                c.beginPath(); c.moveTo(-8, 0); c.lineTo(8, 0); c.stroke();
-                c.restore();
-            }
-        });
-    }
-
-    for (let i = 0; i < numWindStrands; i++) {
-        const speed = 0.003;
-        const progress = (time * speed + (i / numWindStrands)) % 1.0;
-        const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 2);
-        const currentHeight = -progress * height;
-        const angle = -time * 0.04 + progress * 12.0 + (i * 5);
-        const z = Math.sin(angle) * currentRadius;
-
-        renderList.push({
-            z: z,
-            draw: (c) => {
-                c.strokeStyle = `rgba(250, 204, 21, ${0.4 * Math.sin(progress * Math.PI)})`;
-                c.lineWidth = 2 + progress * 3;
-                c.beginPath();
-                c.ellipse(0, currentHeight, currentRadius, currentRadius * 0.3, 0, angle, angle + 1.5);
-                c.stroke();
-            }
-        });
-    }
-
-    renderList.sort((a, b) => a.z - b.z);
-
-    ctx.fillStyle = 'rgba(69, 26, 3, 0.4)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, minRadius * 2, minRadius, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    renderList.forEach(item => item.draw(ctx));
-
-    ctx.restore();
-};
+// [MIGRATED] drawTornado → src/features/effects/WeatherEffectRenderer.ts
+export { drawTornado } from '../src/features/effects/WeatherEffectRenderer';
 
 export const drawLeaf = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); const rotation = (p.rotation || 0) + time * 0.05 + (p.id ? parseFloat(p.id.substring(2)) || 0 : 0); ctx.rotate(rotation); ctx.fillStyle = p.color || '#22c55e'; ctx.beginPath(); ctx.ellipse(0, 0, p.radius, p.radius * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); };
 export const drawImpactBurst = (ctx: CanvasRenderingContext2D, p: Entity) => { const maxDur = p.maxDuration || 20; const progress = 1 - (p.duration! / maxDur); const r = p.radius + progress * 20; ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.strokeStyle = p.color; ctx.lineWidth = 2 * (1 - progress); ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r, 0); ctx.lineTo(0, r); ctx.lineTo(-r, 0); ctx.closePath(); ctx.stroke(); ctx.restore(); };
 export const drawDebris = (ctx: CanvasRenderingContext2D, p: Entity) => { ctx.save(); ctx.translate(p.pos.x, p.pos.y); ctx.rotate(p.rotation || 0); ctx.fillStyle = p.color; ctx.globalAlpha = p.alpha ?? 1; ctx.fillRect(-p.radius, -p.radius, p.radius * 2, p.radius * 2); ctx.restore(); };
-export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, palette: any, time: number) => {
-    // [V3.3 Scale Adjustment] Match Xuanmen Height (~85px)
-    ctx.save();
-    ctx.scale(1.4, 1.4);
-    ctx.translate(0, -12);
 
-    const t = time * 0.05; const isAttacking = entity.attackAnim && entity.attackAnim > 0; const hover = Math.sin(t) * 2 - 6; ctx.translate(0, hover); const robeSway = Math.sin(t * 1.5) * 1.5; const hairSway = Math.sin(t * 2.0 + 1) * 2; const headRadius = 9; const neckHeight = 3; const torsoHeight = 24; const legHeight = 10; const footY = 16; const torsoTop = footY - legHeight - torsoHeight; const headCenterY = torsoTop - neckHeight - headRadius + 1;
-
-    // --- CLOUD RENDER START ---
-    ctx.save();
-    ctx.translate(0, footY + 8);
-
-    const vx = entity.velocity.x;
-    const vy = entity.velocity.y;
-    const speed = Math.hypot(vx, vy);
-
-    if (speed > 0.5) {
-        const trailLen = Math.min(speed, 8.0);
-        const dirX = vx / speed;
-        const dirY = vy / speed;
-
-        for (let i = 1; i <= 3; i++) {
-            const lag = i * 0.15;
-            const wobble = Math.sin(t * 10 + i * 2) * 2;
-            const tx = -dirX * (i * 6 + trailLen) + (-dirY * wobble);
-            const ty = -dirY * (i * 6 + trailLen) + (dirX * wobble);
-
-            const trailSize = (1.0 - i * 0.25) * 0.8;
-            const trailAlpha = (0.6 - i * 0.15) * Math.min(1.0, speed / 2);
-
-            ctx.save();
-            ctx.translate(tx, ty);
-            ctx.scale(trailSize, trailSize);
-            ctx.fillStyle = `rgba(255, 255, 255, ${trailAlpha})`;
-            ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
-            if (i === 1) {
-                ctx.strokeStyle = `rgba(255, 255, 255, ${trailAlpha * 0.5})`;
-                ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-15, 0); ctx.stroke();
-            }
-            ctx.restore();
-        }
-    }
-
-    const cloudAlpha = 0.8 + Math.sin(t * 3) * 0.15;
-    const cloudPulse = 0.9 + Math.sin(t * 2) * 0.05;
-
-    ctx.scale(cloudPulse, cloudPulse);
-
-    ctx.fillStyle = `rgba(255, 255, 255, ${cloudAlpha})`;
-    ctx.beginPath(); ctx.ellipse(0, 4, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(-12, 2, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(12, 2, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, -3, 8, 0, Math.PI * 2); ctx.fill();
-
-    ctx.restore();
-    // --- CLOUD RENDER END ---
-
-    ctx.save(); ctx.translate(0, torsoTop + 10); ctx.rotate(-Math.PI / 6); const scabbardLen = 38; ctx.fillStyle = '#334155'; ctx.fillRect(-3, -scabbardLen / 2, 6, scabbardLen); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-3, scabbardLen / 2 - 4, 6, 4); if (!isAttacking) { ctx.fillStyle = '#94a3b8'; ctx.fillRect(-2, -scabbardLen / 2 - 12, 4, 12); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-5, -scabbardLen / 2, 10, 3); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -scabbardLen / 2 - 12); ctx.quadraticCurveTo(5 + hairSway, -scabbardLen / 2 - 5, 2 + hairSway, -scabbardLen / 2); ctx.stroke(); } ctx.restore(); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.moveTo(-9, headCenterY); ctx.quadraticCurveTo(-14 + hairSway, torsoTop + 10, -10 + hairSway, torsoTop + 30); ctx.lineTo(10 + hairSway, torsoTop + 30); ctx.quadraticCurveTo(14 + hairSway, torsoTop + 10, 9, headCenterY); ctx.fill(); ctx.fillStyle = palette.SKIN; ctx.fillRect(-3, torsoTop - neckHeight, 6, neckHeight + 2); const bootHeight = 12; const bootWidth = 7; const bootTop = footY - bootHeight; ctx.fillStyle = '#0a0a0a'; ctx.fillRect(-9, bootTop, bootWidth, bootHeight); ctx.fillRect(-11, footY - 4, bootWidth + 2, 6); ctx.fillStyle = '#262626'; ctx.fillRect(-11, footY - 4, 2, 6); ctx.fillStyle = '#0a0a0a'; ctx.fillRect(2, bootTop, bootWidth, bootHeight); ctx.fillRect(2, footY - 4, bootWidth + 2, 6); ctx.fillStyle = '#262626'; ctx.fillRect(9, footY - 4, 2, 6); ctx.fillStyle = palette.ROBE_INNER; ctx.beginPath(); ctx.moveTo(-5, torsoTop); ctx.lineTo(5, torsoTop); ctx.lineTo(0, torsoTop + 10); ctx.fill(); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(-9, torsoTop); ctx.lineTo(-4, torsoTop); ctx.lineTo(-4, torsoTop + torsoHeight + 4); ctx.lineTo(-10 + robeSway, torsoTop + torsoHeight + 4); ctx.fill(); ctx.beginPath(); ctx.moveTo(9, torsoTop); ctx.lineTo(4, torsoTop); ctx.lineTo(4, torsoTop + torsoHeight + 4); ctx.lineTo(10 + robeSway, torsoTop + torsoHeight + 4); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-4, torsoTop, 1, torsoHeight + 4); ctx.fillRect(3, torsoTop, 1, torsoHeight + 4); const beltY = torsoTop + torsoHeight * 0.6; ctx.fillStyle = palette.ROBE_DARK; ctx.fillRect(-9, beltY, 18, 5); ctx.fillStyle = '#a7f3d0'; ctx.fillRect(-2, beltY, 4, 5); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(-9, torsoTop + 4); ctx.lineTo(-15, torsoTop + 16); ctx.lineTo(-11, torsoTop + 22); ctx.lineTo(-9, torsoTop + 18); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-15, torsoTop + 16, 4, 2); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(9, torsoTop + 4); ctx.lineTo(15, torsoTop + 16); ctx.lineTo(11, torsoTop + 22); ctx.lineTo(9, torsoTop + 18); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(11, torsoTop + 16, 4, 2); ctx.save(); ctx.translate(10, beltY + 2); const breath = Math.sin(t * 3); const scale = 1.0 + breath * 0.1; ctx.scale(scale, scale); ctx.rotate(Math.PI / 8 + Math.sin(t * 2) * 0.1); ctx.fillStyle = palette.GOURD || '#a3e635'; ctx.beginPath(); ctx.arc(0, 3, 4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(0, -3, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(-2, 1, 2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.fillRect(-1, -6, 2, 2); ctx.restore(); ctx.fillStyle = palette.SKIN; ctx.beginPath(); ctx.ellipse(0, headCenterY, headRadius, headRadius + 1, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.arc(0, headCenterY - 10, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-6, headCenterY - 10, 12, 1); ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.moveTo(-9, headCenterY - 6); ctx.lineTo(-10, headCenterY + 4); ctx.lineTo(-8, headCenterY + 8); ctx.lineTo(-6, headCenterY - 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(9, headCenterY - 6); ctx.lineTo(10, headCenterY + 4); ctx.lineTo(8, headCenterY + 8); ctx.lineTo(6, headCenterY - 2); ctx.fill(); ctx.beginPath(); ctx.arc(0, headCenterY - 7, 10, 0, Math.PI, false); ctx.fill(); ctx.fillStyle = '#0f172a'; ctx.fillRect(-5, headCenterY - 1, 2, 2); ctx.fillRect(3, headCenterY - 1, 2, 2); ctx.fillStyle = '#854d0e'; ctx.fillRect(-1, headCenterY + 3, 2, 1);
-    ctx.restore(); // [V3.3] End Scale
-};
+// =====================================================================
+// [MIGRATED] HANLI SPRITE - 已迁移到 src/features/player/PlayerRenderer.ts
+// =====================================================================
+export { drawHanLiSprite } from '../src/features/player/PlayerRenderer';
 
 // 🎨 提取自图1的高级配色板
 const XUANMEN_PALETTE = {
@@ -2543,220 +1366,9 @@ export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity,
 };
 
 // =====================================================================
-// FIVE ELEMENTS SPIRIT GUARDIANS (拟人化五行守护灵)
+// [MIGRATED] FIVE ELEMENTS SPIRIT GUARDIANS - 已迁移到 src/features/effects/SpiritRenderer.ts
 // =====================================================================
-export const drawFiveElementsSpirit = (ctx: CanvasRenderingContext2D, entity: Entity, time: number, phase: number) => {
-    ctx.save();
-    // Render BEHIND player: translate slightly up and apply ghost effect
-    const float = Math.sin(time * 0.05) * 5;
-    ctx.translate(entity.pos.x, entity.pos.y - 45 + float); // Float above/behind head
-
-    // Global Spirit Appearance
-    ctx.globalAlpha = 0.6; // Semi-transparent phantom
-
-    // Scale slightly larger than player to look like a guardian
-    // Mirrors player facing? No, Spirits usually look forward or at enemies. Let's keep them centered.
-    ctx.scale(1.2, 1.2);
-
-    switch (phase) {
-        case 0: // METAL (Gold - The Armored Warlord)
-            drawMetalSpirit(ctx, time);
-            break;
-        case 1: // WOOD (Green - The Forest Goddess)
-            drawWoodSpirit(ctx, time);
-            break;
-        case 2: // WATER (Blue - The Dragon Nymph)
-            drawWaterSpirit(ctx, time);
-            break;
-        case 3: // FIRE (Red - The Flame Asura)
-            drawFireSpirit(ctx, time);
-            break;
-        case 4: // EARTH (Brown - The Stone Golem)
-            drawEarthSpirit(ctx, time);
-            break;
-    }
-
-    ctx.restore();
-};
-
-const drawMetalSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
-    // Sharp, Geometric, Golden
-    const t = time * 0.1;
-
-    // 1. Halo of Blades
-    ctx.save();
-    ctx.rotate(t * 0.5);
-    for (let i = 0; i < 6; i++) {
-        ctx.rotate(Math.PI / 3);
-        ctx.fillStyle = `rgba(253, 224, 71, 0.4)`;
-        ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(4, -45); ctx.lineTo(0, -55); ctx.lineTo(-4, -45); ctx.fill();
-    }
-    ctx.restore();
-
-    // 2. Body (Armored Torso)
-    ctx.fillStyle = '#fef08a'; // Pale Gold
-    ctx.beginPath();
-    ctx.moveTo(-10, -15);
-    ctx.lineTo(10, -15);
-    ctx.lineTo(6, 10);
-    ctx.lineTo(-6, 10);
-    ctx.fill();
-
-    // 3. Head (Helmet)
-    ctx.fillStyle = '#fbbf24'; // Deep Gold
-    ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(7, -15); ctx.lineTo(0, -12); ctx.lineTo(-7, -15); ctx.fill();
-    // Plume
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -25); ctx.quadraticCurveTo(5, -30, 8, -22); ctx.stroke();
-
-    // 4. Floating Arms (Disembodied Gauntlets)
-    const armFloat = Math.cos(t) * 3;
-    const drawGauntlet = (x: number) => {
-        ctx.fillStyle = '#ecc94b';
-        ctx.fillRect(x - 4, -5 + armFloat, 8, 12);
-        ctx.fillStyle = '#fff'; // Energy Fist
-        ctx.beginPath(); ctx.arc(x, 7 + armFloat, 4, 0, Math.PI * 2); ctx.fill();
-    };
-    drawGauntlet(-18);
-    drawGauntlet(18);
-};
-
-const drawWoodSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
-    // Flowing, Organic, Green
-    const t = time * 0.05;
-    const sway = Math.sin(t) * 3;
-
-    // 1. Aura of Leaves
-    for (let i = 0; i < 5; i++) {
-        const angle = (i / 5) * Math.PI * 2 + t;
-        const lx = Math.cos(angle) * 25;
-        const ly = Math.sin(angle) * 5; // Flat orbit
-        ctx.fillStyle = '#86efac';
-        ctx.beginPath(); ctx.ellipse(lx, ly, 3, 2, angle, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // 2. Body (Dress)
-    ctx.fillStyle = '#22c55e';
-    ctx.beginPath();
-    ctx.moveTo(0, -15);
-    ctx.bezierCurveTo(-10, -5, -15 + sway, 15, -10, 20); // Skirt Left
-    ctx.lineTo(10, 20);
-    ctx.bezierCurveTo(15 + sway, 15, 10, -5, 0, -15); // Skirt Right
-    ctx.fill();
-
-    // 3. Head (Flower)
-    ctx.fillStyle = '#fce7f3'; // Pink skin
-    ctx.beginPath(); ctx.arc(0, -18, 5, 0, Math.PI * 2); ctx.fill();
-    // Hair/Vines
-    ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, -23); ctx.bezierCurveTo(-10, -18, -10, -5, -5, 0); ctx.stroke();
-    // Flower Pin
-    ctx.fillStyle = '#ec4899'; ctx.beginPath(); ctx.arc(-4, -20, 2, 0, Math.PI * 2); ctx.fill();
-};
-
-const drawWaterSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
-    // Fluid, Mermaid-like, Blue
-    const t = time * 0.06;
-    const wave = Math.sin(t * 2) * 2;
-
-    // 1. Water Ring (Bubble)
-    ctx.save();
-    ctx.scale(1, 0.3);
-    ctx.strokeStyle = 'rgba(147, 197, 253, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 40, 25, 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
-
-    // 2. Tail (Mermaid) - Curving
-    ctx.fillStyle = '#3b82f6';
-    ctx.beginPath();
-    ctx.moveTo(-6, 0);
-    ctx.quadraticCurveTo(-10 - wave, 15, 0, 25); // Tail tip
-    ctx.quadraticCurveTo(10 - wave, 15, 6, 0);
-    ctx.fill();
-    // Fin
-    ctx.fillStyle = '#60a5fa';
-    ctx.beginPath(); ctx.moveTo(0, 25); ctx.lineTo(-8, 32); ctx.lineTo(8, 32); ctx.fill();
-
-    // 3. Torso & Head
-    ctx.fillStyle = '#bfdbfe'; // Pale Blue Skin
-    ctx.fillRect(-5, -15, 10, 15);
-    ctx.beginPath(); ctx.arc(0, -18, 5, 0, Math.PI * 2); ctx.fill();
-
-    // 4. Flowing Hair (Water)
-    ctx.fillStyle = 'rgba(37, 99, 235, 0.7)';
-    ctx.beginPath();
-    ctx.moveTo(0, -23);
-    ctx.bezierCurveTo(12, -18, 15 + wave, 0, 10, 10); // Long hair right
-    ctx.bezierCurveTo(-15 - wave, 0, -12, -18, 0, -23); // Long hair left
-    ctx.fill();
-};
-
-const drawFireSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
-    // Wild, Many-armed, Red
-    const t = time * 0.2; // Fast flicker
-
-    // 1. Core Flame
-    ctx.globalCompositeOperation = 'lighter';
-    const flick = (Math.random() - 0.5) * 2;
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.moveTo(-8, 10);
-    ctx.quadraticCurveTo(-12, -10, 0 + flick, -30); // Flame tip
-    ctx.quadraticCurveTo(12, -10, 8, 10);
-    ctx.fill();
-
-    // 2. Asura Arms (4 arms)
-    ctx.strokeStyle = '#fca5a5';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-
-    // Upper Arms
-    ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-18, -15 + Math.sin(t) * 3); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(6, -5); ctx.lineTo(18, -15 - Math.sin(t) * 3); ctx.stroke();
-    // Lower Arms
-    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-15, 10); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(15, 10); ctx.stroke();
-
-    // 3. Face Mask
-    ctx.fillStyle = '#7f1d1d';
-    ctx.beginPath(); ctx.moveTo(-4, -18); ctx.lineTo(4, -18); ctx.lineTo(0, -26); ctx.fill();
-
-    // Eyes
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(-2, -22, 1, 1); ctx.fillRect(1, -22, 1, 1);
-};
-
-const drawEarthSpirit = (ctx: CanvasRenderingContext2D, time: number) => {
-    // Bulky, Golem, Brown
-    const hover = Math.sin(time * 0.03) * 2;
-
-    // 1. Orbiting Rocks
-    for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * Math.PI * 2 + time * 0.02;
-        const rx = Math.cos(a) * 22;
-        const ry = Math.sin(a) * 8;
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(rx - 2, ry - 2, 4, 4);
-    }
-
-    // 2. Chest Block
-    ctx.translate(0, hover);
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(-12, -15, 24, 20); // Big square chest
-
-    // 3. Shoulders
-    ctx.fillStyle = '#b45309';
-    ctx.beginPath(); ctx.arc(-14, -15, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(14, -15, 8, 0, Math.PI * 2); ctx.fill();
-
-    // 4. Head (Small block)
-    ctx.fillStyle = '#572e0d';
-    ctx.fillRect(-5, -24, 10, 9);
-    // Single Eye
-    ctx.fillStyle = '#fcd34d';
-    ctx.fillRect(-1, -20, 2, 2);
-
-};
+export { drawFiveElementsSpirit } from '../src/features/effects/SpiritRenderer';
 
 export const drawProp = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
@@ -4709,7 +3321,7 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     if (type === 'portal') { const t = time; ctx.fillStyle = `hsl(${t % 360}, 70%, 50%)`; ctx.beginPath(); ctx.arc(0, 0, 40 + Math.sin(t * 0.2) * 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
 
     if (type === 'boat') {
-        drawBoatSprite(ctx, entity, time);
+        _renderBoatSprite(ctx, entity, time);
         ctx.restore();
         return;
     }
@@ -4736,7 +3348,7 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
             ctx.shadowBlur = 0;
         }
         if (entity.burnTimer && entity.burnTimer > 0) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(239, 68, 68, 0.4)'; ctx.beginPath(); ctx.arc(0, -15, entity.radius, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; if (Math.random() > 0.7) { ctx.fillStyle = '#f97316'; ctx.fillRect((Math.random() - 0.5) * 20, -10 - Math.random() * 20, 3, 3); } }
-        if (entity.particleType === 'TARGETED') { drawHighNoonTarget(ctx, entity, time); }
+        if (entity.particleType === 'TARGETED') { _drawHighNoonTarget(ctx, entity, time); }
 
         // NEW BOSS RENDERER
         if (entity.bossType === BossType.SHOGUN) {
@@ -4800,7 +3412,7 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     }
     if (type === 'player') {
         if (entity.onBoat) {
-            drawBoatSprite(ctx, entity, time);
+            _renderBoatSprite(ctx, entity, time);
         }
 
         if (characterClass === CharacterClass.SAMURAI && entity.modifiers?.iaidoMultiplier) {
@@ -4847,40 +3459,21 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
         if (characterClass === CharacterClass.MAGE) {
             drawXuanmenSprite(ctx, entity, time);
         } else if (characterClass === CharacterClass.SAMURAI) {
-            drawHanLiSprite(ctx, entity, SPRITE_PALETTES.SAMURAI, time);
+            _drawHanLiSprite(ctx, entity, SPRITE_PALETTES.SAMURAI, time);
         } else {
-            // [V3.4 Scale Adjustment] Gunner scale reduced by 0.2x (1.4 -> 1.2)
-            const GUNNER_SCALE = 1.2;
-            ctx.save();
-            ctx.scale(GUNNER_SCALE, GUNNER_SCALE);
-            ctx.translate(0, -10);
-
-            const p = SPRITE_PALETTES.GUNNER; const breathe = Math.sin(time * 0.1) * 1;
-            const coatSway = Math.sin(time * 0.2) * 3; ctx.fillStyle = p.COAT_DARK; ctx.beginPath(); ctx.moveTo(-14, -25); ctx.lineTo(14, -25); ctx.lineTo(18 + coatSway, -5); ctx.lineTo(-18 + coatSway, -5); ctx.fill();
-            const armY = -38 + breathe; let recoil = (entity.attackAnim && entity.attackAnim > 0) ? -6 : 0;
-            ctx.save(); r(ctx, p.COAT_DARK, 4, armY + 2, 12, 5); r(ctx, p.SKIN, 16, armY + 2, 4, 4); r(ctx, p.GUN_HANDLE, 16 + recoil, armY + 3, 4, 5); r(ctx, p.GUN_METAL, 18 + recoil, armY + 1, 14, 4); r(ctx, '#000', 32 + recoil, armY + 1, 1, 4); ctx.restore();
-            r(ctx, p.BOOTS, -11, -6, 8, 6); r(ctx, p.BOOTS, 3, -6, 8, 6); r(ctx, p.PANTS, -10, -24, 7, 18); r(ctx, p.PANTS, 3, -24, 7, 18);
-            r(ctx, p.SHIRT, -9, -44 + breathe, 18, 22); r(ctx, p.BELT, -10, -26 + breathe, 20, 4); r(ctx, '#9ca3af', -3, -26 + breathe, 6, 4);
-            r(ctx, p.COAT_BASE, -12, -44 + breathe, 4, 20); r(ctx, p.COAT_BASE, 8, -44 + breathe, 4, 20);
-            ctx.fillStyle = p.BADGE; ctx.beginPath(); ctx.arc(-4, -36 + breathe, 3, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = p.SCARF; ctx.beginPath(); ctx.moveTo(-8, -42 + breathe); ctx.lineTo(8, -42 + breathe); ctx.lineTo(0, -34 + breathe); ctx.fill();
-            r(ctx, p.COAT_BASE, 6, -32 + breathe, 12, 6); r(ctx, p.SKIN, 18, -32 + breathe, 4, 4); r(ctx, p.GUN_HANDLE, 18 + recoil, -32 + breathe + 2, 4, 5); r(ctx, p.GUN_METAL, 20 + recoil, -32 + breathe, 14, 4);
-            const headY = -54 + breathe; r(ctx, p.SKIN, -4, -44 + breathe, 8, 4); r(ctx, p.SKIN, -8, headY, 16, 12); r(ctx, p.HAIR, -9, headY, 2, 8); r(ctx, p.HAIR, 7, headY, 2, 8);
-            ctx.fillStyle = '#000'; ctx.fillRect(-4, headY + 4, 2, 2); ctx.fillRect(2, headY + 4, 2, 2); ctx.fillRect(-2, headY + 8, 4, 1);
-            const hatY = headY - 4; ctx.fillStyle = p.HAT_BASE; ctx.beginPath(); ctx.ellipse(0, hatY + 2, 22, 5, 0, Math.PI, 0); ctx.fill(); r(ctx, p.HAT_DARK, -10, hatY - 10, 20, 10); r(ctx, p.HAT_BASE, -10, hatY - 10, 20, 4);
-            const funnelCount = entity.modifiers?.funnelCount || 0; if (funnelCount > 0) { const orbitR = 45; const t = time * 0.05; for (let i = 0; i < funnelCount; i++) { const fAngle = t + (i / funnelCount) * Math.PI * 2; const fx = Math.cos(fAngle) * orbitR; const fy = Math.sin(fAngle) * orbitR; ctx.save(); ctx.translate(fx, fy); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 15, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); const hover = Math.sin(t * 4 + i) * 2; ctx.translate(0, hover); ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(6, -6); ctx.lineTo(4, 6); ctx.lineTo(-4, 6); ctx.fill(); ctx.fillStyle = i % 2 === 0 ? '#3b82f6' : '#a855f7'; ctx.fillRect(-4, -4, 8, 8); ctx.fillStyle = '#60a5fa'; ctx.shadowBlur = 4; ctx.shadowColor = '#60a5fa'; ctx.fillRect(-2, -2, 4, 4); ctx.shadowBlur = 0; ctx.fillStyle = '#93c5fd'; ctx.fillRect(-8, -2, 2, 4); ctx.fillRect(6, -2, 2, 4); ctx.restore(); } }
-
-            ctx.restore();
+            // [MIGRATED] 枪手渲染已迁移到 GunnerRenderer.ts
+            _drawGunnerSprite(ctx, entity, time);
         }
+
 
         // NEW: MAGE Passive Evolutions Visuals (Soul Harvest & Chaos Barrier)
         if (characterClass === CharacterClass.MAGE && entity.modifiers) {
             if (entity.modifiers.hasSoulHarvest) {
-                drawSoulHarvestAura(ctx, entity, time, entity.modifiers.soulCount || 0);
+                _drawSoulHarvestAura(ctx, entity, time, entity.modifiers.soulCount || 0);
             }
             if (entity.modifiers.hasChaosBarrier) {
                 const isBarrierActive = !entity.modifiers.chaosBarrierCooldown || entity.modifiers.chaosBarrierCooldown <= 0;
-                drawChaosBarrier(ctx, entity, time, isBarrierActive);
+                _drawChaosBarrier(ctx, entity, time, isBarrierActive);
             }
         }
     }
@@ -5212,175 +3805,14 @@ function drawBigYeti(ctx: CanvasRenderingContext2D, t: Entity, time: number) {
     ctx.restore();
 };
 
-export const drawBioMissile = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    const angle = Math.atan2(p.velocity.y, p.velocity.x);
-    ctx.rotate(angle);
+// [MIGRATED] drawBioMissile → src/features/effects/ToxicEffectRenderer.ts
+export { drawBioMissile } from '../src/features/effects/ToxicEffectRenderer';
 
-    const t = time * 0.2;
-    // 1. Core (Plasma Head)
-    ctx.shadowBlur = 15;
-    ctx.shadowColor = '#39ff14'; // Neon Green
-    const pulse = 1 + Math.sin(t * 2) * 0.2;
+// [MIGRATED] drawVenomBomb → src/features/effects/ToxicEffectRenderer.ts
+export { drawVenomBomb } from '../src/features/effects/ToxicEffectRenderer';
 
-    // Inner White Hot
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 8 * pulse, 4 * pulse, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Outer Neon Halo
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = '#39ff14';
-    ctx.beginPath();
-    ctx.ellipse(-2, 0, 12 * pulse, 8 * pulse, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. DNA Helix Trail (Procedural)
-    // We generate the trail strictly from math relative to the head to avoid complex particle state management here
-    // In a real particle system we'd stick these to world space, but for a missile this works visually as "engine exhaust"
-    const trailLen = 15;
-    for (let i = 0; i < trailLen; i++) {
-        const offset = -(i * 4) - 10; // Distance behind
-        const phaseA = t + i * 0.5;
-        const phaseB = t + i * 0.5 + Math.PI; // 180 deg offset
-
-        // Helix A
-        const yA = Math.sin(phaseA) * 6 * (1 - i / trailLen); // Taper off
-        ctx.fillStyle = `rgba(57, 255, 20, ${1 - i / trailLen})`;
-        ctx.beginPath(); ctx.arc(offset, yA, 2, 0, Math.PI * 2); ctx.fill();
-
-        // Helix B
-        const yB = Math.sin(phaseB) * 6 * (1 - i / trailLen);
-        ctx.fillStyle = `rgba(204, 255, 0, ${1 - i / trailLen})`; // Lime variation
-        ctx.beginPath(); ctx.arc(offset, yB, 2, 0, Math.PI * 2); ctx.fill();
-
-        // Connector (DNA Rungs) - Occasional
-        if (i % 2 === 0) {
-            ctx.strokeStyle = `rgba(255, 255, 255, ${0.2 * (1 - i / trailLen)})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(offset, yA); ctx.lineTo(offset, yB); ctx.stroke();
-        }
-    }
-
-    ctx.shadowBlur = 0;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.restore();
-};
-
-export const drawVenomBomb = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    const angle = Math.atan2(p.velocity.y, p.velocity.x);
-    ctx.rotate(angle);
-
-    const t = time * 0.3;
-    const pulse = 1 + Math.sin(t * 5) * 0.2;
-
-    // 1. Core (Unstable Payload)
-    ctx.shadowBlur = 20;
-    ctx.shadowColor = '#a3e635'; // Lime-Yellow
-
-    // Bubbling liquid core
-    ctx.fillStyle = '#facc15'; // Toxic Yellow
-    ctx.beginPath();
-    // Wobbly circle
-    for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + t;
-        const r = 12 + Math.sin(a * 3 + t) * 3;
-        const x = Math.cos(a) * r;
-        const y = Math.sin(a) * r;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fill();
-
-    // 2. Trailing Slime (Dripping)
-    const trailLen = 10;
-    for (let i = 0; i < trailLen; i++) {
-        const offset = -(i * 6) - 15;
-        const size = (1 - i / trailLen) * 8;
-        const wobble = Math.sin(t * 10 + i) * 3;
-
-        ctx.fillStyle = `rgba(163, 230, 53, ${0.8 - i / trailLen})`; // Lime
-        ctx.beginPath();
-        ctx.arc(offset, wobble, size, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    ctx.shadowBlur = 0;
-    ctx.restore();
-};
-
-
-
-const drawCataclysmNova = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    const maxDur = 120;
-    const progress = 1 - ((p.duration || 0) / maxDur);
-    const r = p.radius + (progress * 300); // Expand to 300px + base
-
-    // 1. Distortion Wave (simulate shockwave by displacing channels)
-    // We can't do real displacement without shaders, so we use chromatic aberration rings
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    ctx.lineWidth = 15;
-
-    // Red Channel
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 0, 0, ${1 - progress})`;
-    ctx.stroke();
-
-    // Blue Channel (Offset)
-    ctx.beginPath(); ctx.arc(5, 0, r - 5, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(0, 0, 255, ${1 - progress})`;
-    ctx.stroke();
-
-    // Green Channel (Offset)
-    ctx.beginPath(); ctx.arc(-5, 0, r + 5, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(0, 255, 0, ${1 - progress})`;
-    ctx.stroke();
-    ctx.restore();
-
-    // 2. The Dust Wall (Rising Pillars)
-    ctx.save();
-    ctx.scale(1, 0.6); // Perspective
-    const segments = 24;
-    const wallHeight = 80 * Math.sin(progress * 3); // Rise and fall
-
-    for (let i = 0; i < segments; i++) {
-        // Randomize height slightly for jagged look
-        const h = wallHeight * (0.8 + Math.random() * 0.4);
-        const angle = (i / segments) * Math.PI * 2 + (time * 0.01);
-        const px = Math.cos(angle) * r;
-        const py = Math.sin(angle) * r;
-
-        // Front-facing check (simple sort by y is hard here, just draw all)
-        // Draw pillar
-        const alpha = 1 - progress;
-
-        // Base (Dust)
-        ctx.fillStyle = `rgba(87, 83, 78, ${alpha})`;
-        ctx.beginPath();
-        ctx.ellipse(px, py, 20, 10, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Column (Energy + Dust)
-        ctx.fillStyle = `rgba(34, 197, 94, ${alpha * 0.5})`; // Green tint
-        ctx.fillRect(px - 10, py - h, 20, h);
-
-        // Top cap (Smoke)
-        ctx.fillStyle = `rgba(100, 116, 139, ${alpha})`;
-        ctx.beginPath();
-        ctx.arc(px, py - h, 15, 0, Math.PI * 2);
-        ctx.fill();
-    }
-    ctx.restore();
-
-    ctx.restore();
-};
+// [MIGRATED] drawCataclysmNova → src/features/effects/ProjectileEffectRenderer.ts
+export { drawCataclysmNova } from '../src/features/effects/ProjectileEffectRenderer';
 
 function drawEliteKnight(ctx: CanvasRenderingContext2D, t: Entity, time: number) {
     ctx.save();
@@ -6797,368 +5229,23 @@ const drawSpiritSword = (ctx: CanvasRenderingContext2D, p: Entity, time: number)
     ctx.restore();
 };
 
-// 5. Mage S4 Evolution: Nebula Field (Galaxy Ground Effect)
-const drawNebulaField = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    const r = p.radius || 300;
+// [MIGRATED] drawNebulaField → src/features/effects/ProjectileEffectRenderer.ts
+export { drawNebulaField } from '../src/features/effects/ProjectileEffectRenderer';
 
-    // Fade in/out
-    const maxDur = p.maxDuration || 900;
-    const curDur = p.duration || 0;
-    const alpha = Math.min(1, curDur / 60, (maxDur - curDur) / 60);
+// [MIGRATED] drawSoulHarvestAura → src/features/effects/AuraEffectRenderer.ts
+export { drawSoulHarvestAura } from '../src/features/effects/AuraEffectRenderer';
 
-    ctx.globalAlpha = Math.max(0, alpha);
+// [MIGRATED] drawChaosBarrier → src/features/effects/AuraEffectRenderer.ts
+export { drawChaosBarrier } from '../src/features/effects/AuraEffectRenderer';
 
-    // 1. Base Dark Void (Ground Stain)
-    ctx.save();
-    ctx.scale(1, 0.5); // Perspective
-    const baseGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    baseGrad.addColorStop(0, 'rgba(15, 5, 40, 0.8)'); // Dark Center
-    baseGrad.addColorStop(0.7, 'rgba(59, 7, 100, 0.4)'); // Purple Edge
-    baseGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = baseGrad;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+// [MIGRATED] drawChainLightning → src/features/effects/ProjectileEffectRenderer.ts
+export { drawChainLightning } from '../src/features/effects/ProjectileEffectRenderer';
 
-    // 2. Spiral Galaxy Arms
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.rotate(time * 0.02); // Slow rotation
+// [MIGRATED] drawFallingMeteor → src/features/effects/ProjectileEffectRenderer.ts
+export { drawFallingMeteor } from '../src/features/effects/ProjectileEffectRenderer';
 
-    const arms = 3;
-    for (let j = 0; j < arms; j++) {
-        ctx.beginPath();
-        const offset = (j / arms) * Math.PI * 2;
-        for (let i = 0; i < 40; i++) {
-            const t = i / 40;
-            const theta = offset + t * Math.PI * 3;
-            const dist = t * r * 0.9;
-            const x = Math.cos(theta) * dist;
-            const y = Math.sin(theta) * dist;
-            const width = t * 60 * (1 - t) + 10;
-
-            const pointAlpha = Math.sin(t * Math.PI) * 0.3;
-            ctx.fillStyle = `rgba(167, 139, 250, ${pointAlpha})`; // Violet
-            ctx.beginPath(); ctx.arc(x, y, width, 0, Math.PI * 2); ctx.fill();
-        }
-    }
-
-    // 3. Stars (Static relative to field)
-    const starCount = 30;
-    // Pseudo-random but consistent stars
-    const seed = p.pos.x;
-    for (let i = 0; i < starCount; i++) {
-        const starAngle = (seed + i * 13) % (Math.PI * 2);
-        const starDist = ((seed + i * 7) % 100) / 100 * r;
-        const sx = Math.cos(starAngle) * starDist;
-        const sy = Math.sin(starAngle) * starDist;
-
-        ctx.fillStyle = '#fff';
-        const twinkle = Math.abs(Math.sin(time * 0.1 + i));
-        const sz = 1 + twinkle * 2;
-        ctx.beginPath(); ctx.arc(sx, sy, sz, 0, Math.PI * 2); ctx.fill();
-    }
-
-    ctx.restore();
-    ctx.restore();
-};
-
-// NEW: Soul Harvest Aura (Passive Evo) - Orbiting souls around player
-export const drawSoulHarvestAura = (ctx: CanvasRenderingContext2D, player: Entity, time: number, soulCount: number) => {
-    if (soulCount <= 0) return;
-    ctx.save();
-    ctx.translate(player.pos.x, player.pos.y);
-
-    const maxVisibleSouls = Math.min(soulCount, 20); // Cap visual souls
-    const orbitRadius = 50 + Math.sin(time * 0.02) * 5;
-
-    ctx.globalCompositeOperation = 'lighter';
-
-    // Draw orbiting souls
-    for (let i = 0; i < maxVisibleSouls; i++) {
-        const angle = (i / maxVisibleSouls) * Math.PI * 2 + time * 0.03;
-        const layerOffset = (i % 3) * 0.3; // Multi-layer orbit
-        const r = orbitRadius * (0.8 + layerOffset);
-        const x = Math.cos(angle) * r;
-        const y = Math.sin(angle) * r * 0.6; // Flatten for 2.5D
-
-        // Soul wisp
-        const soulGrad = ctx.createRadialGradient(x, y, 0, x, y, 8);
-        soulGrad.addColorStop(0, 'rgba(168, 85, 247, 0.9)'); // Purple core
-        soulGrad.addColorStop(0.5, 'rgba(139, 92, 246, 0.5)');
-        soulGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
-
-        ctx.fillStyle = soulGrad;
-        ctx.beginPath();
-        ctx.arc(x, y, 8, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Trail
-        ctx.strokeStyle = 'rgba(139, 92, 246, 0.3)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x, y, 5, angle - 0.5, angle);
-        ctx.stroke();
-    }
-
-    // Central aura glow
-    const centralGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 60);
-    centralGrad.addColorStop(0, 'rgba(139, 92, 246, 0.1)');
-    centralGrad.addColorStop(0.5, 'rgba(88, 28, 135, 0.05)');
-    centralGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = centralGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 60, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Soul counter text
-    if (soulCount >= 10) {
-        ctx.fillStyle = '#a855f7';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.textAlign = 'center';
-        const dmgBonus = Math.min(50, Math.floor(soulCount / 10));
-        ctx.fillText(`+${dmgBonus}%`, 0, -70);
-    }
-
-    ctx.restore();
-};
-
-// NEW: Chaos Barrier (Passive Evo) - Hexagonal protective barrier
-export const drawChaosBarrier = (ctx: CanvasRenderingContext2D, player: Entity, time: number, active: boolean) => {
-    if (!active) return;
-    ctx.save();
-    ctx.translate(player.pos.x, player.pos.y);
-
-    const radius = 45;
-    const pulse = 1 + Math.sin(time * 0.15) * 0.1;
-
-    ctx.globalCompositeOperation = 'lighter';
-
-    // Hexagonal barrier segments
-    const segments = 6;
-    for (let i = 0; i < segments; i++) {
-        const angle = (i / segments) * Math.PI * 2 + time * 0.02;
-        const nextAngle = ((i + 1) / segments) * Math.PI * 2 + time * 0.02;
-
-        const x1 = Math.cos(angle) * radius * pulse;
-        const y1 = Math.sin(angle) * radius * pulse * 0.6;
-        const x2 = Math.cos(nextAngle) * radius * pulse;
-        const y2 = Math.sin(nextAngle) * radius * pulse * 0.6;
-
-        // Segment glow
-        const segGrad = ctx.createLinearGradient(x1, y1, x2, y2);
-        segGrad.addColorStop(0, 'rgba(236, 72, 153, 0.8)'); // Pink
-        segGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.9)'); // Purple
-        segGrad.addColorStop(1, 'rgba(59, 130, 246, 0.8)'); // Blue
-
-        ctx.strokeStyle = segGrad;
-        ctx.lineWidth = 4;
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = '#a855f7';
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-    }
-
-    // Inner shimmer
-    ctx.shadowBlur = 0;
-    const shimmerGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.8);
-    shimmerGrad.addColorStop(0, 'rgba(255, 255, 255, 0.1)');
-    shimmerGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.05)');
-    shimmerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = shimmerGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.8, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Rune symbols floating
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.font = '12px serif';
-    ctx.textAlign = 'center';
-    const runes = ['☯', '卍', '☆'];
-    for (let i = 0; i < 3; i++) {
-        const runeAngle = (i / 3) * Math.PI * 2 + time * 0.05;
-        const rx = Math.cos(runeAngle) * radius * 0.5;
-        const ry = Math.sin(runeAngle) * radius * 0.3 - 5;
-        ctx.fillText(runes[i], rx, ry);
-    }
-
-    ctx.restore();
-};
-
-// 6. Chain Lightning Effect (Talisman Storm Evolution)
-const drawChainLightning = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    if (!p.targetPos) return;
-    ctx.save();
-
-    const startX = p.pos.x;
-    const startY = p.pos.y;
-    const endX = p.targetPos.x;
-    const endY = p.targetPos.y;
-
-    // Fade based on duration
-    const alpha = Math.min(1, (p.duration || 8) / 8);
-
-    // Draw main lightning bolt with jagged segments
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-
-    const dist = Math.hypot(endX - startX, endY - startY);
-    const segments = Math.ceil(dist / 20);
-    const dx = (endX - startX) / segments;
-    const dy = (endY - startY) / segments;
-
-    for (let i = 1; i < segments; i++) {
-        const jitterX = (Math.random() - 0.5) * 25;
-        const jitterY = (Math.random() - 0.5) * 25;
-        ctx.lineTo(startX + dx * i + jitterX, startY + dy * i + jitterY);
-    }
-    ctx.lineTo(endX, endY);
-
-    // Outer glow (Purple)
-    ctx.strokeStyle = `rgba(167, 139, 250, ${alpha * 0.6})`;
-    ctx.lineWidth = 8;
-    ctx.shadowBlur = 20;
-    ctx.shadowColor = '#a78bfa';
-    ctx.stroke();
-
-    // Middle layer (Magenta)
-    ctx.strokeStyle = `rgba(232, 121, 249, ${alpha * 0.8})`;
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // Core (White)
-    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-    ctx.lineWidth = 2;
-    ctx.shadowBlur = 10;
-    ctx.shadowColor = '#fff';
-    ctx.stroke();
-
-    // Sparks at both ends
-    ctx.fillStyle = '#fff';
-    ctx.shadowBlur = 15;
-    for (let i = 0; i < 3; i++) {
-        const sparkX = startX + (Math.random() - 0.5) * 20;
-        const sparkY = startY + (Math.random() - 0.5) * 20;
-        ctx.beginPath(); ctx.arc(sparkX, sparkY, 2 + Math.random() * 2, 0, Math.PI * 2); ctx.fill();
-    }
-    for (let i = 0; i < 3; i++) {
-        const sparkX = endX + (Math.random() - 0.5) * 20;
-        const sparkY = endY + (Math.random() - 0.5) * 20;
-        ctx.beginPath(); ctx.arc(sparkX, sparkY, 2 + Math.random() * 2, 0, Math.PI * 2); ctx.fill();
-    }
-
-    ctx.restore();
-};
-
-// 7. Falling Meteor (Celestial Wrath Evolution)
-const drawFallingMeteor = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-
-    const r = p.radius || 30;
-    const speed = Math.hypot(p.velocity.x, p.velocity.y);
-    const angle = Math.atan2(p.velocity.y, p.velocity.x);
-    ctx.rotate(angle);
-
-    // Fiery Trail
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-
-    // Long trailing flame
-    const trailGrad = ctx.createLinearGradient(0, 0, -speed * 8, 0);
-    trailGrad.addColorStop(0, 'rgba(255, 200, 50, 0.9)');
-    trailGrad.addColorStop(0.3, 'rgba(255, 100, 0, 0.6)');
-    trailGrad.addColorStop(0.7, 'rgba(200, 50, 0, 0.3)');
-    trailGrad.addColorStop(1, 'rgba(100, 20, 0, 0)');
-
-    ctx.fillStyle = trailGrad;
-    ctx.beginPath();
-    ctx.moveTo(r * 0.5, 0);
-    ctx.lineTo(-speed * 8, r * 2);
-    ctx.lineTo(-speed * 8, -r * 2);
-    ctx.closePath();
-    ctx.fill();
-
-    // Inner bright trail
-    const innerTrail = ctx.createLinearGradient(0, 0, -speed * 5, 0);
-    innerTrail.addColorStop(0, 'rgba(255, 255, 200, 1)');
-    innerTrail.addColorStop(0.5, 'rgba(255, 200, 100, 0.5)');
-    innerTrail.addColorStop(1, 'rgba(255, 100, 0, 0)');
-
-    ctx.fillStyle = innerTrail;
-    ctx.beginPath();
-    ctx.moveTo(r * 0.3, 0);
-    ctx.lineTo(-speed * 5, r * 0.8);
-    ctx.lineTo(-speed * 5, -r * 0.8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Meteor Core
-    ctx.rotate(-angle); // Reset rotation for core
-
-    // Rocky texture
-    const coreGrad = ctx.createRadialGradient(r * 0.2, -r * 0.2, 0, 0, 0, r);
-    coreGrad.addColorStop(0, '#fcd34d'); // Molten center
-    coreGrad.addColorStop(0.3, '#dc2626');
-    coreGrad.addColorStop(0.7, '#7f1d1d');
-    coreGrad.addColorStop(1, '#450a0a');
-
-    ctx.shadowBlur = 30;
-    ctx.shadowColor = '#f97316';
-    ctx.fillStyle = coreGrad;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-
-    // Cracks
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.7;
-    for (let i = 0; i < 4; i++) {
-        const crackAngle = (i / 4) * Math.PI * 2 + time * 0.1;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(crackAngle) * r * 0.9, Math.sin(crackAngle) * r * 0.9);
-        ctx.stroke();
-    }
-
-    ctx.restore();
-};
-
-// 8. Meteor Impact (Celestial Wrath Evolution)
-const drawMeteorImpact = (ctx: CanvasRenderingContext2D, p: Entity) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-
-    const maxDur = p.maxDuration || 15;
-    const progress = 1 - ((p.duration || 0) / maxDur);
-    const r = p.radius * (1 + progress * 10); // Expand rapidly
-    const alpha = 1 - progress;
-
-    ctx.globalAlpha = alpha;
-    ctx.globalCompositeOperation = 'lighter';
-
-    // Shockwave ring
-    ctx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
-    ctx.lineWidth = 8 * (1 - progress);
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-
-    // Inner fire ring
-    ctx.strokeStyle = `rgba(251, 191, 36, ${alpha * 0.8})`;
-    ctx.lineWidth = 4 * (1 - progress);
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2); ctx.stroke();
-
-    // Flash
-    if (progress < 0.3) {
-        const flashGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.5);
-        flashGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.3 - progress) * 2})`);
-        flashGrad.addColorStop(1, 'rgba(255, 200, 100, 0)');
-        ctx.fillStyle = flashGrad;
-        ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
-    }
-
-    ctx.restore();
-};
+// [MIGRATED] drawMeteorImpact → src/features/effects/ProjectileEffectRenderer.ts
+export { drawMeteorImpact } from '../src/features/effects/ProjectileEffectRenderer';
 
 // 4. Mage S4: Chibaku Tensei (Ultimate Edition) - GEIBAKU TENSEI
 // S4: Chibaku Tensei (Cinematic Drop Edition)
@@ -7360,32 +5447,33 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
     projectiles.forEach(p => {
         if (p.projectileType === 'INK_DOMAIN') return; // Do not render controller
 
-        if (p.projectileType === 'BULLET') drawDetailedBullet(ctx, p);
-        else if (p.projectileType === 'ELECTRO_LASSO_THROW') drawElectroLasso(ctx, p, time);
-        else if (p.projectileType === 'MAGNETIC_FIELD') drawMagneticField(ctx, p, time);
-        else if (p.projectileType === 'ELECTRO_BLAST') drawElectroBlast(ctx, p, time);
-        else if (p.projectileType === 'TNT_BARREL') drawTNTBarrel(ctx, p, time);
-        else if (p.projectileType === 'HIGH_NOON_IMPACT') drawHighNoonImpact(ctx, p);
-        else if (p.projectileType === 'VOID_SLASH') drawVoidSlash(ctx, p, time);
-        else if (p.projectileType === 'INK_PUDDLE') drawInkSlash(ctx, p, time);
+        if (p.projectileType === 'BULLET') _drawDetailedBullet(ctx, p);
+        else if (p.projectileType === 'ELECTRO_LASSO_THROW') _drawElectroLasso(ctx, p, time);
+        else if (p.projectileType === 'MAGNETIC_FIELD') _drawMagneticField(ctx, p, time);
+        else if (p.projectileType === 'ELECTRO_BLAST') _drawElectroBlast(ctx, p, time);
+        else if (p.projectileType === 'TNT_BARREL') _drawTNTBarrel(ctx, p, time);
+        else if (p.projectileType === 'HIGH_NOON_IMPACT') _drawHighNoonImpact(ctx, p);
+        else if (p.projectileType === 'VOID_SLASH') _drawVoidSlash(ctx, p, time);
+        else if (p.projectileType === 'INK_PUDDLE') _drawInkSlash(ctx, p, time);
         else if (p.projectileType === 'SPIRIT_SWORD') drawElementalSword(ctx, p, time);
         else if (p.projectileType === 'ELEMENTAL_STAB') drawElementalSword(ctx, p, time);
-        else if (p.projectileType === 'WIND_DRAGON') drawWindDragon(ctx, p, time);
+        else if (p.projectileType === 'WIND_DRAGON') _drawWindDragon(ctx, p, time);
         else if (p.projectileType === 'SLASH_WAVE') drawSlash(ctx, p, true);
-        else if (p.projectileType === 'INK_CYCLONE') drawInkCyclone(ctx, p, time);
+        else if (p.projectileType === 'INK_CYCLONE') _drawInkCyclone(ctx, p, time);
         else if (p.projectileType === 'BLOOD_RITUAL') drawBloodRitual(ctx, p);
-        else if (p.projectileType === 'BLIZZARD') drawBlizzard(ctx, p, time);
+        else if (p.projectileType === 'BLIZZARD') _drawBlizzard(ctx, p, time);
         else if (p.projectileType === 'DRAGON') drawDragon(ctx, p, time);
-        else if (p.projectileType === 'BIO_MISSILE') drawBioMissile(ctx, p, time);
-        else if (p.projectileType === 'BIO_MISSILE') drawBioMissile(ctx, p, time);
+        else if (p.projectileType === 'BIO_MISSILE') _drawBioMissile(ctx, p, time);
+        else if (p.projectileType === 'BIO_MISSILE') _drawBioMissile(ctx, p, time);
         else if (p.projectileType === 'TOXIC_SPORE') drawVenomMist(ctx, p, time); // Refined Volumetric Mist
         else if (p.projectileType === 'VENOM_BULB') drawVenomBulb(ctx, p, time); // NEW: Neuro-Toxin Bloom
         else if (p.projectileType === 'POISON_POOL') drawPoisonPool(ctx, p, time); // NEW: Area Denial
         else if (p.projectileType === 'VENOM_EXPLOSION') drawVenomExplosion(ctx, p); // NEW: Shockwave
         else if (p.projectileType === 'ROOT_SPIKE') drawTectonicRupture(ctx, p, time);
-        else if (p.projectileType === 'CATACLYSM_NOVA') drawCataclysmNova(ctx, p, time);
+        else if (p.projectileType === 'CATACLYSM_NOVA') _drawCataclysmNova(ctx, p, time);
         else if (p.projectileType === 'TOXIC_NOVA') drawShockwave(ctx, p);
-        else if (p.projectileType === 'TORNADO') drawTornado(ctx, p, time);
+        else if (p.projectileType === 'MUSHROOM_SPORE') renderMushroomSpore(ctx, p.pos, time, p.radius);
+        else if (p.projectileType === 'TORNADO') _drawTornado(ctx, p, time);
         // --- XUANMEN PROJECTILE RENDERING ---
         else if (p.projectileType === 'SPIRIT_TALISMAN') drawSpiritTalisman(ctx, p, time);
         else if (p.projectileType === 'SOUL_FIX_TALISMAN') drawSoulFixTalisman(ctx, p, time); // NEW: S1 Marking Talisman
@@ -7396,13 +5484,13 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'GRAVITY_VORTEX') drawGravityVortex(ctx, p, time); // NEW: S2 Targeting Vortex
         else if (p.projectileType === 'GRAVITY_VORTEX') drawGravityVortex(ctx, p, time); // NEW: S2 Targeting Vortex
         else if (p.projectileType === 'VOID_RIFT') drawVoidRift(ctx, p, time); // NEW: S3 Cosmic Rift
-        else if (p.projectileType === 'LIGHTNING_STRIKE') drawLightPillar(ctx, p); // NEW: S1 Evolution
+        else if (p.projectileType === 'LIGHTNING_STRIKE') renderLightningStrike(ctx, p.pos, time, p.duration || 60); // NEW: S1 Render
         else if (p.projectileType === 'SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // NEW: S3 Evolution
         else if (p.projectileType === 'VOID_SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // NEW: S3 Evolution Gate Variant
-        else if (p.projectileType === 'NEBULA_FIELD') drawNebulaField(ctx, p, time); // NEW: S4 Evolution
-        else if (p.projectileType === 'CHAIN_LIGHTNING') drawChainLightning(ctx, p, time); // NEW: Talisman Storm
-        else if (p.projectileType === 'FALLING_METEOR') drawFallingMeteor(ctx, p, time); // NEW: Celestial Wrath
-        else if (p.projectileType === 'METEOR_IMPACT') drawMeteorImpact(ctx, p); // NEW: Meteor Impact
+        else if (p.projectileType === 'NEBULA_FIELD') _drawNebulaField(ctx, p, time); // NEW: S4 Evolution
+        else if (p.projectileType === 'CHAIN_LIGHTNING') _drawChainLightning(ctx, p, time); // NEW: Talisman Storm
+        else if (p.projectileType === 'FALLING_METEOR') _drawFallingMeteor(ctx, p, time); // NEW: Celestial Wrath
+        else if (p.projectileType === 'METEOR_IMPACT') _drawMeteorImpact(ctx, p); // NEW: Meteor Impact
         else if (p.projectileType === 'METEOR_STORM') { /* Container only, no visual */ }
 
 
@@ -7453,7 +5541,7 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
             ctx.restore();
         }
         else if (p.projectileType === 'EXPLOSIVE') {
-            drawElectroBlast(ctx, p, time);
+            _drawElectroBlast(ctx, p, time);
         } else {
             // Fallback: Generic Projectile (Fixes invisible bullets)
             ctx.save();
@@ -7471,15 +5559,57 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
 
 // NOTE: drawLightPillar is defined earlier in the XUANMEN VFX section with enhanced visuals
 
+const _drawScorchMark = (ctx: CanvasRenderingContext2D, p: Entity) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // Scale based heavily on life (fade out)
+    const lifeRatio = p.hp / p.maxHp;
+    ctx.globalAlpha = lifeRatio;
+
+    // Distorted scorched earth
+    ctx.fillStyle = '#1c1917'; // warm grey 900
+
+    // Draw an irregular blob
+    ctx.beginPath();
+    ctx.scale(1, 0.6); // Flat perspective
+    const radius = p.radius || 40;
+
+    // 8 points of irregularity
+    for (let i = 0; i <= 8; i++) {
+        // Fix Lint: p.id is string. Use a simple hash behavior for randomness.
+        const seed = p.id.charCodeAt(0) + (p.id.length * 10);
+        const angle = (i / 8) * Math.PI * 2;
+        const r = radius * (0.8 + Math.sin(i * 3 + seed) * 0.2); // Pseudo-random shape
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner Char (Darker)
+    ctx.globalAlpha = lifeRatio * 0.8;
+    ctx.fillStyle = '#0f172a'; // slate 900
+    ctx.beginPath();
+    ctx.scale(0.7, 0.7);
+    ctx.arc(0, 0, radius * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+};
+
 export const batchRenderParticles = (ctx: CanvasRenderingContext2D, particles: Entity[], time: number) => {
     particles.forEach(p => {
         if (p.particleType === 'LIGHT_PILLAR') drawLightPillar(ctx, p); // NEW: Xuanmen S1 Detonate
-        else if (p.particleType === 'MUZZLE_FLASH') drawMuzzleFlash(ctx, p);
-        else if (p.particleType === 'TARGETED') drawHighNoonTarget(ctx, p, time);
+        else if (p.particleType === 'MUZZLE_FLASH') _drawMuzzleFlash(ctx, p);
+        else if (p.particleType === 'TARGETED') _drawHighNoonTarget(ctx, p, time);
         else if (p.particleType === 'LEAF') drawLeaf(ctx, p, time);
         else if (p.particleType === 'SHOCKWAVE') drawImpactBurst(ctx, p);
         else if (p.particleType === 'DEBRIS') drawDebris(ctx, p);
         else if (p.particleType === 'SLASH') drawSlash(ctx, p);
+        else if (p.particleType === 'SCORCH') _drawScorchMark(ctx, p);
         else {
             ctx.save();
             ctx.translate(p.pos.x, p.pos.y);

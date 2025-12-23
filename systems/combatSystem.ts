@@ -23,7 +23,38 @@ export interface CombatContext {
     zoom?: number;
 }
 
+// [NEW] Centralized Damage Multiplier Calculation
+export const calculateDamageMultiplier = (player: Entity, stats: GameState): number => {
+    const mods = player.modifiers || {} as any;
+    let modMult = (mods.damageMult || 1);
+
+    // 1. Buffs (Camp System)
+    if (player.activeBuffs && player.activeBuffs['VIOLENCE']) {
+        modMult += 0.5; // +50% Damage from Violence Buff
+    }
+
+    // 2. Class Passives / Logic
+    // Mantra Chanting (Stationary Buff)
+    if (mods.hasMantraChanting && player.stationaryTimer && player.stationaryTimer > 60) {
+        modMult += 0.5; // +50% Damage while channeled
+    }
+    // Five Elements Cycle
+    if (mods.hasFiveElements && player.fiveElementsPhase !== undefined) {
+        if (player.fiveElementsPhase === 0) modMult += 0.2; // Metal: Sharpness
+        if (player.fiveElementsPhase === 3) modMult += 0.3; // Fire: Explosion
+    }
+    // Soul Harvest
+    if (mods.hasSoulHarvest && mods.soulCount) {
+        const soulBonus = Math.min(0.5, Math.floor(mods.soulCount / 10) * 0.01);
+        modMult += soulBonus;
+    }
+
+    // 3. Global Level Scaling
+    return (1 + (stats.level * 0.1)) * modMult;
+};
+
 const spawnParticle = (particles: Entity[], pos: Vector2, color: string, count: number, speed: number, size: number = 3) => {
+
     for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const vel = Math.random() * speed;
@@ -79,7 +110,7 @@ export const updateFunnels = (ctx: CombatContext, now: number, characterClass: C
 
     if (!player.funnelCooldowns) player.funnelCooldowns = [];
     const baseStats = CLASS_STATS[characterClass];
-    const damageMult = (1 + (stats.level * 0.1)) * mods.damageMult;
+    const damageMult = calculateDamageMultiplier(player, stats);
     const fireRateMult = mods.funnelFireRateMult || 1.0;
     const baseCooldown = 800;
 
@@ -267,24 +298,9 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
     player.cooldowns[skill.id] = now + skill.cooldown;
 
     const mods = player.modifiers || {} as any;
-    let modMult = (mods.damageMult || 1);
 
-    // NEW: Mantra Chanting (Passive)
-    if (mods.hasMantraChanting && player.stationaryTimer && player.stationaryTimer > 60) {
-        modMult += 0.5; // +50% Damage while channelled
-    }
-    // NEW: Five Elements Cycle
-    if (mods.hasFiveElements && player.fiveElementsPhase !== undefined) {
-        if (player.fiveElementsPhase === 0) modMult += 0.2; // Metal: Sharpness
-        if (player.fiveElementsPhase === 3) modMult += 0.3; // Fire: Explosion
-    }
-    // NEW: Soul Harvest (Passive)
-    if (mods.hasSoulHarvest && mods.soulCount) {
-        const soulBonus = Math.min(0.5, Math.floor(mods.soulCount / 10) * 0.01);
-        modMult += soulBonus;
-    }
-
-    let damageMult = (1 + (stats.level * 0.1)) * modMult;
+    // [REFACTORED] Use centralized helper
+    let damageMult = calculateDamageMultiplier(player, stats);
     const rangeMult = mods.rangeMult || 1.0;
 
     const worldMouseX = (mouse.x / zoom) + camera.x;
@@ -581,7 +597,7 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
             const worldMouseY = (mouse.y / zoom) + camera.y;
 
             // Spawn Void Rift entity
-            console.log('[COMBAT] Creating VOID_RIFT projectile at', worldMouseX, worldMouseY);
+            // console.log('[COMBAT] Creating VOID_RIFT projectile at', worldMouseX, worldMouseY);
             projectiles.push({
                 id: `VOID_RIFT_${Math.random()}`, type: 'projectile', projectileType: 'VOID_RIFT',
                 pos: { x: worldMouseX, y: worldMouseY },
@@ -592,7 +608,7 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 duration: 300, // 5 seconds total
                 maxDuration: 300 // For phase calculation
             });
-            console.log('[COMBAT] projectiles.length after push:', projectiles.length);
+            // console.log('[COMBAT] projectiles.length after push:', projectiles.length);
             player.attackAnim = 40; // Visual Trigger
             player.attackAnim = 40; // Visual Trigger
 
@@ -633,20 +649,8 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
     const baseStats = CLASS_STATS[characterClass];
     const mods = player.modifiers || {} as any;
 
-    let modMult = (mods.damageMult || 1);
-    // NEW: Mantra Buffs
-    if (mods.hasMantraChanting && player.stationaryTimer && player.stationaryTimer > 60) modMult += 0.5;
-    if (mods.hasFiveElements && player.fiveElementsPhase !== undefined) {
-        if (player.fiveElementsPhase === 0) modMult += 0.2;
-        if (player.fiveElementsPhase === 3) modMult += 0.3;
-    }
-    // NEW: Soul Harvest (Passive)
-    if (mods.hasSoulHarvest && mods.soulCount) {
-        const soulBonus = Math.min(0.5, Math.floor(mods.soulCount / 10) * 0.01);
-        modMult += soulBonus;
-    }
-
-    const damageMult = (1 + (stats.level * 0.1)) * modMult;
+    // [REFACTORED] Use centralized helper
+    const damageMult = calculateDamageMultiplier(player, stats);
     const rangeMult = mods.rangeMult || 1.0;
     const now = Date.now();
 
@@ -793,7 +797,7 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
 
     const baseStats = CLASS_STATS[characterClass];
     const mods = player.modifiers || {} as any;
-    const damageMult = (1 + (stats.level * 0.1)) * (mods.damageMult || 1);
+    const damageMult = calculateDamageMultiplier(player, stats);
     const rangeMult = mods.rangeMult || 1.0;
 
     const worldMouseX = (mouse.x / zoom) + camera.x;

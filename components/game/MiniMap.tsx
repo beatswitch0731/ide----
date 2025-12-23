@@ -10,12 +10,13 @@ interface MiniMapProps {
     bossEntities: Entity[];
     decorations: Entity[];
     props: Entity[]; // [NEW] Added props to render altars
+    items: Entity[]; // [NEW] Added items
     mapType: MapType;
     weather: WeatherType;
     onClose: () => void;
 }
 
-const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntities, decorations, props, mapType, weather, onClose }) => {
+const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntities, decorations, props, items, mapType, weather, onClose }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
@@ -86,6 +87,57 @@ const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntiti
                 }
             }
         });
+
+        // [NEW] Draw Monster Camps (Lantern Poles marking camps)
+        props.forEach(p => {
+            if (p.subtype === DecorationType.CAMPFIRE_SAFE) {
+                const ax = (p.pos.x / TILE_SIZE) * SCALE;
+                const ay = (p.pos.y / TILE_SIZE) * SCALE;
+
+                // Campfire Icon (Bright Orange)
+                ctx.shadowColor = '#f97316';
+                ctx.shadowBlur = 8;
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        });
+
+        // [NEW] Draw Items (Loot)
+        if (items) {
+            items.forEach(i => {
+                const ix = (i.pos.x / TILE_SIZE) * SCALE;
+                const iy = (i.pos.y / TILE_SIZE) * SCALE;
+
+                let color = '#facc15'; // Default XP (Yellow)
+                let size = 2;
+
+                // Manual check string to avoid import issues if enum is tricky in this file context
+                if (i.itemType === 'HEALTH_POTION') color = '#22c55e'; // Green
+                else if (i.itemType === 'BUFF_RED') { color = '#ef4444'; size = 4; } // Red Star
+                else if (i.itemType === 'BUFF_BLUE') { color = '#3b82f6'; size = 4; } // Blue Star
+                else if (i.itemType === 'BUFF_SPEED') { color = '#f59e0b'; size = 4; } // Gold Star
+                else if (i.itemType === 'XP_CRYSTAL') {
+                    // Check if it's a "Resource Patch" crystal (usually larger value)
+                    if ((i as any).value > 20) size = 3;
+                }
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                if (size > 3) {
+                    // Draw Diamond for Buffs
+                    ctx.moveTo(ix, iy - size);
+                    ctx.lineTo(ix + size, iy);
+                    ctx.lineTo(ix, iy + size);
+                    ctx.lineTo(ix - size, iy);
+                } else {
+                    ctx.arc(ix, iy, size, 0, Math.PI * 2);
+                }
+                ctx.fill();
+            });
+        }
 
         // 2. Draw Vector Overlays (Bosses & Player) - Using SCALE
 
@@ -292,6 +344,17 @@ const MiniMap: React.FC<MiniMapProps> = ({ isVisible, map, playerPos, bossEntiti
                     <div className="flex items-center gap-3">
                         <div className="w-5 h-5 bg-cyan-400 rotate-45 border-2 border-white shadow-lg shadow-cyan-400/50"></div>
                         <span className="text-slate-200 font-bold text-sm">升级祭坛</span>
+                    </div>
+                    {/* [NEW] Legend Items */}
+                    <div className="flex items-center gap-3">
+                        <div className="w-5 h-5 rounded-full bg-orange-500 border-2 border-white shadow-lg shadow-orange-500/50 flex items-center justify-center">
+                            <span className="text-xs text-white">🔥</span>
+                        </div>
+                        <span className="text-slate-200 font-bold text-sm">怪物营地</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <div className="w-4 h-4 bg-yellow-400 border border-white shadow-lg shadow-yellow-400/50"></div>
+                        <span className="text-slate-200 font-bold text-sm">宝藏</span>
                     </div>
                 </div>
             </div>

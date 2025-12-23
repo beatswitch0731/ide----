@@ -1,6 +1,7 @@
 
 import React, { useRef, useEffect, useState } from 'react';
-import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_PALETTES, SPRITE_PALETTES, ALL_UPGRADES, IAIDO_CHARGE_FRAMES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS } from '../../../constants';
+import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_PALETTES, SPRITE_PALETTES, IAIDO_CHARGE_FRAMES } from '../../../constants';
+import { ALL_UPGRADES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS } from '../../../configs/upgrades';
 import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, ElementalType } from '../../../types';
 import { ChevronsUp, Settings, Volume2, VolumeX, Music, Zap, X, Disc, SkipForward, SkipBack, Anchor } from 'lucide-react';
 import { audioManager } from '../../../services/audioSystem';

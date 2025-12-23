@@ -1,143 +1,57 @@
-import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from '../../../constants';
-import { TileType, Entity, Decoration, DecorationType, WeatherType, ShrineType, PropType, BossType, TreeType, BuildingType, BossTriggerState, MapType } from '../../../types';
-import { getBossForMap } from '../../../data/bosses/bossData';
+/**
+ * Rogue Grassland Map Generator
+ * 翠绿草原地图生成器
+ */
+
+import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '../../../constants';
+import { TileType, Entity, Decoration, DecorationType, WeatherType, ShrineType, PropType, BossTriggerState, TreeType } from '../../../types';
 
 export const generateRogueGrassland = (weather: WeatherType) => {
     const map: TileType[][] = [];
     const seeds: number[][] = [];
-    const trees: Entity[] = []; // Unified decoration array
+    const trees: Entity[] = [];
     const puddles: { x: number, y: number, w: number, h: number }[] = [];
     const groundDetails: Decoration[][] = [];
     const shrines: Entity[] = [];
     const props: Entity[] = [];
     const boats: Entity[] = [];
 
-    // --- NOISE GENERATORS ---
-    const baseNoise = (nx: number, ny: number) => {
-        return Math.sin(nx * 0.05) * Math.cos(ny * 0.05) + Math.sin(nx * 0.15 + ny * 0.1) * 0.5;
+    const noise = (nx: number, ny: number) => {
+        return Math.sin(nx * 0.1) * Math.cos(ny * 0.1) + Math.sin(nx * 0.25 + ny * 0.2) * 0.5;
     };
 
-    // Altitude Noise (Highlands / Cliffs)
-    const altitudeNoise = (nx: number, ny: number) => {
-        return Math.sin(nx * 0.08 + 100) * Math.cos(ny * 0.08 + 100);
-    };
-
-    // Forest Density Noise
-    const forestNoise = (nx: number, ny: number) => {
-        return Math.cos(nx * 0.1) * Math.sin(ny * 0.1) + Math.sin(nx * 0.3) * 0.3;
-    };
-
-    let altarSpawned = false;
-    let guardianStatueSpawned = false;
-    let fishermanHutSpawned = false;
-
+    // Generate base terrain
     for (let y = 0; y < MAP_HEIGHT; y++) {
         const row: TileType[] = [];
         const seedRow: number[] = [];
         const detailRow: Decoration[] = [];
 
         for (let x = 0; x < MAP_WIDTH; x++) {
-            const nBase = baseNoise(x, y);
-            const nAlt = altitudeNoise(x, y);
-            const nForest = forestNoise(x, y);
-
+            const n = noise(x, y);
             seedRow.push(Math.random());
 
-            // --- BIOME SELECTION ---
-            let tile = TileType.GRASS;
+            if (n < -0.5) row.push(TileType.WATER);
+            else if (n < -0.3) row.push(TileType.SAND);
+            else if (n > 0.8) row.push(TileType.MOUNTAIN);
+            else row.push(TileType.GRASS);
 
-            // FIXED: Reduced water threshold to prevent massive water coverage
-            if (nBase < -0.65) tile = TileType.WATER;  // Was -0.4, now -0.65 (much less water)
-            else if (nBase < -0.55) tile = TileType.SAND; // Shoreline (was -0.25, now -0.55)
-            else {
-                // Land Types
-                if (nAlt > 0.6) tile = TileType.MOUNTAIN; // Highlands
-                else if (nAlt > 0.4 && Math.random() > 0.5) tile = TileType.MOUNTAIN; // Dithered Edge
-                else tile = TileType.GRASS;
-            }
+            const tile = row[x];
 
-            row.push(tile);
+            // Ground decorations
+            if (tile === TileType.GRASS && Math.random() > 0.85) {
+                const roll = Math.random();
+                let decorType = DecorationType.GRASS_TUFT;
+                if (roll > 0.8) decorType = DecorationType.FLOWER_RED;
+                else if (roll > 0.6) decorType = DecorationType.FLOWER_YELLOW;
+                else if (roll > 0.4) decorType = DecorationType.PEBBLE;
 
-            // --- DECORATION PLACEMENT ---
-            const distFromCenter = Math.sqrt(Math.pow(x - MAP_WIDTH / 2, 2) + Math.pow(y - MAP_HEIGHT / 2, 2));
-            const isCenterSafeZone = distFromCenter < 10;
-
-            // 1. BOSS TRIGGER - REMOVED: Now using E-key trigger system in bossManager.ts
-            // Old CORRUPTED_HEART decoration removed
-
-            // 2. GUARDIAN STATUE (Highlands)
-            if (!guardianStatueSpawned && tile === TileType.MOUNTAIN && Math.random() > 0.99) {
-                shrines.push({
-                    id: `guardian_${x}_${y}`, type: 'shrine',
-                    shrineType: ShrineType.HEAL, // Using HEAL type logic for ease
-                    pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
-                    velocity: { x: 0, y: 0 }, radius: 40, color: '#9ca3af', hp: 1, maxHp: 1,
-                    shrineUsed: false
+                detailRow.push({
+                    type: decorType,
+                    x: Math.random() * (TILE_SIZE - 8) + 4,
+                    y: Math.random() * (TILE_SIZE - 8) + 4,
+                    scale: 0.8 + Math.random() * 0.4
                 });
-                guardianStatueSpawned = true;
-                detailRow.push({ type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 });
-            }
-            // 3. FISHERMAN HUT (Shoreline)
-            else if (!fishermanHutSpawned && tile === TileType.SAND && Math.random() > 0.995) {
-                trees.push({
-                    id: `hut_${x}_${y}`, type: 'tree',
-                    subtype: DecorationType.BUILDING,
-                    buildingType: BuildingType.FISHERMAN_HUT,
-                    pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
-                    velocity: { x: 0, y: 0 }, radius: 60, color: '#ca8a04', hp: 1000, maxHp: 1000
-                });
-                fishermanHutSpawned = true;
-                detailRow.push({ type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 });
-            }
-            // 4. TREES & GRASS (REDUCED DENSITY)
-            else if (tile === TileType.GRASS) {
-                if (nForest > 0.6) { // Deep Forest
-                    if (Math.random() > 0.75) { // Reduced from 0.6 (make it sparser)
-                        trees.push({
-                            id: `tree_${x}_${y}`, type: 'tree',
-                            treeType: TreeType.PINE,
-                            pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
-                            velocity: { x: 0, y: 0 }, radius: 30, color: '#064e3b', hp: 50, maxHp: 50
-                        });
-                        detailRow.push({ type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 });
-                    } else {
-                        detailRow.push({ type: DecorationType.GRASS_TUFT, x: Math.random() * 40, y: Math.random() * 40, scale: 1 });
-                    }
-                }
-                else { // Meadow
-                    if (Math.random() > 0.995) { // Reduced from 0.985 (much sparser)
-                        trees.push({
-                            id: `tree_${x}_${y}`, type: 'tree',
-                            treeType: TreeType.OAK,
-                            pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
-                            velocity: { x: 0, y: 0 }, radius: 30, color: '#166534', hp: 50, maxHp: 50
-                        });
-                    }
-                    // New decoration distribution with reduced grass and obstacles
-                    const r = Math.random();
-                    let dType = DecorationType.PEBBLE; // Default: empty equivalent
-                    if (r < 0.15) dType = DecorationType.GRASS_TUFT;       // 15% grass
-                    else if (r < 0.20) dType = DecorationType.FLOWER_RED;  // 5% red flower
-                    else if (r < 0.25) dType = DecorationType.FLOWER_YELLOW; // 5% yellow flower
-                    else if (r < 0.26) dType = DecorationType.BERRY_BUSH;  // 1% berry bush (Rare)
-                    else if (r < 0.27) dType = DecorationType.ROSE_BUSH;   // 1% rose bush (Rare)
-                    else if (r < 0.30) dType = DecorationType.ROCK;        // 3% rock
-                    // else (70%): PEBBLE (open space)
-
-                    detailRow.push({ type: dType, x: Math.random() * 40, y: Math.random() * 40, scale: 0.8 + Math.random() * 0.4 });
-                }
-            }
-            // 5. SHORELINE DECOR
-            else if (tile === TileType.SAND) {
-                if (Math.random() > 0.98) detailRow.push({ type: DecorationType.ROCK, x: 20, y: 20, scale: 1 }); // Less rocks
-                else if (Math.random() > 0.9) detailRow.push({ type: DecorationType.PEBBLE, x: Math.random() * 40, y: Math.random() * 40, scale: 0.5 });
-                else detailRow.push({ type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 });
-            }
-            // 6. MOUNTAIN DECOR
-            else if (tile === TileType.MOUNTAIN) {
-                detailRow.push({ type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 });
-            }
-            else {
+            } else {
                 detailRow.push({ type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 });
             }
         }
@@ -146,36 +60,18 @@ export const generateRogueGrassland = (weather: WeatherType) => {
         groundDetails.push(detailRow);
     }
 
-
-    // --- BOSS TEMPLE SPAWN ---
-    // Place temple near center but slightly offset
+    // --- BOSS ALTAR SPAWN ---
     const altarX = Math.floor(MAP_WIDTH / 2);
     const altarY = Math.floor(MAP_HEIGHT / 2) - 5;
 
-    // Determine Boss Type for this run
-    const bossType = getBossForMap(MapType.GRASSLAND);
-    let templeType = DecorationType.BOSS_ALTAR;
-    let templeRadius = 60;
-
-    if (bossType === BossType.TOXIC_TITAN) {
-        templeType = DecorationType.TOXIC_REACTOR;
-        templeRadius = 70;
-    } else if (bossType === BossType.SHOGUN) {
-        templeType = DecorationType.SHOGUN_SHRINE;
-        templeRadius = 70;
-    } else if (bossType === BossType.DEVIL_BOY) {
-        templeType = DecorationType.HELLFIRE_TOTEM;
-        templeRadius = 70;
-    }
-
     props.push({
-        id: 'BOSS_TEMPLE_MAIN',
+        id: 'BOSS_ALTAR_GRASSLAND',
         type: 'prop',
-        subtype: templeType,
+        subtype: DecorationType.BOSS_ALTAR,
         pos: { x: altarX * TILE_SIZE + TILE_SIZE / 2, y: altarY * TILE_SIZE + TILE_SIZE / 2 },
         velocity: { x: 0, y: 0 },
-        radius: templeRadius,
-        color: '#ef4444',
+        radius: 70,
+        color: '#22c55e',
         hp: 1000,
         maxHp: 1000,
         propType: PropType.ALTAR,
@@ -183,106 +79,141 @@ export const generateRogueGrassland = (weather: WeatherType) => {
         bossTriggerState: BossTriggerState.IDLE
     });
 
-    // --- LEVEL UP ALTARS (6 evenly distributed) ---
-    // Hexagon pattern around center
-    const centerX = MAP_WIDTH / 2;
-    const centerY = MAP_HEIGHT / 2;
-    const altarRadius = Math.min(MAP_WIDTH, MAP_HEIGHT) * 0.35; // 35% of map size
-
-    for (let i = 0; i < 6; i++) {
-        const angle = (i * 60) * (Math.PI / 180);
-        const ax = Math.floor(centerX + Math.cos(angle) * altarRadius);
-        const ay = Math.floor(centerY + Math.sin(angle) * altarRadius);
-
-        // Ensure valid bounds
-        const safeAx = Math.max(5, Math.min(MAP_WIDTH - 5, ax));
-        const safeAy = Math.max(5, Math.min(MAP_HEIGHT - 5, ay));
-
-        props.push({
-            id: `LEVEL_ALTAR_${i}`,
-            type: 'prop',
-            subtype: DecorationType.LEVEL_ALTAR,
-            pos: { x: safeAx * TILE_SIZE + TILE_SIZE / 2, y: safeAy * TILE_SIZE + TILE_SIZE / 2 },
-            velocity: { x: 0, y: 0 },
-            radius: 50,
-            color: '#06b6d4', // Cyan
-            hp: 9999,
-            maxHp: 9999,
-            propType: PropType.ALTAR,
-            propActive: true
-        });
-
-        // Clear ground for Altar
-        for (let dy = -1; dy <= 1; dy++) {
-            for (let dx = -1; dx <= 1; dx++) {
-                if (map[safeAy + dy]?.[safeAx + dx]) {
-                    map[safeAy + dy][safeAx + dx] = TileType.STONE_FLOOR;
-                    // Remove existing decorations/trees there
-                    const gDecor = groundDetails[safeAy + dy][safeAx + dx];
-                    if (gDecor) { gDecor.type = DecorationType.PEBBLE; gDecor.scale = 0; }
+    // Clear ground around altar
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            if (map[altarY + dy]?.[altarX + dx]) {
+                map[altarY + dy][altarX + dx] = TileType.GRASS;
+                if (groundDetails[altarY + dy]) {
+                    groundDetails[altarY + dy][altarX + dx] = { type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 };
                 }
             }
         }
-        // Remove trees in vicinity
-        const altarPos = { x: safeAx * TILE_SIZE, y: safeAy * TILE_SIZE };
-        for (let k = trees.length - 1; k >= 0; k--) {
-            if (Math.hypot(trees[k].pos.x - altarPos.x, trees[k].pos.y - altarPos.y) < 100) {
-                trees.splice(k, 1);
-            }
-        }
     }
-    // Ensure ground below is valid
-    if (map[altarY] && map[altarY][altarX]) {
-        map[altarY][altarX] = TileType.STONE_FLOOR;
-        // Add 3x3 stone floor area
-        for (let dy = -1; dy <= 1; dy++) {
-            for (let dx = -1; dx <= 1; dx++) {
-                if (map[altarY + dy]?.[altarX + dx]) map[altarY + dy][altarX + dx] = TileType.STONE_FLOOR;
+
+    // --- TREES AND OBSTACLES ---
+    for (let y = 0; y < MAP_HEIGHT; y++) {
+        for (let x = 0; x < MAP_WIDTH; x++) {
+            const tile = map[y][x];
+            const px = x * TILE_SIZE + TILE_SIZE / 2;
+            const py = y * TILE_SIZE + TILE_SIZE / 2;
+
+            // Skip altar area
+            if (Math.abs(x - altarX) <= 2 && Math.abs(y - altarY) <= 2) continue;
+
+            if (tile === TileType.GRASS && Math.random() > 0.96) {
+                const roll = Math.random();
+                let treeType = TreeType.OAK;
+                if (roll > 0.7) treeType = TreeType.PINE;
+                else if (roll > 0.4) treeType = TreeType.WILLOW;
+
+                trees.push({
+                    id: `tree-${x}-${y}`,
+                    type: 'tree',
+                    treeType: treeType,
+                    pos: { x: px, y: py },
+                    velocity: { x: 0, y: 0 },
+                    radius: 22,
+                    color: '#16a34a',
+                    hp: 999, maxHp: 999,
+                    scale: 0.9 + Math.random() * 0.3
+                });
+            }
+
+            // Shrines and props
+            if (tile === TileType.GRASS && Math.random() > 0.99) {
+                const hasObs = trees.some(t => Math.hypot(t.pos.x - px, t.pos.y - py) < 40);
+                if (!hasObs) {
+                    const r = Math.random();
+                    if (r < 0.15) {
+                        let sType = ShrineType.COOLDOWN;
+                        let color = '#38bdf8';
+                        if (Math.random() < 0.4) { sType = ShrineType.HEAL; color = '#22c55e'; }
+
+                        shrines.push({
+                            id: `shrine-${x}-${y}`,
+                            type: 'shrine',
+                            shrineType: sType,
+                            pos: { x: px, y: py },
+                            velocity: { x: 0, y: 0 },
+                            radius: 25,
+                            color: color,
+                            hp: 1, maxHp: 1,
+                            shrineUsed: false
+                        });
+                    }
+                    else if (r < 0.30) {
+                        props.push({
+                            id: `chest-${x}-${y}`,
+                            type: 'prop',
+                            propType: PropType.CHEST,
+                            pos: { x: px, y: py },
+                            velocity: { x: 0, y: 0 },
+                            radius: 20,
+                            color: '#facc15',
+                            hp: 1, maxHp: 1,
+                            propActive: true
+                        });
+                    }
+                }
             }
         }
     }
 
-    // Force Heart Fallback - REMOVED: Boss now triggers via E-key system
-
-    // Clear Center (Spawn Point)
+    // Clear player spawn area
     const cx = Math.floor(MAP_WIDTH / 2);
     const cy = Math.floor(MAP_HEIGHT / 2);
     for (let y = cy - 4; y <= cy + 4; y++) {
         for (let x = cx - 4; x <= cx + 4; x++) {
-            if (y >= 0 && y < MAP_HEIGHT && x >= 0 && x < MAP_WIDTH) {
+            if (map[y]?.[x]) {
                 map[y][x] = TileType.GRASS;
-                groundDetails[y][x] = { type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 };
+                const idx = trees.findIndex(t => Math.floor(t.pos.x / TILE_SIZE) === x && Math.floor(t.pos.y / TILE_SIZE) === y);
+                if (idx !== -1) trees.splice(idx, 1);
+                const sIdx = shrines.findIndex(t => Math.floor(t.pos.x / TILE_SIZE) === x && Math.floor(t.pos.y / TILE_SIZE) === y);
+                if (sIdx !== -1) shrines.splice(sIdx, 1);
+                if (groundDetails[y]?.[x]) groundDetails[y][x] = { type: DecorationType.PEBBLE, x: -1, y: -1, scale: 0 };
             }
         }
     }
 
-    // Generate Rogue Boats
-    // INCREASED: More boats to solve river crossing issues
+    // --- BOATS near water ---
     const landTiles = [TileType.GRASS, TileType.SAND];
-    let boatAttempts = 0;
-    while (boats.length < 15 && boatAttempts < 200) { // Was 3/50, now 15/200
-        boatAttempts++;
-        const bx = Math.floor(Math.random() * (MAP_WIDTH - 2)) + 1;
-        const by = Math.floor(Math.random() * (MAP_HEIGHT - 2)) + 1;
-        if (map[by][bx] === TileType.WATER) {
-            // Check adjacency to land
-            let nearLand = false;
-            for (let dy = -1; dy <= 1; dy++) {
-                for (let dx = -1; dx <= 1; dx++) {
-                    if (landTiles.includes(map[by + dy]?.[bx + dx])) nearLand = true;
+    for (let y = 1; y < MAP_HEIGHT - 1; y++) {
+        for (let x = 1; x < MAP_WIDTH - 1; x++) {
+            if (map[y][x] === TileType.WATER) {
+                const neighbors = [
+                    { nx: x, ny: y - 1 }, { nx: x, ny: y + 1 }, { nx: x - 1, ny: y }, { nx: x + 1, ny: y }
+                ];
+                for (const n of neighbors) {
+                    if (map[n.ny]?.[n.nx] && landTiles.includes(map[n.ny][n.nx])) {
+                        if (Math.random() < 0.02) {
+                            boats.push({
+                                id: `boat_${x}_${y}`, type: 'boat',
+                                pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
+                                velocity: { x: 0, y: 0 }, radius: 30, color: '#8b4513', hp: 999, maxHp: 999,
+                                rotation: Math.random() * Math.PI * 2
+                            });
+                            if (groundDetails[n.ny]?.[n.nx]) {
+                                groundDetails[n.ny][n.nx] = { type: DecorationType.DOCK, x: TILE_SIZE / 2, y: TILE_SIZE / 2, scale: 1.0 };
+                            }
+                            break;
+                        }
+                    }
                 }
             }
-            if (nearLand) {
-                boats.push({
-                    id: `boat_${bx}_${by}`, type: 'boat',
-                    pos: { x: bx * TILE_SIZE + 24, y: by * TILE_SIZE + 24 },
-                    velocity: { x: 0, y: 0 }, radius: 30, color: '#a16207', hp: 100, maxHp: 100
-                });
-            }
         }
     }
 
-    // --- PERFORMANCE: Pre-calculate water regions (BFS once, not every frame) ---
+    // Fallback boat
+    if (boats.length === 0) {
+        boats.push({
+            id: `boat_fallback`, type: 'boat',
+            pos: { x: (cx + 5) * TILE_SIZE, y: cy * TILE_SIZE },
+            velocity: { x: 0, y: 0 }, radius: 30, color: '#8b4513', hp: 999, maxHp: 999, rotation: 0
+        });
+    }
+
+    // --- Pre-calculate water regions ---
     const waterRegions: { minX: number, minY: number, maxX: number, maxY: number }[] = [];
     const visitedWater = new Set<string>();
     for (let y = 0; y < MAP_HEIGHT; y++) {
@@ -311,5 +242,5 @@ export const generateRogueGrassland = (weather: WeatherType) => {
         }
     }
 
-    return { map, seeds, trees, puddles, groundDetails, shrines, props, boats, waterRegions };
+    return { map, seeds, trees, puddles, groundDetails, boats, shrines, props, waterRegions };
 };

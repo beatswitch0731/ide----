@@ -1,4 +1,4 @@
-
+﻿
 import React from 'react';
 import { GameState, CharacterClass, GameEventType, GameMode } from '../types';
 import { CLASS_STATS } from '../constants';
@@ -11,9 +11,9 @@ interface UIOverlayProps {
     playerAmmo?: number;
     playerMaxAmmo?: number;
     isReloading?: boolean;
-    onSkillClick?: (slot: number) => void; // [NEW] Callback for UI skill click
-    aimingSlot?: number | null; // [NEW] Currently aiming skill slot for LOL-style targeting
-    // [NEW] Timed Mode Info
+    onSkillClick?: (slot: number) => void;
+    aimingSlot?: number | null;
+    activeBuffs?: Record<string, number>; // [NEW] Active buff timers
     timedModeInfo?: {
         gameMode: GameMode;
         currentWave: number;
@@ -23,7 +23,7 @@ interface UIOverlayProps {
     };
 }
 
-const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo = 14, playerMaxAmmo = 14, isReloading, onSkillClick, aimingSlot, timedModeInfo }) => {
+const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo = 14, playerMaxAmmo = 14, isReloading, onSkillClick, aimingSlot, activeBuffs, timedModeInfo }) => {
     const classStats = CLASS_STATS[characterClass];
 
     // Calculate percentages for SVG ring
@@ -59,6 +59,19 @@ const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo
             case CharacterClass.GUNNER: return <Crosshair size={22} className="text-orange-400" />;
             case CharacterClass.MAGE: return <Flame size={22} className="text-purple-400" />;
             default: return <Sword />;
+        }
+    };
+
+    // [NEW] Buff display helper
+    const getBuffInfo = (buff: string) => {
+        switch (buff) {
+            case 'POISON': return { icon: '☠️', color: '#ef4444', label: '剧毒' };
+            case 'MIRE': return { icon: '🐌', color: '#78350f', label: '泥沼' };
+            case 'VITALITY': return { icon: '❤️', color: '#10b981', label: '活力' };
+            case 'VIOLENCE': return { icon: '⚔️', color: '#f59e0b', label: '暴力' };
+            case 'POLYMORPH': return { icon: '🐔', color: '#d946ef', label: '变形' };
+            case 'GOLD_RUSH': return { icon: '💰', color: '#facc15', label: '淘金' };
+            default: return { icon: '?', color: '#888', label: buff };
         }
     };
 
@@ -172,159 +185,194 @@ const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo
             </div>
 
             {/* --- PLAYER HUD (Bottom Left) --- */}
-            <div className="absolute bottom-4 left-4 flex items-end gap-3 pointer-events-auto">
+            <div className="absolute bottom-4 left-4 flex flex-col gap-2 pointer-events-auto">
 
-                {/* Avatar & Circular XP Bar */}
-                <div className="relative w-20 h-20 flex-shrink-0">
-                    {/* Level Badge */}
-                    <div className="absolute -top-1 -right-1 bg-yellow-500 text-black font-black text-xs w-6 h-6 rounded-full flex items-center justify-center border-2 border-slate-900 z-20 shadow-md">
-                        {stats.level}
+                {/* [NEW] Active Buff Icons */}
+                {activeBuffs && Object.keys(activeBuffs).length > 0 && (
+                    <div className="flex gap-2">
+                        {Object.entries(activeBuffs).map(([buffType, duration]) => {
+                            const dur = duration as number;
+                            if (dur <= 0) return null;
+                            const info = getBuffInfo(buffType);
+                            const maxDuration = buffType.includes('VITAL') || buffType.includes('VIOLENCE') ? 60000 : 30000;
+                            const pct = Math.max(0, Math.min(100, (dur / maxDuration) * 100));
+                            return (
+                                <div key={buffType} className="flex flex-col items-center group relative">
+                                    <div className="w-10 h-10 rounded-lg flex items-center justify-center text-xl relative overflow-hidden"
+                                        style={{
+                                            background: `linear-gradient(135deg, ${info.color}40, ${info.color}20)`,
+                                            border: `2px solid ${info.color}`,
+                                            boxShadow: `0 0 8px ${info.color}40`
+                                        }}>
+                                        {info.icon}
+                                        {/* Duration Bar */}
+                                        <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/50">
+                                            <div className="h-full transition-all duration-200" style={{ width: `${pct}%`, backgroundColor: info.color }} />
+                                        </div>
+                                    </div>
+                                    {/* Tooltip */}
+                                    <div className="absolute bottom-12 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 border border-slate-700">
+                                        {info.label} ({Math.ceil(dur / 1000)}s)
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
+                )}
 
-                    {/* Circular Progress SVG */}
-                    <svg className="w-full h-full -rotate-90 drop-shadow-lg" viewBox="0 0 80 80">
-                        {/* Background Ring */}
-                        <circle
-                            cx="40" cy="40" r={circleRadius}
-                            fill="rgba(15, 23, 42, 0.6)"
-                            stroke="rgba(255, 255, 255, 0.1)"
-                            strokeWidth="4"
-                        />
-                        {/* XP Progress Ring */}
-                        <circle
-                            cx="40" cy="40" r={circleRadius}
-                            fill="transparent"
-                            stroke="#facc15"
-                            strokeWidth="4"
-                            strokeDasharray={circumference}
-                            strokeDashoffset={xpOffset}
-                            strokeLinecap="round"
-                            className="transition-all duration-500 ease-out"
-                        />
-                    </svg>
+                <div className="flex items-end gap-3">
+                    {/* Avatar & Circular XP Bar */}
+                    <div className="relative w-20 h-20 flex-shrink-0">
+                        {/* Level Badge */}
+                        <div className="absolute -top-1 -right-1 bg-yellow-500 text-black font-black text-xs w-6 h-6 rounded-full flex items-center justify-center border-2 border-slate-900 z-20 shadow-md">
+                            {stats.level}
+                        </div>
 
-                    {/* Class Icon (Centered) */}
-                    <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-11 h-11 rounded-full bg-slate-800/90 flex items-center justify-center backdrop-blur-sm shadow-inner ring-1 ring-white/10">
-                            {getClassIcon()}
+                        {/* Circular Progress SVG */}
+                        <svg className="w-full h-full -rotate-90 drop-shadow-lg" viewBox="0 0 80 80">
+                            {/* Background Ring */}
+                            <circle
+                                cx="40" cy="40" r={circleRadius}
+                                fill="rgba(15, 23, 42, 0.6)"
+                                stroke="rgba(255, 255, 255, 0.1)"
+                                strokeWidth="4"
+                            />
+                            {/* XP Progress Ring */}
+                            <circle
+                                cx="40" cy="40" r={circleRadius}
+                                fill="transparent"
+                                stroke="#facc15"
+                                strokeWidth="4"
+                                strokeDasharray={circumference}
+                                strokeDashoffset={xpOffset}
+                                strokeLinecap="round"
+                                className="transition-all duration-500 ease-out"
+                            />
+                        </svg>
+
+                        {/* Class Icon (Centered) */}
+                        <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="w-11 h-11 rounded-full bg-slate-800/90 flex items-center justify-center backdrop-blur-sm shadow-inner ring-1 ring-white/10">
+                                {getClassIcon()}
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                {/* Stats Panel (Glassmorphism) */}
-                <div className="flex flex-col gap-1 mb-2">
+                    {/* Stats Panel (Glassmorphism) */}
+                    <div className="flex flex-col gap-1 mb-2">
 
-                    {/* --- GUNNER AMMO BAR --- */}
-                    {characterClass === CharacterClass.GUNNER && (
-                        <div className="mb-2 bg-slate-900/80 backdrop-blur-md border border-slate-600 rounded-md p-1.5 shadow-lg flex gap-1 items-center">
-                            {isReloading ? (
-                                <div className="text-xs font-bold text-yellow-500 animate-pulse px-2 uppercase tracking-widest">Reloading...</div>
-                            ) : (
-                                Array.from({ length: playerMaxAmmo }).map((_, i) => {
-                                    const isActive = i < playerAmmo;
+                        {/* --- GUNNER AMMO BAR --- */}
+                        {characterClass === CharacterClass.GUNNER && (
+                            <div className="mb-2 bg-slate-900/80 backdrop-blur-md border border-slate-600 rounded-md p-1.5 shadow-lg flex gap-1 items-center">
+                                {isReloading ? (
+                                    <div className="text-xs font-bold text-yellow-500 animate-pulse px-2 uppercase tracking-widest">Reloading...</div>
+                                ) : (
+                                    Array.from({ length: playerMaxAmmo }).map((_, i) => {
+                                        const isActive = i < playerAmmo;
 
-                                    // Color logic:
-                                    // Last 3 bullets (index 0, 1, 2) => RED
-                                    // Next 5 bullets (index 3-7) => ORANGE
-                                    // Rest (index 8-13) => YELLOW
+                                        // Color logic:
+                                        // Last 3 bullets (index 0, 1, 2) => RED
+                                        // Next 5 bullets (index 3-7) => ORANGE
+                                        // Rest (index 8-13) => YELLOW
 
-                                    let barColor = 'bg-yellow-400';
-                                    let glow = '';
+                                        let barColor = 'bg-yellow-400';
+                                        let glow = '';
 
-                                    if (i < 3) {
-                                        barColor = 'bg-red-500';
-                                        if (isActive) glow = 'shadow-[0_0_5px_rgba(239,68,68,0.8)]';
-                                    } else if (i < 8) {
-                                        barColor = 'bg-orange-500';
-                                        if (isActive) glow = 'shadow-[0_0_4px_rgba(249,115,22,0.6)]';
-                                    }
+                                        if (i < 3) {
+                                            barColor = 'bg-red-500';
+                                            if (isActive) glow = 'shadow-[0_0_5px_rgba(239,68,68,0.8)]';
+                                        } else if (i < 8) {
+                                            barColor = 'bg-orange-500';
+                                            if (isActive) glow = 'shadow-[0_0_4px_rgba(249,115,22,0.6)]';
+                                        }
 
-                                    return (
-                                        <div
-                                            key={i}
-                                            className={`
+                                        return (
+                                            <div
+                                                key={i}
+                                                className={`
                                         w-1.5 h-3 rounded-sm transition-all duration-200
                                         ${!isActive ? 'bg-slate-700' : `${barColor} ${glow}`}
                                     `}
-                                        />
-                                    )
-                                })
-                            )}
-                        </div>
-                    )}
-
-                    <div className="bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-lg p-2 pr-4 shadow-lg flex flex-col gap-1 min-w-[140px]">
-
-                        {/* HP Row */}
-                        <div className="flex items-center gap-2">
-                            <Heart size={18} className="text-red-500 fill-red-500" />
-                            <div className="flex-1 h-2 bg-slate-700/50 rounded-full overflow-hidden">
-                                <div className="h-full bg-red-500 rounded-full transition-all duration-300" style={{ width: `${hpPct}%` }}></div>
+                                            />
+                                        )
+                                    })
+                                )}
                             </div>
-                            <span className="text-sm font-bold text-white font-mono min-w-[60px] text-right">
-                                {Math.ceil(stats.playerHp)}
-                            </span>
-                        </div>
+                        )}
 
-                        {/* Attack Row */}
-                        <div className="flex items-center gap-2">
-                            <Sword size={18} className="text-sky-400" />
-                            <span className="text-xs text-sky-200 uppercase tracking-wider flex-1">攻击力</span>
-                            <span className="text-sm font-bold text-sky-400 font-mono">
-                                {Math.floor(stats.currentDamage)}
-                            </span>
+                        <div className="bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-lg p-2 pr-4 shadow-lg flex flex-col gap-1 min-w-[140px]">
+
+                            {/* HP Row */}
+                            <div className="flex items-center gap-2">
+                                <Heart size={18} className="text-red-500 fill-red-500" />
+                                <div className="flex-1 h-2 bg-slate-700/50 rounded-full overflow-hidden">
+                                    <div className="h-full bg-red-500 rounded-full transition-all duration-300" style={{ width: `${hpPct}%` }}></div>
+                                </div>
+                                <span className="text-sm font-bold text-white font-mono min-w-[60px] text-right">
+                                    {Math.ceil(stats.playerHp)}
+                                </span>
+                            </div>
+
+                            {/* Attack Row */}
+                            <div className="flex items-center gap-2">
+                                <Sword size={18} className="text-sky-400" />
+                                <span className="text-xs text-sky-200 uppercase tracking-wider flex-1">攻击力</span>
+                                <span className="text-sm font-bold text-sky-400 font-mono">
+                                    {Math.floor(stats.currentDamage)}
+                                </span>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                {/* Skills (Compact) */}
-                <div className="flex gap-3 ml-4 mb-1">
-                    {classStats.skills.map((skill, idx) => {
-                        const isLocked = stats.level < skill.unlockLevel;
-                        const remaining = stats.activeCooldowns[idx] || 0;
-                        const onCooldown = remaining > 0;
+                    {/* Skills (Compact) */}
+                    <div className="flex gap-3 ml-4 mb-1">
+                        {classStats.skills.map((skill, idx) => {
+                            const isLocked = stats.level < skill.unlockLevel;
+                            const remaining = stats.activeCooldowns[idx] || 0;
+                            const onCooldown = remaining > 0;
 
-                        return (
-                            <div key={skill.id} className="relative group">
-                                <div
-                                    className={`
+                            return (
+                                <div key={skill.id} className="relative group">
+                                    <div
+                                        className={`
                                         w-14 h-14 rounded-lg border-2 flex items-center justify-center shadow-lg transition-all duration-200 pointer-events-auto
                                         ${isLocked ? 'bg-slate-800/80 border-slate-700 grayscale cursor-not-allowed' : 'bg-slate-900/60 border-slate-500 backdrop-blur-md'}
                                         ${!isLocked && !onCooldown ? 'hover:border-yellow-400 hover:scale-105 hover:bg-slate-800 cursor-pointer active:scale-95' : ''}
                                         ${onCooldown ? 'cursor-wait' : ''}
                                         ${aimingSlot === idx ? 'border-yellow-400 ring-2 ring-yellow-400/50 scale-110 animate-pulse shadow-[0_0_15px_rgba(250,204,21,0.5)]' : ''}
                                     `}
-                                    onClick={() => {
-                                        if (!isLocked && !onCooldown && onSkillClick) {
-                                            onSkillClick(idx);
-                                        }
-                                    }}
-                                >
-                                    {isLocked ? <Lock size={20} className="text-slate-600" /> : <div className="text-slate-200 scale-125">{getIcon(skill.icon)}</div>}
+                                        onClick={() => {
+                                            if (!isLocked && !onCooldown && onSkillClick) {
+                                                onSkillClick(idx);
+                                            }
+                                        }}
+                                    >
+                                        {isLocked ? <Lock size={20} className="text-slate-600" /> : <div className="text-slate-200 scale-125">{getIcon(skill.icon)}</div>}
 
-                                    {/* Key Hint */}
-                                    <div className="absolute -bottom-2 right-1/2 translate-x-1/2 text-[12px] font-bold text-slate-200 bg-black px-2 rounded-full border border-slate-600 shadow-lg">
-                                        {idx + 1}
-                                    </div>
-
-                                    {/* Cooldown Overlay */}
-                                    {onCooldown && (
-                                        <div className="absolute inset-0 bg-black/60 rounded-lg flex items-center justify-center text-white text-xs font-bold font-mono">
-                                            {(remaining / 1000).toFixed(0)}
+                                        {/* Key Hint */}
+                                        <div className="absolute -bottom-2 right-1/2 translate-x-1/2 text-[12px] font-bold text-slate-200 bg-black px-2 rounded-full border border-slate-600 shadow-lg">
+                                            {idx + 1}
                                         </div>
-                                    )}
-                                </div>
-                                {/* Tooltip */}
-                                <div className="absolute bottom-16 left-1/2 -translate-x-1/2 w-40 bg-black/90 border border-slate-700 text-white text-xs p-2 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl">
-                                    <div className="font-bold text-yellow-400 mb-1">{skill.name}</div>
-                                    <div className="text-slate-400 leading-tight">{skill.description}</div>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-            </div>
 
+                                        {/* Cooldown Overlay */}
+                                        {onCooldown && (
+                                            <div className="absolute inset-0 bg-black/60 rounded-lg flex items-center justify-center text-white text-xs font-bold font-mono">
+                                                {(remaining / 1000).toFixed(0)}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {/* Tooltip */}
+                                    <div className="absolute bottom-16 left-1/2 -translate-x-1/2 w-40 bg-black/90 border border-slate-700 text-white text-xs p-2 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl">
+                                        <div className="font-bold text-yellow-400 mb-1">{skill.name}</div>
+                                        <div className="text-slate-400 leading-tight">{skill.description}</div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+            </div> {/* Close flex items-end gap-3 */}
         </div>
     );
 };

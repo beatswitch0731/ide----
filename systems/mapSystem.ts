@@ -1,9 +1,9 @@
 
 import { MapType, WeatherType, GameMode } from '../types';
-import { generateRogueGrassland } from './map/rogue/RogueGrassland';
 import { generateRogueSnow } from './map/rogue/RogueSnow';
 import { generateStoryVillage } from './map/story/StoryVillage';
 import { generateDragonPlatform } from './map/DragonPlatformMap';
+import { generateForgottenValley } from './map/rogue/ForgottenValley';
 
 /**
  * MAP FACTORY
@@ -25,6 +25,6 @@ export const generateMapData = (mapType: MapType, weather: WeatherType, gameMode
         return generateDragonPlatform();
     }
 
-    // Default Rogue: Grassland
-    return generateRogueGrassland(weather);
+    // [NEW] Default Rogue Map Upgrade: Forgotten Valley
+    return generateForgottenValley(weather);
 };

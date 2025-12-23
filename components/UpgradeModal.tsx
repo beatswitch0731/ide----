@@ -110,7 +110,10 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title })
                 ${isHovered ? 'opacity-0 translate-y-10 scale-90 pointer-events-none' : 'opacity-100 delay-100'}
               `}>
                 {/* Vertical Text Container - Fixed Orientation */}
-                <div className="writing-vertical-rl flex items-center gap-6 h-full justify-center py-10">
+                <div
+                  className="flex items-center gap-6 h-full justify-center py-10"
+                  style={{ writingMode: 'vertical-rl' }}
+                >
                   <span className={`text-[10px] font-medium tracking-[0.4em] text-white/30 uppercase whitespace-nowrap border-l border-white/10 pl-2`}>
                     {option.rarity}
                   </span>
@@ -185,11 +188,7 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title })
         })}
       </div>
 
-      <style jsx global>{`
-        .writing-vertical-rl {
-          writing-mode: vertical-rl;
-        }
-      `}</style>
+
     </div>
   );
 };

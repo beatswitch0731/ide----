@@ -16,6 +16,15 @@ let lastTaijiTime = 0;
 const CENTER_X = 2016;
 const CENTER_Y = 2016;
 
+// Preload Dragon Platform BG immediately on module load
+const DRAGON_BG_URL = '/assets/天龙台/unnamed_upscayl_5x_upscayl-standard-4x.png';
+if (typeof window !== 'undefined' && !cachedDragonBg && !bgLoadAttempted) {
+    bgLoadAttempted = true;
+    const preloadImg = new Image();
+    preloadImg.src = DRAGON_BG_URL;
+    preloadImg.onload = () => { cachedDragonBg = preloadImg; };
+}
+
 export const loadDragonBg = (url: string) => {
     if (cachedDragonBg && cachedDragonBg.src.endsWith(url)) return;
     if (bgLoadAttempted && !cachedDragonBg) return;
@@ -25,7 +34,7 @@ export const loadDragonBg = (url: string) => {
     img.src = url;
     img.onload = () => {
         cachedDragonBg = img;
-        console.log('[RenderSystem] Dragon Platform BG Loaded:', url);
+        // console.log('[RenderSystem] Dragon Platform BG Loaded:', url);
     };
     img.onerror = () => {
         console.error('[RenderSystem] Failed to load Dragon BG:', url);
@@ -60,10 +69,11 @@ export const drawDragonPlatform = (
             scaledH
         );
     } else {
-        // Fallback gradient if image not loaded
+        // Fallback gradient - use atmospheric colors matching the Dragon Platform sky
         const bgGrad = ctx.createRadialGradient(CENTER_X, CENTER_Y, 100, CENTER_X, CENTER_Y, 2000);
-        bgGrad.addColorStop(0, '#f0f9ff');
-        bgGrad.addColorStop(1, '#64748b');
+        bgGrad.addColorStop(0, '#87CEEB'); // Sky blue center
+        bgGrad.addColorStop(0.5, '#4a90a4'); // Misty blue-green
+        bgGrad.addColorStop(1, '#2d5a6a'); // Deeper atmospheric blue
         ctx.fillStyle = bgGrad;
         ctx.fillRect(CENTER_X - 2000, CENTER_Y - 1500, 4000, 3000);
     }

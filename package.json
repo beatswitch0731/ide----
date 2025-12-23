@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "lint": "tsc --noEmit",
     "prebuild": "npx tsx scripts/generate-bgm-list.ts",
     "build": "npm run prebuild && vite build",
     "preview": "vite preview"

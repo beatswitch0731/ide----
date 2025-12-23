@@ -1,5 +1,6 @@
-import React, { useRef, useEffect, useState } from 'react';
-import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM, MAP_PALETTES, SPRITE_PALETTES, ALL_UPGRADES, IAIDO_CHARGE_FRAMES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '../constants';
+﻿import React, { useRef, useEffect, useState } from 'react';
+import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM, MAP_PALETTES, SPRITE_PALETTES, IAIDO_CHARGE_FRAMES } from '../constants';
+import { ALL_UPGRADES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '../configs/upgrades';
 import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, BuildingType, ElementalType, BossTriggerState, GameMode } from '../types';
 import { Settings } from 'lucide-react';
 import { WaveSystem, WaveState } from '../systems/WaveSystem';
@@ -27,6 +28,21 @@ import * as PhysicsSystem from '../systems/physicsSystem';
 import * as EnemySystem from '../systems/enemySystem';
 import * as LootSystem from '../systems/lootSystem';
 import * as BossSystem from '../systems/boss/bossSystem';
+
+// [NEW] Modular Feature Renderers
+import { renderCampfire, isCampfire } from '../src/features/props/CampfireRenderer';
+import { CampManager } from '../src/features/camp/CampManager';
+import CampFloatingUI from '../src/features/camp/CampFloatingUI';
+import { renderLevelAltar, renderBossAltar, isLevelAltar, isBossAltar } from '../src/features/props/AltarRenderer';
+import { renderWater, drawEastSea } from '../src/features/environment/WaterRenderer';
+import { getCachedTree, renderDeadTree, renderIceCrystal, TreeType } from '../src/features/environment/TreeRenderer';
+import { renderMountain, renderCliff, renderRuinPillar } from '../src/features/environment/MountainRenderer';
+import { renderSlash, renderVoidSlash, renderInkSlash } from '../src/features/effects/SlashRenderer';
+import { renderImpactBurst, renderDebris, renderLeaf } from '../src/features/effects/ParticlesRenderer';
+import { renderBullet, renderMagicProjectile, renderElectroBlast, renderTornado } from '../src/features/projectiles/ProjectilesRenderer';
+import { renderDamageNumber, renderHealthBar, renderCooldownIndicator, renderAimLine } from '../src/features/combat/CombatRenderer';
+import { renderPlayerHealthBar, renderSkillSlot, renderExpBar, renderLevelIndicator } from '../src/features/ui/HudRenderer';
+
 import * as EventSystem from '../systems/eventSystem'; // Import Event System
 import { getBossForMap } from '../data/bosses/bossData';
 
@@ -117,6 +133,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const [localTrackName, setLocalTrackName] = useState('无歌曲');
     const [internalBgmStyle, setInternalBgmStyle] = useState<'SPIRIT' | 'SUNFLOWER' | 'TIANYA' | 'COMFORTABLE'>('SPIRIT');
 
+    const [mapUpdateTrigger, setMapUpdateTrigger] = useState(0); // Force update for MiniMap props
+
     // Tutorial state - check localStorage if user has seen it
     const [showTutorial, setShowTutorial] = useState<boolean>(() => {
         if (typeof window !== 'undefined') {
@@ -191,6 +209,28 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         }
     }, [bgmSource, internalBgmStyle]);
 
+    // [NEW] Camp Interaction State
+    const [interactingCamp, setInteractingCamp] = useState<Entity | null>(null);
+
+    const handleCampOption = (option: 'REST' | 'RED_BUFF' | 'BLUE_BUFF' | 'LEAVE') => {
+        if (!interactingCamp) return;
+        if (option === 'LEAVE') {
+            setInteractingCamp(null);
+            return;
+        }
+        CampManager.applyOption(option, playerRef.current, statsRef.current);
+        interactingCamp.campState = 'USED';
+        interactingCamp.locked = true; // Prevent further interaction
+        addFloatingText(
+            option === 'REST' ? "生命恢复!" : (option === 'RED_BUFF' ? " 暴怒之力!" : " 流水之形!"),
+            interactingCamp.pos.x, interactingCamp.pos.y - 50,
+            option === 'RED_BUFF' ? '#ef4444' : (option === 'BLUE_BUFF' ? '#3b82f6' : '#10b981'),
+            2.0
+        );
+        audioManager.playLevelUp();
+        setInteractingCamp(null);
+    };
+
     // --- LANDING ANIMATION STATE ---
     const landingRef = useRef<{
         active: boolean;
@@ -219,7 +259,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         landingRef.current = {
             active: true,
             timer: 0,
-            duration: 2000, // 2s descent + recoil
+            duration: 2800, // 2.8s descent (Slower, heavier)
             startY: targetY - 600, // Start high
             targetY: targetY,
             dustSpawned: false,
@@ -304,6 +344,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const skill2HoldTimeRef = useRef<number>(0);
     const wasSkill2HeldRef = useRef<boolean>(false);
     const swordOrbitProgressRef = useRef<number>(0);
+    const miningTimerRef = useRef<number>(0);
 
     // Audio Init
     useEffect(() => {
@@ -349,9 +390,24 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     useEffect(() => { NewAudioManager.setSfxVolume(sfxVolume); }, [sfxVolume]);
     useEffect(() => { NewAudioManager.setBgmVolume(bgmVolume); }, [bgmVolume]);
 
+    // [PERFORMANCE] Font Pre-Warming - Render common characters once to cache fonts
+    useEffect(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 100; canvas.height = 100;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            // Pre-warm all font styles used in the game
+            ctx.font = '900 24px "Arial Black", sans-serif';
+            ctx.fillText('天雷伤害1234567890', 0, 50);
+            ctx.font = 'bold 24px Arial'; // Keep backup
+            ctx.fillText('ABCDEFGHIJKLMNOP', 0, 80);
+            console.log('[Performance] Fonts pre-warmed');
+        }
+    }, []);
+
     // --- HELPERS ---
     const addFloatingText = (text: string, x: number, y: number, color: string, scale: number = 1) => {
-        textsRef.current.push({ id: nextId(), text, x, y, color, life: 90, maxLife: 90, velocity: { x: (Math.random() - 0.5) * 1, y: -1.5 - Math.random() * scale } });
+        textsRef.current.push({ id: Math.random().toString(), text, x, y, color, life: 90, maxLife: 90, velocity: { x: (Math.random() - 0.5) * 1, y: -1.5 - Math.random() * scale } });
     };
     const triggerShake = (intensity: number, duration: number) => { shakeRef.current = Math.max(shakeRef.current, intensity); };
     const triggerFlash = (intensity: number) => { flashRef.current = Math.max(flashRef.current, intensity); };
@@ -417,8 +473,26 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         ripplesRef.current = [];
         propsRef.current = data.props || [];
         waterRegionsRef.current = data.waterRegions || []; // PERFORMANCE: Cache water regions
+
+        // [NEW] Load Initial Enemies & Items (for Monster Camps etc.)
+        if ((data as any).enemies) enemiesRef.current = (data as any).enemies;
+        else enemiesRef.current = [];
+
+        if ((data as any).items) itemsRef.current = (data as any).items;
+        else itemsRef.current = [];
+
+        if ((data as any).playerSpawn) {
+            // console.log(`[GameCanvas] Resetting player to generator spawn: ${(data as any).playerSpawn.x}, ${(data as any).playerSpawn.y}`);
+            playerRef.current.pos.x = (data as any).playerSpawn.x;
+            playerRef.current.pos.y = (data as any).playerSpawn.y;
+            // Also reset camera
+            cameraRef.current.x = Math.max(0, playerRef.current.pos.x - INTERNAL_WIDTH / 2);
+            cameraRef.current.y = Math.max(0, playerRef.current.pos.y - INTERNAL_HEIGHT / 2);
+        }
+
         bossManagerStateRef.current = createBossManagerState(); // Reset boss state on new map
         initWeatherParticles();
+        setMapUpdateTrigger(prev => prev + 1); // Force re-render to update MiniMap props
     };
 
     // --- ACTIONS ---
@@ -988,54 +1062,76 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             audioManager.playChargeReady();
         }
 
-        // 2. Switch (Hidden)
+        // 2. Switch (Hidden) - Use requestAnimationFrame to give browser breathing room
         setTimeout(() => {
             statsRef.current.currentMapType = newMapType;
-            generateMap(newMapType);
+            // Defer heavy map generation to next frame to prevent stutter
+            requestAnimationFrame(() => {
+                generateMap(newMapType);
 
-            enemiesRef.current = [];
-            projectilesRef.current = [];
-            itemsRef.current = [];
-            // NOTE: Do NOT clear propsRef here - it was just populated by generateMap!
+                enemiesRef.current = [];
+                projectilesRef.current = [];
+                itemsRef.current = [];
+                // NOTE: Do NOT clear propsRef here - it was just populated by generateMap!
 
-            if (playerPos.x < 0) playerRef.current.pos.x = MAP_WIDTH * TILE_SIZE - TILE_SIZE * 2;
-            else if (playerPos.x > MAP_WIDTH * TILE_SIZE) playerRef.current.pos.x = TILE_SIZE * 2;
-            if (playerPos.y < 0) playerRef.current.pos.y = MAP_HEIGHT * TILE_SIZE - TILE_SIZE * 2;
-            else if (playerPos.y > MAP_HEIGHT * TILE_SIZE) playerRef.current.pos.y = TILE_SIZE * 2;
+                if (playerPos.x < 0) playerRef.current.pos.x = MAP_WIDTH * TILE_SIZE - TILE_SIZE * 2;
+                else if (playerPos.x > MAP_WIDTH * TILE_SIZE) playerRef.current.pos.x = TILE_SIZE * 2;
+                if (playerPos.y < 0) playerRef.current.pos.y = MAP_HEIGHT * TILE_SIZE - TILE_SIZE * 2;
+                else if (playerPos.y > MAP_HEIGHT * TILE_SIZE) playerRef.current.pos.y = TILE_SIZE * 2;
 
-            if (playerRef.current.onBoat) {
-            } else {
-                boatsRef.current.push({
-                    id: 'boat_arrival', type: 'boat',
-                    pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 50 },
-                    velocity: { x: 0, y: 0 }, radius: 30, color: '#8b4513', hp: 999, maxHp: 999,
-                    rotation: 0
-                });
-            }
+                // [FIX] Boat Logic: Only spawn/keep boat if NOT transitioning to Grassland (Descent)
+                if (newMapType !== MapType.GRASSLAND) {
+                    if (playerRef.current.onBoat) {
+                        // Keep boat if already on one and not Grassland
+                    } else {
+                        // Auto-spawn boat for water maps if needed (e.g. Ice World if implemented)
+                        boatsRef.current.push({
+                            id: 'boat_arrival', type: 'boat',
+                            pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 50 },
+                            velocity: { x: 0, y: 0 }, radius: 30, color: '#8b4513', hp: 999, maxHp: 999,
+                            rotation: 0
+                        });
+                    }
+                } else {
+                    // FORCE RESET BOAT STATE for Grassland (Descent)
+                    playerRef.current.onBoat = false;
+                    playerRef.current.onRealmBoat = false;
+                    isTransitioningRef.current = false; // Will be set to true by performMapTransition logic, but safe to ensure? 
+                    // Actually isTransitioningRef is handled by cleanup below. 
+                    // Just reset boat state.
+                }
 
-            // 3. Fade In
-            // 3. Fade In / Landing
-            if (newMapType !== MapType.DRAGON_PLATFORM && newMapType !== MapType.ICE_WORLD) {
-                // [V3.3] Cinematic Landing
-                startLandingSequence(playerRef.current.pos.y);
+                // 3. Fade In
+                // 3. Fade In / Landing
+                // 3. Fade In / Landing
+                if (newMapType !== MapType.DRAGON_PLATFORM && newMapType !== MapType.ICE_WORLD) {
+                    // [V3.3] Cinematic Landing
+                    startLandingSequence(playerRef.current.pos.y);
 
-                // Clear white screen fast so we see the drop
-                setTransition(prev => ({ ...prev, opacity: 0 }));
-                setTimeout(() => {
-                    setTransition(prev => ({ ...prev, active: false }));
-                    isTransitioningRef.current = false;
-                }, 500);
-            } else {
-                // Standard Fade In
-                setTimeout(() => {
-                    setTransition(prev => ({ ...prev, opacity: 0 }));
+                    // [FIX] Descent Visuals: Keep Overlay Active!
+                    // Do NOT fade out immediately. Keep opacity 1 so we see the Transparent Vignette & Beam
+                    // setTransition(prev => ({ ...prev, opacity: 0 })); <--- REMOVED
+
+                    // Dismiss overlay ONLY after landing finishes (2.8s + buffer = 3.0s)
                     setTimeout(() => {
-                        setTransition(prev => ({ ...prev, active: false }));
-                        isTransitioningRef.current = false;
-                    }, 1000);
-                }, 500);
-            }
+                        setTransition(prev => ({ ...prev, opacity: 0 })); // Fade out vignette
+                        setTimeout(() => {
+                            setTransition(prev => ({ ...prev, active: false }));
+                            isTransitioningRef.current = false;
+                        }, 500); // 0.5s fade out
+                    }, 3000); // Wait for descent
+                } else {
+                    // Standard Fade In
+                    setTimeout(() => {
+                        setTransition(prev => ({ ...prev, opacity: 0 }));
+                        setTimeout(() => {
+                            setTransition(prev => ({ ...prev, active: false }));
+                            isTransitioningRef.current = false;
+                        }, 1000);
+                    }, 500);
+                }
 
+            }); // End of requestAnimationFrame callback
         }, duration);
     };
 
@@ -1100,7 +1196,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     // Initial Map - 只在角色类型改变时生成地图，避免暂停/升级时重复生成
     useEffect(() => {
         generateMap(MapType.DRAGON_PLATFORM); // Start at Dragon Platform
-        loadDragonBg('/assets/天龙台/image.png?v=' + (Date.now() + 1)); // Force reload new asset
+        loadDragonBg('/assets/天龙台/unnamed_upscayl_5x_upscayl-standard-4x.png');
         lastTimeRef.current = Date.now();
     }, [characterClass]);
 
@@ -1125,24 +1221,24 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (dr.phase === 'LAUNCH') {
                     // Lock player velocity
                     playerRef.current.velocity = { x: 0, y: 0 };
-                    // Fly Up Physics (Accelerate)
-                    const speed = 10 + (dr.timer / 1000) * 40;
+                    // Fly Up Physics (Accelerate faster)
+                    const speed = 15 + (dr.timer / 500) * 50;
                     playerRef.current.pos.y -= speed;
 
-                    // Trigger Whiteout after 1s
-                    if (dr.timer > 1000) {
+                    // Trigger Whiteout sooner (600ms instead of 1000ms)
+                    if (dr.timer > 600) {
                         dr.phase = 'WHITEOUT';
-                        dr.timer = 0;
-                        setTransition({ active: true, opacity: 0, text: '', variant: 'ASCENSION' });
+                        dr.timer = 0; // Reset timer for fade-in
+                        setTransition({ active: true, opacity: 0, text: '', variant: 'CELESTIAL' });
                     }
                 }
                 else if (dr.phase === 'WHITEOUT') {
-                    // Fade to White
-                    const opacity = Math.min(1, dr.timer / 500);
+                    // Fade to White (faster)
+                    const opacity = Math.min(1, dr.timer / 300);
                     setTransition(prev => ({ ...prev, opacity }));
 
-                    // Switch Map when fully white
-                    if (dr.timer > 800) {
+                    // Switch Map immediately when white (400ms instead of 800ms)
+                    if (dr.timer > 400) {
                         departureRef.current.active = false;
                         ascensionTimerRef.current = 0;
                         // Call performMapTransition (Silent + Fast)
@@ -1171,30 +1267,51 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     });
 
                 } else if (!ls.dustSpawned) {
-                    // IMPACT PHASE: 2.0s reached
+                    // IMPACT PHASE: 2.8s reached (Stutter Stop)
                     ls.dustSpawned = true;
-                    ls.active = false; // Release control? Or wait for recoil?
-                    // Actually let's just finish it here for simplicity, recoil is implicit in the sudden stop + dust
+                    ls.active = false; // Release control
 
-                    // Spawn Dust Wave
+                    // 1. Spawn Dust Wave (Ground)
                     for (let i = 0; i < 24; i++) {
                         const angle = (i / 24) * Math.PI * 2;
-                        // Flattened circle (oval) for ground impact
                         const speed = 2 + Math.random() * 3;
                         particlesRef.current.push({
                             id: `dust_${Date.now()}_${i}`,
                             type: 'particle',
-                            particleType: 'DUST', // reuse existing type? Or generic?
+                            particleType: 'DUST',
                             pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 10 },
-                            velocity: { x: Math.cos(angle) * speed * 2, y: Math.sin(angle) * speed * 0.5 }, // Oval expansion
+                            velocity: { x: Math.cos(angle) * speed * 2, y: Math.sin(angle) * speed * 0.5 },
                             radius: 5 + Math.random() * 5,
-                            color: '#e7e5e4', // Stone/Dust color
+                            color: '#e7e5e4',
                             hp: 0, maxHp: 0, duration: 40,
                             alpha: 0.8
                         });
                     }
-                    triggerShake(15, 80);
-                    audioManager.playEarthRupture(); // Reuse heavy impact sound
+
+                    // 2. Spawn Flying Leaves (Wind Gust)
+                    for (let i = 0; i < 15; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const dist = 30 + Math.random() * 40;
+                        const speed = 4 + Math.random() * 6;
+                        particlesRef.current.push({
+                            id: `leaf_impact_${Date.now()}_${i}`,
+                            type: 'particle',
+                            particleType: 'LEAF',
+                            leafType: 'ORBIT', // Reusing ORBIT for swirl look, or just standard
+                            pos: { x: playerRef.current.pos.x + Math.cos(angle) * 10, y: playerRef.current.pos.y + Math.sin(angle) * 10 },
+                            velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed - 5 }, // Fly out and UP
+                            radius: 3,
+                            color: Math.random() > 0.5 ? '#fcd34d' : '#fbbf24', // Gold leaves
+                            hp: 0, maxHp: 0,
+                            duration: 50 + Math.random() * 20,
+                            rotation: Math.random() * Math.PI * 2,
+                            rotationSpeed: 0.2
+                        });
+                    }
+
+                    // 3. Heavy Stutter Impact
+                    triggerShake(40, 150); // Harder shake (40 intensity, 150ms)
+                    audioManager.playEarthRupture();
                 }
             }
 
@@ -1261,8 +1378,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             spatialHashRef.current.clear(); for (const enemy of enemiesRef.current) { spatialHashRef.current.insert(enemy); }
 
+            // PERFORMANCE: Cache SPIRIT_SWORD filter result for this frame (avoids 3x O(n) iterations)
+            const activeSwordsCache = projectilesRef.current.filter(p => p.projectileType === 'SPIRIT_SWORD');
+
             const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef: mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+
+            // [NEW] Camp System Update (Buffs, Ambushes)
+            CampManager.update(rawDelta / 1000, playerRef.current, propsRef.current, enemiesRef.current, statsRef.current, audioManager, addFloatingText);
+
             CombatSystem.updateFunnels(combatCtx, now, characterClass);
+
             CombatSystem.updateElementalSwords(combatCtx, now);
             CombatSystem.updateXuanmenCharging(combatCtx, now, characterClass);
             CombatSystem.updateStarfallVoidSeal(combatCtx, now);
@@ -1318,7 +1443,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             if (characterClass === CharacterClass.SAMURAI) {
                 const isHoldingSkill2 = keysRef.current.has('Digit2');
-                const activeSwords = projectilesRef.current.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.element);
+                // PERFORMANCE: Filter from cached swords instead of all projectiles
+                const activeSwords = activeSwordsCache.filter(p => p.element);
 
                 if (isHoldingSkill2) {
                     if (activeSwords.length === 0) CombatSystem.triggerSkill(combatCtx, 1, characterClass);
@@ -1575,13 +1701,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             BossSystem.updateBosses(enemiesRef.current, player, projectilesRef.current, particlesRef.current, statsRef.current, audioManager, addFloatingText, triggerShake, timeScale);
 
-            const activeSwords = projectilesRef.current.filter(p => p.projectileType === 'SPIRIT_SWORD');
-            if (activeSwords.length > 0) {
-                const angleStep = (Math.PI * 2) / activeSwords.length;
-                const leadSword = activeSwords[0];
+            // PERFORMANCE: Use cached activeSwords instead of filtering again
+            if (activeSwordsCache.length > 0) {
+                const angleStep = (Math.PI * 2) / activeSwordsCache.length;
+                const leadSword = activeSwordsCache[0];
                 const currentSpeed = leadSword.orbitSpeed || 0.08;
                 swordOrbitProgressRef.current += currentSpeed * timeScale;
-                activeSwords.forEach((sword, i) => { (sword as any).targetOrbitAngle = swordOrbitProgressRef.current + i * angleStep; });
+                activeSwordsCache.forEach((sword, i) => { (sword as any).targetOrbitAngle = swordOrbitProgressRef.current + i * angleStep; });
             }
 
             for (let i = projectilesRef.current.length - 1; i >= 0; i--) {
@@ -1721,10 +1847,20 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 if (p.owner === 'enemy') {
-                    if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] ERROR: VOID_RIFT in enemy owner block!');
+                    // if (p.projectileType === 'VOID_RIFT') // console.log('[TRACE] ERROR: VOID_RIFT in enemy owner block!');
                     if (p.duration) {
                         p.duration -= timeScale;
                         if (p.duration <= 0) {
+                            // [NEW] Lightning Scorch Mark on Expiration (Miss)
+                            if (p.projectileType === 'LIGHTNING_STRIKE') {
+                                particlesRef.current.push({
+                                    id: nextId(), type: 'particle', particleType: 'SCORCH',
+                                    pos: { ...p.pos }, velocity: { x: 0, y: 0 },
+                                    radius: 45, color: '#000', hp: 300, maxHp: 300, // 5 seconds
+                                    duration: 300
+                                });
+                            }
+
                             // SPECIAL: VENOM_BULB detonation - spawn explosion and pool
                             if (p.projectileType === 'VENOM_BULB') {
                                 // 1. Shockwave explosion (visual)
@@ -1764,6 +1900,17 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }
                     const distToPlayer = Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y);
                     if (distToPlayer < p.radius + player.radius) {
+                        // [NEW] Lightning Strike Status Effect
+                        if (p.projectileType === 'LIGHTNING_STRIKE') {
+                            // [FIX] Warning Phase Protection
+                            // [FIX] Warning Phase Protection - Use continue to skip collision, NOT return
+                            if (p.duration && p.duration > 20) continue;
+
+                            if (!player.buffs) player.buffs = {};
+                            player.buffs['slow'] = Date.now() + 2000; // 2s Slow
+                            addFloatingText("麻痹!", player.pos.x, player.pos.y - 60, '#facc15', 1.0);
+                        }
+
                         // CAP: Max 40% of player max HP per hit
                         const rawDmg = p.damage || 10;
                         const maxDmg = player.maxHp * 0.4;
@@ -1772,6 +1919,17 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         statsRef.current.playerHp = player.hp;
                         triggerShake(5, 5);
                         spawnParticle(player.pos, '#ef4444', 5, 5);
+
+                        // [NEW] Lightning Scorch Mark on Hit
+                        if (p.projectileType === 'LIGHTNING_STRIKE') {
+                            particlesRef.current.push({
+                                id: nextId(), type: 'particle', particleType: 'SCORCH',
+                                pos: { ...p.pos }, velocity: { x: 0, y: 0 },
+                                radius: 45, color: '#000', hp: 300, maxHp: 300, // 5 seconds
+                                duration: 300
+                            });
+                        }
+
                         projectilesRef.current.splice(i, 1);
                     }
 
@@ -1832,11 +1990,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 // --- TAOIST SKILL LOGIC ---
-                if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] Checkpoint 3: Before TAOIST skills');
+                // if (p.projectileType === 'VOID_RIFT') // console.log('[TRACE] Checkpoint 3: Before TAOIST skills');
 
                 // S2: GRAVITY VORTEX (Cinematic Upgrade: Gathering -> Burst -> Aftermath)
                 if (p.projectileType === 'GRAVITY_VORTEX') {
-                    if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] ERROR: VOID_RIFT in GRAVITY_VORTEX block!');
+                    // if (p.projectileType === 'VOID_RIFT') // console.log('[TRACE] ERROR: VOID_RIFT in GRAVITY_VORTEX block!');
                     p.duration! -= timeScale;
                     if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
 
@@ -2148,7 +2306,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 if (p.projectileType === 'SPIRIT_SWORD') {
-                    if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] ERROR: VOID_RIFT in SPIRIT_SWORD block!');
+                    // if (p.projectileType === 'VOID_RIFT') // console.log('[TRACE] ERROR: VOID_RIFT in SPIRIT_SWORD block!');
                     const isSamuraiIaido = characterClass === CharacterClass.SAMURAI && player.isIaidoCharged;
                     if (!isSamuraiIaido) { p.duration! -= timeScale; if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); continue; } }
 
@@ -2265,7 +2423,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 if (p.projectileType === 'SLASH_WAVE' || p.projectileType === 'VOID_SLASH') {
-                    if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] ERROR: VOID_RIFT in SLASH_WAVE block!');
+                    // if (p.projectileType === 'VOID_RIFT') // console.log('[TRACE] ERROR: VOID_RIFT in SLASH_WAVE block!');
                     p.duration! -= timeScale;
                     if (p.projectileType === 'VOID_SLASH') { p.radius *= 1.02; }
                     else { p.radius *= Math.pow(1.02, timeScale); const friction = Math.pow(0.95, timeScale); p.velocity.x *= friction; p.velocity.y *= friction; }
@@ -2512,12 +2670,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     continue;
                 }
                 // NEW: VOID_RIFT (Xuanmen S3 - Dimensional Tear)
-                if (p.projectileType === 'VOID_RIFT') console.log('[TRACE] Checkpoint 4: About to enter VOID_RIFT handler!');
+                // if (p.projectileType === 'VOID_RIFT') // console.log('[TRACE] Checkpoint 4: About to enter VOID_RIFT handler!');
                 else if (p.projectileType === 'VOID_RIFT') {
                     // Audio Init (Play Tearing + Drone on first frame)
-                    console.log('[VOID_RIFT] Checking hasPlayedInit:', p.hasPlayedInit);
+                    // console.log('[VOID_RIFT] Checking hasPlayedInit:', p.hasPlayedInit);
                     if (!p.hasPlayedInit) {
-                        console.log('[VOID_RIFT] Playing audio init!');
+                        // console.log('[VOID_RIFT] Playing audio init!');
                         audioManager.playVoidOpen();  // Phase 1: Tear
                         audioManager.playVoidGrasp(); // Phase 2: Drone
                         p.hasPlayedInit = true;
@@ -2865,7 +3023,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 // NEW: Void Rift (Starfall Void Seal - 3 Phase)
                 // NEW: Void Rift (Starfall Void Seal - 3 Phase)
                 else if (p.projectileType === 'VOID_RIFT') {
-                    console.log('[GAME LOOP] VOID_RIFT block entered, hasPlayedInit:', p.hasPlayedInit);
+                    // console.log('[GAME LOOP] VOID_RIFT block entered, hasPlayedInit:', p.hasPlayedInit);
                     // Audio Init
                     if (!p.hasPlayedInit) {
                         audioManager.playVoidOpen();  // Phase 1: Tear
@@ -3093,6 +3251,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         for (const e of possibleTargets) {
                             if (e.deathTimer && e.deathTimer > 0) continue;
                             if (p.piercing && e.hitFlash && e.hitFlash > 0) continue;
+
+                            // [NEW] Passive: Mist Stalker Evasion (Shadow Veil: 30% Miss)
+                            if (e.enemyType === 'MIST_STALKER' && Math.random() < 0.3) {
+                                addFloatingText("MISS", e.pos.x, e.pos.y - 40, '#a8a29e', 1.0);
+                                continue;
+                            }
+
                             if (Math.abs(p.pos.x - e.pos.x) < e.radius + p.radius && Math.abs(p.pos.y - e.pos.y) < e.radius + p.radius) {
                                 if (player.modifiers?.explosiveShots && Math.random() < 0.2) {
                                     projectilesRef.current.push({ id: nextId(), type: 'projectile', projectileType: 'EXPLOSIVE', pos: { ...e.pos }, velocity: { x: 0, y: 0 }, radius: 80, color: '#ef4444', hp: 1, maxHp: 1, damage: p.damage * 1.5, duration: 10 });
@@ -3100,7 +3265,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                                 }
                                 e.hp -= p.damage; e.hitFlash = 8;
                                 const pSpeed = Math.hypot(p.velocity.x, p.velocity.y);
-                                let kbStrength = 8 * (player.modifiers?.knockbackMult || 1.0); if (e.enemyType === 'TANK' || e.enemyType?.startsWith('BOSS') || (e.bossType && e.bossType !== BossType.NONE)) kbStrength *= 0.2; if (e.isElite) kbStrength *= 0.5;
+                                let kbStrength = 8 * (player.modifiers?.knockbackMult || 1.0);
+                                if (e.enemyType === 'TANK' || e.enemyType?.startsWith('BOSS') || (e.bossType && e.bossType !== BossType.NONE)) kbStrength *= 0.2;
+                                if (e.isElite) kbStrength *= 0.5;
+                                // [NEW] Passive: Thunder Drummer Iron Belly (KB Immunity)
+                                if (e.enemyType === 'THUNDER_DRUMMER') kbStrength = 0;
+
                                 if (pSpeed > 0) { e.velocity.x = (p.velocity.x / pSpeed) * kbStrength; e.velocity.y = (p.velocity.y / pSpeed) * kbStrength; }
                                 if (p.isFunnelShot) { if (player.modifiers?.funnelElectricChance && Math.random() < player.modifiers.funnelElectricChance) e.stunTimer = 60; if (player.modifiers?.funnelBurnChance && Math.random() < player.modifiers.funnelBurnChance) e.burnTimer = 180; }
                                 if (p.isInferno) e.burnTimer = 120;
@@ -3130,7 +3300,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 onGameOver,
                 handleBossDefeated,
                 mapRef.current,
-                decorationsRef.current
+                decorationsRef.current,
+                propsRef.current, // [NEW] Pass Props
+                spawnParticle // [NEW] Passed for skills
             ); // End EnemySystem update
 
             // Update Bosses (New System)
@@ -3140,8 +3312,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             );
 
             if (characterClass === CharacterClass.SAMURAI && player.isIaidoCharged) {
-                const activeSwords = projectilesRef.current.filter(p => p.projectileType === 'SPIRIT_SWORD');
-                if (activeSwords.length > 0) {
+                // PERFORMANCE: Use cached activeSwords
+                if (activeSwordsCache.length > 0) {
                     const s2Skill = CLASS_STATS[CharacterClass.SAMURAI].skills[1];
                     if (s2Skill) {
                         if (!player.cooldowns) player.cooldowns = {};
@@ -3161,6 +3333,139 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             // Camera follows player with zoom consideration
             // [MODIFIED] Dynamic Zoom for Dragon Platform (Closer View)
             const isDragonStage = statsRef.current.currentMapType === MapType.DRAGON_PLATFORM;
+
+            // ========================================
+            // [MODIFIED] ENEMY SPAWNING (Wave System or Endless)
+            // ========================================
+            if (!statsRef.current.isPaused && !statsRef.current.isGameOver) {
+                // [NEW] Block normal spawns during Camp Event AND on Dragon Platform
+                if (!CampManager.isEventActive && !isDragonStage) {
+                    if (gameMode === GameMode.TIMED) {
+                        // ... Timed Mode Logic ...
+                    } else {
+                        // Standard Endless/Rogue Spawning
+                        statsRef.current.lastSpawnTime = EnemySystem.spawnEnemy(
+                            enemiesRef.current, playerRef.current, statsRef.current, statsRef.current.lastSpawnTime, now, mapRef.current
+                        );
+                    }
+                }
+            }
+
+            // ========================================
+            // [NEW] CAMP MANAGER UPDATE
+            // ========================================
+            if (statsRef.current.currentMapType === MapType.GRASSLAND) {
+                CampManager.update(timeScale / 60, playerRef.current, propsRef.current, enemiesRef.current, statsRef.current, audioManager, addFloatingText);
+            }
+            // ========================================
+            // [NEW] MINING SYSTEM (Hold F to Break Mountains/Trees)
+            // ========================================
+            if (keysRef.current.has('KeyF') && !isDragonStage) {
+                const miningRange = 60;
+                let targetMount: { x: number, y: number } | null = null;
+                let targetTreeIndex = -1;
+                let minDist = miningRange;
+
+                // 1. Scan for Mountains
+                const pTx = Math.floor(player.pos.x / TILE_SIZE);
+                const pTy = Math.floor(player.pos.y / TILE_SIZE);
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        if (dx === 0 && dy === 0) continue;
+                        const tx = pTx + dx;
+                        const ty = pTy + dy;
+                        if (tx >= 0 && tx < MAP_WIDTH && ty >= 0 && ty < MAP_HEIGHT) {
+                            if (mapRef.current[ty][tx] === TileType.MOUNTAIN) {
+                                const worldX = tx * TILE_SIZE + TILE_SIZE / 2;
+                                const worldY = ty * TILE_SIZE + TILE_SIZE / 2;
+                                const d = Math.hypot(worldX - player.pos.x, worldY - player.pos.y);
+                                if (d < minDist) {
+                                    minDist = d;
+                                    targetMount = { x: tx, y: ty };
+                                    targetTreeIndex = -1; // Prioritize mountain if closer?
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Scan for Trees (if no mountain found or check closest)
+                // Performance optimization: only check if no mountain locked or very close
+                if (!targetMount) {
+                    for (let i = 0; i < decorationsRef.current.length; i++) {
+                        const d = decorationsRef.current[i];
+                        if (d.type === 'tree') {
+                            const dist = Math.hypot(d.pos.x - player.pos.x, d.pos.y - player.pos.y);
+                            if (dist < minDist) {
+                                minDist = dist;
+                                targetTreeIndex = i;
+                                targetMount = null;
+                            }
+                        }
+                    }
+                }
+
+                if (targetMount || targetTreeIndex !== -1) {
+                    miningTimerRef.current += timeScale;
+                    const hitPos = targetMount
+                        ? { x: targetMount.x * TILE_SIZE + TILE_SIZE / 2, y: targetMount.y * TILE_SIZE + TILE_SIZE / 2 }
+                        : decorationsRef.current[targetTreeIndex].pos;
+
+                    // Shake & Sound
+                    if (Math.random() > 0.8) triggerShake(1, 2);
+                    if (Math.floor(miningTimerRef.current) % 15 === 0) {
+                        spawnParticle(hitPos, '#78350f', 4, 3);
+                        audioManager.playImpact();
+                    }
+
+                    // Completion
+                    if (miningTimerRef.current > 45) { // 0.75s to break
+                        audioManager.playExplosion();
+                        triggerShake(5, 10);
+                        miningTimerRef.current = 0;
+
+                        // BIG EXPLOSION
+                        spawnParticle(hitPos, '#78350f', 50, 8, 4); // Dirt chunks
+                        spawnParticle(hitPos, '#a8a29e', 30, 5, 2); // Dust smoke
+
+                        if (targetMount) {
+                            mapRef.current[targetMount.y][targetMount.x] = TileType.GRASS; // Convert to grass (User Request)
+                            addFloatingText("开山!", hitPos.x, hitPos.y - 40, '#fca5a5', 2.0);
+                        } else if (targetTreeIndex !== -1) {
+                            decorationsRef.current.splice(targetTreeIndex, 1);
+                            addFloatingText("断木!", hitPos.x, hitPos.y - 40, '#86efac', 2.0);
+                        }
+                    }
+                } else {
+                    miningTimerRef.current = 0;
+                }
+            } else {
+                miningTimerRef.current = 0;
+            }
+
+            // ========================================
+            // [NEW] CAMP INTERACTION (Approach & Interact)
+            // ========================================
+            // Find nearby unlocked campfire
+            if (statsRef.current.currentMapType === MapType.GRASSLAND || statsRef.current.currentMapType === MapType.ICE_WORLD) { // Support Rogue Maps
+                // Simple proximity check optimization
+                if (Math.floor(timeRef.current) % 10 === 0) {
+                    const campfire = propsRef.current.find(p => isCampfire(p) && !p.locked && p.campState !== 'USED' && Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < 80);
+                    if (campfire) {
+                        // Auto-trigger UI interaction if close
+                        if (interactingCamp !== campfire) {
+                            setInteractingCamp(campfire);
+                        }
+                    } else {
+                        // Close if far
+                        if (interactingCamp && Math.hypot(interactingCamp.pos.x - player.pos.x, interactingCamp.pos.y - player.pos.y) > 100) {
+                            setInteractingCamp(null);
+                        }
+                    }
+                }
+                // Handle Buffs Update
+                CampManager.updateBuffs(player, rawDelta / 1000, enemiesRef.current, addFloatingText, audioManager);
+            }
 
             // ========================================
             // [NEW] DRAGON PLATFORM ASCENSION (Hold F)
@@ -3350,7 +3655,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     // SAFETY: Skip abnormally large water regions (prevents fullscreen water bug)
                     const regionW = region.maxX - region.minX;
                     const regionH = region.maxY - region.minY;
-                    if (regionW > 4000 || regionH > 4000) {
+                    if (regionW > 10000 || regionH > 10000) { // FIX: Raised threshold to 10000
                         console.warn('[RenderSystem] Skipping oversized water region:', regionW, regionH);
                         continue;
                     }
@@ -3464,6 +3769,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     RenderSystem.drawFiveElementsSpirit(ctx, e, timeRef.current, player.fiveElementsPhase || 0);
                     RenderSystem.drawPixelSprite(ctx, e, currentPalette, timeRef.current, characterClass);
                 }
+                else if (e.type === 'prop' && (e.subtype === DecorationType.LANTERN_POLE || e.subtype === DecorationType.CAMPFIRE_SAFE)) {
+                    // [NEW] Campfire Rendering (Monster Camps)
+                    // Use new renderer that respects locked/unlocked state
+                    renderCampfire({ ctx, time: timeRef.current, camera: { x: 0, y: 0 }, zoom: 1 }, e as any);
+                }
                 else if (e.type === 'prop' && e.subtype === DecorationType.LEVEL_ALTAR) {
                     // [NEW] Level Up Altar Rendering
                     RenderSystem.drawLevelAltar(ctx, e.pos.x, e.pos.y, timeRef.current);
@@ -3478,6 +3788,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     const isVulnerable = bossState.propActivated && !bossState.bossSpawned && !bossState.introActive;
                     const isBroken = bossState.bossSpawned || e.hp <= 0;
                     RenderSystem.drawBossAltar(ctx, e.pos.x, e.pos.y, timeRef.current, isVulnerable, isBroken);
+                }
+                else if (e.type === 'enemy' && (
+                    e.enemyType === 'MIST_STALKER' ||
+                    e.enemyType === 'THUNDER_DRUMMER' ||
+                    e.enemyType === 'TANK' ||
+                    e.enemyType === 'SHOOTER' ||
+                    e.enemyType === 'CHASER' ||
+                    e.enemyType === 'ICE_SLIME'
+                )) {
+                    RenderSystem.renderNewEnemy(ctx, e as any);
                 }
                 else RenderSystem.drawPixelSprite(ctx, e, currentPalette, timeRef.current, characterClass);
 
@@ -3621,7 +3941,26 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
             }
 
-            ctx.font = '900 24px "Arial Black", sans-serif'; ctx.textAlign = 'center'; textsRef.current.forEach(t => { ctx.globalAlpha = Math.min(1.0, t.life / 20); ctx.fillStyle = 'black'; ctx.fillText(t.text, t.x + 2, t.y + 2); ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y); ctx.globalAlpha = 1.0; t.life -= timeScale; t.x += t.velocity.x * timeScale; t.y += t.velocity.y * timeScale; }); textsRef.current = textsRef.current.filter(t => t.life > 0);
+            // [RESTORED] Floating Text (Simple & Robust)
+            ctx.font = '900 24px "Arial Black", sans-serif';
+            ctx.textAlign = 'center';
+            textsRef.current.forEach(t => {
+                ctx.globalAlpha = Math.min(1.0, t.life / 20);
+
+                // Simple Hard Shadow
+                ctx.fillStyle = 'black';
+                ctx.fillText(t.text, t.x + 2, t.y + 2);
+
+                ctx.fillStyle = t.color;
+                ctx.fillText(t.text, t.x, t.y);
+
+                ctx.globalAlpha = 1.0;
+
+                t.life -= timeScale;
+                t.x += t.velocity.x * timeScale;
+                t.y += t.velocity.y * timeScale;
+            });
+            textsRef.current = textsRef.current.filter(t => t.life > 0);
 
             ctx.restore();
 
@@ -3763,6 +4102,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     isReloading={isReloading}
                     onSkillClick={handleSkillClickWithAutoTarget}
                     aimingSlot={aimingSkillSlot}
+                    activeBuffs={playerRef.current.activeBuffs}
                     timedModeInfo={waveState ? {
                         gameMode,
                         currentWave: waveState.currentWave,
@@ -3773,29 +4113,44 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 />
             </div>
 
-            {/* MiniMap */}
-            <MiniMap
-                isVisible={showMiniMap}
-                map={mapRef.current}
-                playerPos={playerRef.current.pos}
-                bossEntities={[
-                    ...decorationsRef.current.filter(d => d.subtype === DecorationType.CORRUPTED_HEART),
-                    ...enemiesRef.current.filter(e => e.bossType && e.bossType !== BossType.NONE)
-                ]}
-                decorations={decorationsRef.current}
-                props={propsRef.current}
-                mapType={MapType.GRASSLAND}
-                weather={weather}
-                onClose={() => setShowMiniMap(false)}
-            />
-
-            {/* Tutorial Overlay - shown on first game */}
+            {showMiniMap && (
+                <MiniMap
+                    key={mapUpdateTrigger}
+                    isVisible={showMiniMap}
+                    map={mapRef.current}
+                    playerPos={playerRef.current.pos}
+                    bossEntities={[...enemiesRef.current.filter(e => e.type === 'boss'), ...(bossManagerStateRef.current.activeBoss ? [bossManagerStateRef.current.activeBoss as any] : [])]}
+                    decorations={[...decorationsRef.current]}
+                    props={propsRef.current}
+                    items={itemsRef.current}
+                    mapType={statsRef.current.currentMapType}
+                    weather={weather}
+                    onClose={() => setShowMiniMap(false)}
+                />
+            )} {/* Tutorial Overlay - shown on first game */}
             {showTutorial && (
                 <TutorialOverlay onClose={() => setShowTutorial(false)} />
             )}
 
             {/* Pro-Tips Danmaku - shown for ~15 seconds at game start */}
             <ProTipDanmaku characterClass={characterClass} isActive={showProTips && !showTutorial} />
+
+            {/* [NEW] Camp Floating UI */}
+            {interactingCamp && (
+                <CampFloatingUI
+                    campfire={interactingCamp}
+                    onSelectOption={handleCampOption}
+                    worldToScreen={(pos) => {
+                        // Simple Project Logic: (worldX - cameraX) * zoom + center?
+                        // Actually standard canvas is: x - camera.x
+                        // But here we need CSS pixels. Assuming 1:1 for simplicity or adjust if canvas scales.
+                        // Canvas is w-full h-full. Logic:
+                        const x = pos.x - cameraRef.current.x;
+                        const y = pos.y - cameraRef.current.y;
+                        return { x, y };
+                    }}
+                />
+            )}
         </div>
     );
 };

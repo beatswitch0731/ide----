@@ -1,3 +1,4 @@
+import { EnemyType } from './types/enums';
 
 export interface Vector2 {
     x: number;
@@ -41,7 +42,8 @@ export enum TileType {
     // New Tiles for Structure
     DIRT_PATH = 'DIRT_PATH',
     STONE_FLOOR = 'STONE_FLOOR',
-    WOOD_FLOOR = 'WOOD_FLOOR'
+    WOOD_FLOOR = 'WOOD_FLOOR',
+    DIRT = 'DIRT'
 }
 
 export enum ItemType {
@@ -77,7 +79,8 @@ export enum DecorationType {
     TOXIC_REACTOR = 'TOXIC_REACTOR', // Toxic Titan
     SHOGUN_SHRINE = 'SHOGUN_SHRINE', // Rotting Shogun
     HELLFIRE_TOTEM = 'HELLFIRE_TOTEM', // Devil Boy
-    GLACIAL_CORE = 'GLACIAL_CORE'   // Glacial Construct
+    GLACIAL_CORE = 'GLACIAL_CORE',  // Glacial Construct
+    CAMPFIRE_SAFE = 'CAMPFIRE_SAFE' // [NEW] Interactive Rogue Campfire
 }
 
 // [NEW] Interaction Types
@@ -312,6 +315,21 @@ export interface PlayerModifiers {
     hasChaosBarrier?: boolean;    // Passive Evo: Death-save shield
     soulCount?: number;           // Soul counter for Soul Harvest
     chaosBarrierCooldown?: number; // Cooldown timer for Chaos Barrier
+
+    // [NEW] Camp Buffs (Roulette System)
+    activeBuffs?: Partial<Record<import('./types/enums').BuffType, number>>; // BuffType -> Duration (ms)
+
+    // [NEW] Camp Event Mechanics
+    campState?: 'LOCKED' | 'ACTIVE' | 'UNLOCKED' | 'USED' | 'COOLDOWN';
+    campRadius?: number;      // Trigger radius (e.g. 800)
+    waveTotal?: number;       // Total enemies to kill (10)
+    waveMaintained?: number;  // Current active enemies
+    waveKilled?: number;      // Enemies killed so far
+    resetTimer?: number;      // 60s reset if ignored/used
+    noSpawnTimer?: number;    // 61s safety zone
+    spawnQueue?: string[];    // Types of enemies to spawn
+    spawnTimer?: number;      // Interval between spawn bursts
+
 }
 
 export interface Upgrade {
@@ -399,7 +417,7 @@ export interface Entity {
     schedule?: ScheduleItem[];
     path?: Vector2[]; // For navigation
 
-    enemyType?: 'CHASER' | 'SHOOTER' | 'TANK' | 'ICE_SLIME' | 'YETI' | 'BOSS_GRASS' | 'BOSS_ICE' | 'ELITE_KNIGHT';
+    enemyType?: EnemyType;
     bossType?: BossType;
     bossState?: BossState;
 
@@ -430,6 +448,7 @@ export interface Entity {
 
     isElite?: boolean;
     eliteAffix?: 'SPEED' | 'TANK' | 'EXPLOSIVE';
+    customState?: string;  // [NEW] For advanced AI states (e.g. Boar Charge)
 
     duration?: number;
     maxDuration?: number;
@@ -455,6 +474,7 @@ export interface Entity {
     comboStage?: number;
     comboHitCount?: number;
     buffs?: Record<string, number>;
+    activeBuffs?: Partial<Record<import('./types/enums').BuffType, number>>; // [NEW] centralized buff tracking
     vampiricCharges?: number;
     funnelCooldowns?: number[];
     isSkill2Charging?: boolean;
@@ -545,6 +565,12 @@ export interface Entity {
     triggerHealth?: number; // For breakable trigger objects
     triggerMaxHealth?: number;
     bossSpawnScheduled?: boolean; // Prevent multiple boss spawns
+
+    // [NEW] Camp System Properties
+    campId?: string;       // Links Campfire <-> Enemies
+    locked?: boolean;      // For Campfire: Is it locked by leader?
+    campState?: 'LOCKED' | 'UNLOCKED' | 'USED'; // Visual state
+    isCampLeader?: boolean; // For Enemy: Killing this unlocks the camp
 
     // NPC Interaction Props (Runtime)
     attitude?: 'FRIENDLY' | 'NEUTRAL' | 'HOSTILE';
