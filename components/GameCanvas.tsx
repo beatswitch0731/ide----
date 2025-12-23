@@ -219,7 +219,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         landingRef.current = {
             active: true,
             timer: 0,
-            duration: 2000, // 2s descent + recoil
+            duration: 2800, // 2.8s descent (Slower, heavier)
             startY: targetY - 600, // Start high
             targetY: targetY,
             dustSpawned: false,
@@ -1003,28 +1003,47 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             if (playerPos.y < 0) playerRef.current.pos.y = MAP_HEIGHT * TILE_SIZE - TILE_SIZE * 2;
             else if (playerPos.y > MAP_HEIGHT * TILE_SIZE) playerRef.current.pos.y = TILE_SIZE * 2;
 
-            if (playerRef.current.onBoat) {
+            // [FIX] Boat Logic: Only spawn/keep boat if NOT transitioning to Grassland (Descent)
+            if (newMapType !== MapType.GRASSLAND) {
+                if (playerRef.current.onBoat) {
+                    // Keep boat if already on one and not Grassland
+                } else {
+                    // Auto-spawn boat for water maps if needed (e.g. Ice World if implemented)
+                    boatsRef.current.push({
+                        id: 'boat_arrival', type: 'boat',
+                        pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 50 },
+                        velocity: { x: 0, y: 0 }, radius: 30, color: '#8b4513', hp: 999, maxHp: 999,
+                        rotation: 0
+                    });
+                }
             } else {
-                boatsRef.current.push({
-                    id: 'boat_arrival', type: 'boat',
-                    pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 50 },
-                    velocity: { x: 0, y: 0 }, radius: 30, color: '#8b4513', hp: 999, maxHp: 999,
-                    rotation: 0
-                });
+                // FORCE RESET BOAT STATE for Grassland (Descent)
+                playerRef.current.onBoat = false;
+                playerRef.current.onRealmBoat = false;
+                isTransitioningRef.current = false; // Will be set to true by performMapTransition logic, but safe to ensure? 
+                // Actually isTransitioningRef is handled by cleanup below. 
+                // Just reset boat state.
             }
 
             // 3. Fade In
+            // 3. Fade In / Landing
             // 3. Fade In / Landing
             if (newMapType !== MapType.DRAGON_PLATFORM && newMapType !== MapType.ICE_WORLD) {
                 // [V3.3] Cinematic Landing
                 startLandingSequence(playerRef.current.pos.y);
 
-                // Clear white screen fast so we see the drop
-                setTransition(prev => ({ ...prev, opacity: 0 }));
+                // [FIX] Descent Visuals: Keep Overlay Active!
+                // Do NOT fade out immediately. Keep opacity 1 so we see the Transparent Vignette & Beam
+                // setTransition(prev => ({ ...prev, opacity: 0 })); <--- REMOVED
+
+                // Dismiss overlay ONLY after landing finishes (2.8s + buffer = 3.0s)
                 setTimeout(() => {
-                    setTransition(prev => ({ ...prev, active: false }));
-                    isTransitioningRef.current = false;
-                }, 500);
+                    setTransition(prev => ({ ...prev, opacity: 0 })); // Fade out vignette
+                    setTimeout(() => {
+                        setTransition(prev => ({ ...prev, active: false }));
+                        isTransitioningRef.current = false;
+                    }, 500); // 0.5s fade out
+                }, 3000); // Wait for descent
             } else {
                 // Standard Fade In
                 setTimeout(() => {
@@ -1132,8 +1151,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     // Trigger Whiteout after 1s
                     if (dr.timer > 1000) {
                         dr.phase = 'WHITEOUT';
-                        dr.timer = 0;
-                        setTransition({ active: true, opacity: 0, text: '', variant: 'ASCENSION' });
+                        dr.timer = 0; // Reset timer for fade-in
+                        setTransition({ active: true, opacity: 0, text: '', variant: 'CELESTIAL' });
                     }
                 }
                 else if (dr.phase === 'WHITEOUT') {
@@ -1171,30 +1190,51 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     });
 
                 } else if (!ls.dustSpawned) {
-                    // IMPACT PHASE: 2.0s reached
+                    // IMPACT PHASE: 2.8s reached (Stutter Stop)
                     ls.dustSpawned = true;
-                    ls.active = false; // Release control? Or wait for recoil?
-                    // Actually let's just finish it here for simplicity, recoil is implicit in the sudden stop + dust
+                    ls.active = false; // Release control
 
-                    // Spawn Dust Wave
+                    // 1. Spawn Dust Wave (Ground)
                     for (let i = 0; i < 24; i++) {
                         const angle = (i / 24) * Math.PI * 2;
-                        // Flattened circle (oval) for ground impact
                         const speed = 2 + Math.random() * 3;
                         particlesRef.current.push({
                             id: `dust_${Date.now()}_${i}`,
                             type: 'particle',
-                            particleType: 'DUST', // reuse existing type? Or generic?
+                            particleType: 'DUST',
                             pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 10 },
-                            velocity: { x: Math.cos(angle) * speed * 2, y: Math.sin(angle) * speed * 0.5 }, // Oval expansion
+                            velocity: { x: Math.cos(angle) * speed * 2, y: Math.sin(angle) * speed * 0.5 },
                             radius: 5 + Math.random() * 5,
-                            color: '#e7e5e4', // Stone/Dust color
+                            color: '#e7e5e4',
                             hp: 0, maxHp: 0, duration: 40,
                             alpha: 0.8
                         });
                     }
-                    triggerShake(15, 80);
-                    audioManager.playEarthRupture(); // Reuse heavy impact sound
+
+                    // 2. Spawn Flying Leaves (Wind Gust)
+                    for (let i = 0; i < 15; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const dist = 30 + Math.random() * 40;
+                        const speed = 4 + Math.random() * 6;
+                        particlesRef.current.push({
+                            id: `leaf_impact_${Date.now()}_${i}`,
+                            type: 'particle',
+                            particleType: 'LEAF',
+                            leafType: 'ORBIT', // Reusing ORBIT for swirl look, or just standard
+                            pos: { x: playerRef.current.pos.x + Math.cos(angle) * 10, y: playerRef.current.pos.y + Math.sin(angle) * 10 },
+                            velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed - 5 }, // Fly out and UP
+                            radius: 3,
+                            color: Math.random() > 0.5 ? '#fcd34d' : '#fbbf24', // Gold leaves
+                            hp: 0, maxHp: 0,
+                            duration: 50 + Math.random() * 20,
+                            rotation: Math.random() * Math.PI * 2,
+                            rotationSpeed: 0.2
+                        });
+                    }
+
+                    // 3. Heavy Stutter Impact
+                    triggerShake(40, 150); // Harder shake (40 intensity, 150ms)
+                    audioManager.playEarthRupture();
                 }
             }
 
