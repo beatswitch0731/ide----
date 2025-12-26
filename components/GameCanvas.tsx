@@ -1079,7 +1079,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (playerPos.y < 0) playerRef.current.pos.y = MAP_HEIGHT * TILE_SIZE - TILE_SIZE * 2;
                 else if (playerPos.y > MAP_HEIGHT * TILE_SIZE) playerRef.current.pos.y = TILE_SIZE * 2;
 
-<<<<<<< HEAD
                 // [FIX] Boat Logic: Only spawn/keep boat if NOT transitioning to Grassland (Descent)
                 if (newMapType !== MapType.GRASSLAND) {
                     if (playerRef.current.onBoat) {
@@ -1097,70 +1096,18 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     // FORCE RESET BOAT STATE for Grassland (Descent)
                     playerRef.current.onBoat = false;
                     playerRef.current.onRealmBoat = false;
-                    isTransitioningRef.current = false; // Will be set to true by performMapTransition logic, but safe to ensure? 
-                    // Actually isTransitioningRef is handled by cleanup below. 
-                    // Just reset boat state.
+                    isTransitioningRef.current = false;
                 }
 
                 // 3. Fade In
-                // 3. Fade In / Landing
-                // 3. Fade In / Landing
                 if (newMapType !== MapType.DRAGON_PLATFORM && newMapType !== MapType.ICE_WORLD) {
                     // [V3.3] Cinematic Landing
                     startLandingSequence(playerRef.current.pos.y);
 
                     // [FIX] Descent Visuals: Keep Overlay Active!
                     // Do NOT fade out immediately. Keep opacity 1 so we see the Transparent Vignette & Beam
-                    // setTransition(prev => ({ ...prev, opacity: 0 })); <--- REMOVED
 
                     // Dismiss overlay ONLY after landing finishes (2.8s + buffer = 3.0s)
-=======
-            // [FIX] Boat Logic: Only spawn/keep boat if NOT transitioning to Grassland (Descent)
-            if (newMapType !== MapType.GRASSLAND) {
-                if (playerRef.current.onBoat) {
-                    // Keep boat if already on one and not Grassland
-                } else {
-                    // Auto-spawn boat for water maps if needed (e.g. Ice World if implemented)
-                    boatsRef.current.push({
-                        id: 'boat_arrival', type: 'boat',
-                        pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 50 },
-                        velocity: { x: 0, y: 0 }, radius: 30, color: '#8b4513', hp: 999, maxHp: 999,
-                        rotation: 0
-                    });
-                }
-            } else {
-                // FORCE RESET BOAT STATE for Grassland (Descent)
-                playerRef.current.onBoat = false;
-                playerRef.current.onRealmBoat = false;
-                isTransitioningRef.current = false; // Will be set to true by performMapTransition logic, but safe to ensure? 
-                // Actually isTransitioningRef is handled by cleanup below. 
-                // Just reset boat state.
-            }
-
-            // 3. Fade In
-            // 3. Fade In / Landing
-            // 3. Fade In / Landing
-            if (newMapType !== MapType.DRAGON_PLATFORM && newMapType !== MapType.ICE_WORLD) {
-                // [V3.3] Cinematic Landing
-                startLandingSequence(playerRef.current.pos.y);
-
-                // [FIX] Descent Visuals: Keep Overlay Active!
-                // Do NOT fade out immediately. Keep opacity 1 so we see the Transparent Vignette & Beam
-                // setTransition(prev => ({ ...prev, opacity: 0 })); <--- REMOVED
-
-                // Dismiss overlay ONLY after landing finishes (2.8s + buffer = 3.0s)
-                setTimeout(() => {
-                    setTransition(prev => ({ ...prev, opacity: 0 })); // Fade out vignette
-                    setTimeout(() => {
-                        setTransition(prev => ({ ...prev, active: false }));
-                        isTransitioningRef.current = false;
-                    }, 500); // 0.5s fade out
-                }, 3000); // Wait for descent
-            } else {
-                // Standard Fade In
-                setTimeout(() => {
-                    setTransition(prev => ({ ...prev, opacity: 0 }));
->>>>>>> 8939382e5b6edde5a76aa72918315427b2a67385
                     setTimeout(() => {
                         setTransition(prev => ({ ...prev, opacity: 0 })); // Fade out vignette
                         setTimeout(() => {

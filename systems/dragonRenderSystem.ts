@@ -5,7 +5,8 @@ import { INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM } from '../constants';
 // DRAGON PLATFORM RENDERING (TIAN LONG TAI)
 // ============================================
 
-let cachedDragonBg: HTMLImageElement | null = null;
+let cachedDragonBg: ImageBitmap | HTMLImageElement | null = null;
+let currentBgUrl: string | null = null;
 let bgLoadAttempted = false;
 
 // Accumulated rotation angle for smooth acceleration effect
@@ -18,27 +19,38 @@ const CENTER_Y = 2016;
 
 // Preload Dragon Platform BG immediately on module load
 const DRAGON_BG_URL = '/assets/天龙台/unnamed_upscayl_5x_upscayl-standard-4x.png';
-if (typeof window !== 'undefined' && !cachedDragonBg && !bgLoadAttempted) {
+
+const performLoad = async (url: string) => {
+    if (currentBgUrl === url && cachedDragonBg) return;
+    if (bgLoadAttempted && currentBgUrl === url) return;
+
     bgLoadAttempted = true;
-    const preloadImg = new Image();
-    preloadImg.src = DRAGON_BG_URL;
-    preloadImg.onload = () => { cachedDragonBg = preloadImg; };
+    currentBgUrl = url;
+
+    try {
+        const response = await fetch(url);
+        const blob = await response.blob();
+        // createImageBitmap is much more efficient for Canvas rendering as it prepares the texture on GPU
+        // preventing main thread jank during large image decoding (15MB!)
+        const bitmap = await createImageBitmap(blob);
+        cachedDragonBg = bitmap;
+        // console.log('[RenderSystem] Dragon Platform BG Loaded (Bitmap):', url);
+    } catch (e) {
+        console.error('[RenderSystem] Failed to load Dragon BG (Bitmap):', e);
+        // Fallback to standard image if fetch/bitmap fails
+        const img = new Image();
+        img.decoding = 'async'; // Explicitly request async decoding
+        img.src = url;
+        img.onload = () => { cachedDragonBg = img; };
+    }
+};
+
+if (typeof window !== 'undefined' && !cachedDragonBg && !bgLoadAttempted) {
+    performLoad(DRAGON_BG_URL);
 }
 
 export const loadDragonBg = (url: string) => {
-    if (cachedDragonBg && cachedDragonBg.src.endsWith(url)) return;
-    if (bgLoadAttempted && !cachedDragonBg) return;
-
-    bgLoadAttempted = true;
-    const img = new Image();
-    img.src = url;
-    img.onload = () => {
-        cachedDragonBg = img;
-        // console.log('[RenderSystem] Dragon Platform BG Loaded:', url);
-    };
-    img.onerror = () => {
-        console.error('[RenderSystem] Failed to load Dragon BG:', url);
-    };
+    performLoad(url);
 };
 
 /**
@@ -76,6 +88,11 @@ export const drawDragonPlatform = (
         bgGrad.addColorStop(1, '#2d5a6a'); // Deeper atmospheric blue
         ctx.fillStyle = bgGrad;
         ctx.fillRect(CENTER_X - 2000, CENTER_Y - 1500, 4000, 3000);
+
+        // [UX] Loading Indicator for slow 15MB file
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '20px Arial';
+        ctx.fillText("Loading Environment...", CENTER_X - 60, CENTER_Y);
     }
 
     // ==========================================
