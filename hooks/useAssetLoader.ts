@@ -3,6 +3,10 @@ import { useState, useEffect } from 'react';
 export interface GameAssets {
     tree1: HTMLImageElement;
     bush1: HTMLImageElement;
+    hollowTree: HTMLImageElement;
+    greenBush: HTMLImageElement;
+    cherry1: HTMLImageElement;
+    cherry2: HTMLImageElement;
     loaded: boolean;
 }
 
@@ -10,19 +14,31 @@ export const useAssetLoader = (): GameAssets => {
     const [assets, setAssets] = useState<GameAssets>({
         tree1: new Image(),
         bush1: new Image(),
+        hollowTree: new Image(),
+        greenBush: new Image(),
+        cherry1: new Image(),
+        cherry2: new Image(),
         loaded: false
     });
 
     useEffect(() => {
         const tree1 = new Image();
         const bush1 = new Image();
+        const hollowTree = new Image();
+        const greenBush = new Image();
+        const cherry1 = new Image();
+        const cherry2 = new Image();
 
         // Asset paths
         tree1.src = '/assets/mapplants/Tree1a.png';
         bush1.src = '/assets/mapplants/Brush2a.png';
+        hollowTree.src = '/assets/mapplants/可用资产库/Tree.png';
+        greenBush.src = `/assets/mapplants/树丛_processed.png?v=${Date.now()}`;
+        cherry1.src = `/assets/mapplants/CherryBlossom1_processed.png?v=${Date.now()}`;
+        cherry2.src = '/assets/mapplants/可用资产库/CherryBlossom2.png';
 
         let loadCount = 0;
-        const total = 2;
+        const total = 6;
 
         const checkLoad = () => {
             loadCount++;
@@ -31,6 +47,10 @@ export const useAssetLoader = (): GameAssets => {
                 setAssets({
                     tree1,
                     bush1,
+                    hollowTree,
+                    greenBush,
+                    cherry1,
+                    cherry2,
                     loaded: true
                 });
             }
@@ -42,6 +62,14 @@ export const useAssetLoader = (): GameAssets => {
         // Error handling - Still count as "loaded" (but failed) so we don't block the others
         tree1.onerror = (e) => { console.error('Failed to load Tree1a.png', e); checkLoad(); };
         bush1.onerror = (e) => { console.error('Failed to load Brush2a.png', e); checkLoad(); };
+        hollowTree.onload = checkLoad;
+        hollowTree.onerror = (e) => { console.error('Failed to load Tree.png', e); checkLoad(); };
+        greenBush.onload = checkLoad;
+        greenBush.onerror = (e) => { console.error('Failed to load 树丛.png', e); checkLoad(); };
+        cherry1.onload = checkLoad;
+        cherry1.onerror = (e) => { console.error('Failed to load CherryBlossom1.png', e); checkLoad(); };
+        cherry2.onload = checkLoad;
+        cherry2.onerror = (e) => { console.error('Failed to load CherryBlossom2.png', e); checkLoad(); };
 
     }, []);
 

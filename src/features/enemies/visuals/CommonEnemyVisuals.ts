@@ -133,6 +133,30 @@ export const renderBoar = (ctx: CanvasRenderingContext2D, e: Entity, time: numbe
         }
     }
 
+    // FX: Hit Flash (White Overlay - Optimized)
+    // FX: Hit Effect (Light Ripple/Halo)
+    if (e.hitFlash && e.hitFlash > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const progress = 1 - (e.hitFlash / 10); // 0.0 to 1.0
+        const alpha = (e.hitFlash / 10) * 0.8; // Fade out
+        const ringScale = 1.0 + progress * 0.5; // Expand slightly
+
+        // 1. Core Glow
+        ctx.fillStyle = `rgba(255, 230, 200, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 15 * ringScale, 8 * ringScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Outer Ring
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.8})`;
+        ctx.lineWidth = 2 * (1 - progress);
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 20 * ringScale, 10 * ringScale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
     ctx.restore();
 };
 
@@ -215,6 +239,30 @@ export const renderMushroom = (ctx: CanvasRenderingContext2D, e: Entity, time: n
         ctx.fill();
     }
 
+    // FX: Hit Flash (White Overlay - Optimized)
+    // FX: Hit Effect (Light Ripple/Halo)
+    if (e.hitFlash && e.hitFlash > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const progress = 1 - (e.hitFlash / 10);
+        const alpha = (e.hitFlash / 10) * 0.8;
+        const ringScale = 1.0 + progress * 0.5;
+
+        // 1. Core Glow
+        ctx.fillStyle = `rgba(255, 230, 200, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 12 * ringScale, 6 * ringScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Outer Ring
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.8})`;
+        ctx.lineWidth = 2 * (1 - progress);
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 18 * ringScale, 9 * ringScale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
     ctx.restore();
 };
 
@@ -283,6 +331,29 @@ export const renderSlime = (ctx: CanvasRenderingContext2D, e: Entity, time: numb
         ctx.moveTo(0, -r); ctx.lineTo(3, -r - 5); ctx.lineTo(6, -r); ctx.fill();
         ctx.beginPath();
         ctx.moveTo(-r * 0.7, -5); ctx.lineTo(-r - 2, -8); ctx.lineTo(-r * 0.7, -11); ctx.fill();
+    }
+
+    // FX: Hit Effect (Light Ripple/Halo)
+    if (e.hitFlash && e.hitFlash > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const progress = 1 - (e.hitFlash / 10);
+        const alpha = (e.hitFlash / 10) * 0.8;
+        const ringScale = 1.0 + progress * 0.3; // Less expansion for Slime
+
+        // 1. Core Glow (adapted to slime size)
+        ctx.fillStyle = `rgba(200, 255, 255, ${alpha})`; // Cyan tinted for slime
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.8 * ringScale, r * 0.4 * ringScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Outer Ring
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.8})`;
+        ctx.lineWidth = 2 * (1 - progress);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.0 * ringScale, r * 0.5 * ringScale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
     }
 
     ctx.restore();

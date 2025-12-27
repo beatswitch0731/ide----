@@ -25,10 +25,15 @@ class AudioManager {
     private buffers: Map<string, AudioBuffer> = new Map();
     private isMuted: boolean = false;
 
+
     // Gain Nodes for mixing
     private masterGain: GainNode | null = null;
     private bgmGainNode: GainNode | null = null;
     private sfxGainNode: GainNode | null = null;
+
+    // New: Side-chain Ducking & Combat Layer
+    private bgmDuckNode: GainNode | null = null;
+    private combatGainNode: GainNode | null = null;
 
     private noiseBuffer: AudioBuffer | null = null;
 
@@ -36,6 +41,10 @@ class AudioManager {
     private bgmInterval: number | null = null;
     private bgmStep: number = 0;
     private bgmTempo: number = 60; // Slower, contemplative tempo (Adagio)
+
+    // Combat Drum Loop State
+    private combatDrumInterval: number | null = null;
+    private isCombatActive: boolean = false;
 
     // For stateful sounds like charge hum
     private chargeHum: { osc: AudioBufferSourceNode, gain: GainNode } | null = null;
@@ -79,14 +88,28 @@ class AudioManager {
             this.bgmGainNode = this.context.createGain();
             this.sfxGainNode = this.context.createGain();
 
-            // Connect: Source -> BGM/SFX Gain -> Master Gain -> Destination
+            // New Nodes
+            this.bgmDuckNode = this.context.createGain();
+            this.combatGainNode = this.context.createGain();
+
+            // Connect Master
             this.masterGain.connect(this.context.destination);
-            this.bgmGainNode.connect(this.masterGain);
+
+            // Route BGM: Source -> BGM Volume -> Ducking -> Master
+            this.bgmGainNode.connect(this.bgmDuckNode);
+            this.bgmDuckNode.connect(this.masterGain);
+
+            // Route SFX: Source -> SFX Volume -> Master
             this.sfxGainNode.connect(this.masterGain);
+
+            // Route Combat: Combat Source -> Combat Gain -> SFX Gain (controlled by SFX slider)
+            this.combatGainNode.connect(this.sfxGainNode);
 
             // Default Levels
             this.bgmGainNode.gain.value = 0.4;
+            this.bgmDuckNode.gain.value = 1.0; // Default: No ducking
             this.sfxGainNode.gain.value = 0.3;
+            this.combatGainNode.gain.value = 0.0; // Default: Silent (Non-combat)
 
             this.generateHeavyMagnumSound();
             this.generateNoiseBuffer();
@@ -134,6 +157,124 @@ class AudioManager {
             this.sfxGainNode.gain.cancelScheduledValues(t);
             this.sfxGainNode.gain.setTargetAtTime(volume, t, 0.1);
         }
+    }
+
+    // --- SIDE-CHAIN DUCKING & COMBAT LAYERING ---
+
+    /**
+     * Ducks the BGM volume (Side-chain effect).
+     * @param targetVolume Volume multiplier (e.g. 0.4 for 40%). Default 1.0 (No ducking).
+     * @param duration Fade duration in seconds.
+     */
+    public duckMusic(targetVolume: number = 1.0, duration: number = 1.0) {
+        if (this.bgmDuckNode && this.context) {
+            const t = this.context.currentTime;
+            this.bgmDuckNode.gain.cancelScheduledValues(t);
+            this.bgmDuckNode.gain.setTargetAtTime(targetVolume, t, duration / 3); // Time constant approx 1/3 of duration
+        }
+    }
+
+    /**
+     * Controls the intensity of the Combat Layer (War Drums).
+     * @param intensity Volume level (0.0 to 1.0).
+     * @param duration Fade duration in seconds.
+     */
+    public setCombatIntensity(intensity: number, duration: number = 2.0) {
+        if (this.combatGainNode && this.context) {
+            const t = this.context.currentTime;
+            this.combatGainNode.gain.cancelScheduledValues(t);
+            this.combatGainNode.gain.setTargetAtTime(intensity, t, duration / 3);
+
+            // Optimization: If intensity > 0, ensure loop is running.
+            // If intensity == 0, we can potentially stop it later, but keeping it synced is better.
+            if (intensity > 0 && !this.isCombatActive) {
+                this.startCombatDrums();
+            }
+        }
+    }
+
+    /**
+     * Starts the procedural War Drum loop.
+     * 100 BPM, Driving Taiko style.
+     */
+    public startCombatDrums() {
+        if (this.isCombatActive || this.combatDrumInterval) return;
+        if (!this.context) this.init();
+
+        this.isCombatActive = true;
+
+        // 100 BPM
+        const tempo = 100;
+        const stepTime = (60 / tempo) / 4 * 1000; // 16th notes
+        let step = 0;
+
+        this.combatDrumInterval = window.setInterval(() => {
+            if (this.isMuted) return;
+            // Only play if volume is audible to save CPU
+            if (this.combatGainNode && this.combatGainNode.gain.value > 0.01) {
+                this.playCombatDrumStep(step);
+            }
+            step = (step + 1) % 16;
+        }, stepTime);
+    }
+
+    public stopCombatDrums() {
+        if (this.combatDrumInterval) {
+            clearInterval(this.combatDrumInterval);
+            this.combatDrumInterval = null;
+        }
+        this.isCombatActive = false;
+    }
+
+    private playCombatDrumStep(step: number) {
+        if (!this.context || !this.combatGainNode) return;
+        const t = this.context.currentTime;
+
+        // Pattern: War Drum (Taiko Layout)
+        // K . . K S . K . 
+        // K . S . K K . S
+
+        const kick = (vol: number) => {
+            const osc = this.context!.createOscillator();
+            osc.frequency.setValueAtTime(80, t);
+            osc.frequency.exponentialRampToValueAtTime(30, t + 0.15);
+
+            const g = this.context!.createGain();
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+
+            // Lowpass for "Thud"
+            const f = this.context!.createBiquadFilter();
+            f.type = 'lowpass';
+            f.frequency.value = 150;
+
+            osc.connect(f); f.connect(g); g.connect(this.combatGainNode!);
+            osc.start(t); osc.stop(t + 0.3);
+        };
+
+        const snare = (vol: number) => {
+            const n = this.createNoiseNode();
+            if (!n) return;
+
+            const f = this.context!.createBiquadFilter();
+            f.type = 'lowpass'; f.frequency.value = 800; // Muffled war drum hit
+
+            const g = this.context!.createGain();
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+
+            n.connect(f); f.connect(g); g.connect(this.combatGainNode!);
+            n.start(t); n.stop(t + 0.2);
+        };
+
+        // Heavy Accent on 0
+        if (step % 16 === 0) kick(1.0);
+        // Off-beats
+        if (step % 16 === 3) kick(0.6);
+        if (step % 16 === 6) snare(0.5);
+        if (step % 16 === 8) kick(0.8);
+        if (step % 16 === 10) kick(0.7);
+        if (step % 16 === 14) snare(0.6);
     }
 
     // --- ASSETS ---
@@ -363,7 +504,58 @@ class AudioManager {
             noiseGain.connect(this.sfxGainNode);
             noise.start(t); noise.stop(t + 0.4);
         }
+
     }
+
+    /**
+     * TAIJI PARRY: "Soft Airflow"
+     * A gentle wash of filtered noise + deep sine wave.
+     * "Movement of Air" without aggressive attack.
+     */
+    public playTaijiParry() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Layer 1: The "Breath" (Filtered Noise)
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const filter = this.context.createBiquadFilter();
+            filter.type = 'lowpass';
+            // Sweep filter down to simulate motion calming
+            filter.frequency.setValueAtTime(800, t);
+            filter.frequency.exponentialRampToValueAtTime(200, t + 0.4);
+            filter.Q.value = 0.5; // Soft resonance
+
+            const gain = this.context.createGain();
+            // Soft envelope: Fade in -> Sustain -> Long Fade Out
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(0.4, t + 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.sfxGainNode);
+            noise.start(t);
+            noise.stop(t + 0.6);
+        }
+
+        // Layer 2: The "Spirit" (Deep Sine Tone)
+        // Adds a tonal "Zen" quality to the noisy breath
+        const osc = this.context.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(200, t);
+        osc.frequency.exponentialRampToValueAtTime(100, t + 0.4); // Pitch drop = grounding
+
+        const oscGain = this.context.createGain();
+        oscGain.gain.setValueAtTime(0, t);
+        oscGain.gain.linearRampToValueAtTime(0.15, t + 0.05); // Very quiet
+        oscGain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+
+        osc.connect(oscGain);
+        oscGain.connect(this.sfxGainNode);
+        osc.start(t);
+        osc.stop(t + 0.5);
+    } // End playTaijiPaary
 
 
 

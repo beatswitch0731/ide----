@@ -9,12 +9,14 @@ import { drawRottingShogun, drawShogunSlash, drawGhostSpirit } from './bosses/Ro
 import { drawBuilding, drawStoneFloor } from './buildingRenderSystem';
 
 // [NEW] 从新模块导入已迁移的函数（用于内部调用）
-import { drawBossAltar as _drawBossAltar, drawLevelAltar as _drawLevelAltar } from '../src/features/props/AltarRenderer';
+import { drawBossAltar as _drawBossAltar, drawLevelAltar as _drawLevelAltar, renderReceptionAltar as _renderReceptionAltar, renderAscensionAltar as _renderAscensionAltar } from '../src/features/props/AltarRenderer';
+export { renderReceptionAltar, renderAscensionAltar } from '../src/features/props/AltarRenderer';
+
 import { drawCampfire as _drawCampfire } from '../src/features/props/CampfireRenderer';
 import { drawMountain as _drawMountain, drawCliff as _drawCliff } from '../src/features/environment/MountainRenderer';
 import { drawHanLiSprite as _drawHanLiSprite } from '../src/features/player/PlayerRenderer';
 import { drawGunnerSprite as _drawGunnerSprite } from '../src/features/player/GunnerRenderer';
-import { getCachedTree as _getCachedTree, renderDeadTree as _renderDeadTree, renderIceCrystal as _renderIceCrystal } from '../src/features/environment/TreeRenderer';
+import { getCachedTree as _getCachedTree, renderDeadTree as _renderDeadTree, renderIceCrystal as _renderIceCrystal, renderAssetTree as _renderAssetTree } from '../src/features/environment/TreeRenderer';
 import { drawFiveElementsSpirit as _drawFiveElementsSpirit } from '../src/features/effects/SpiritRenderer';
 import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderCorruptedHeart } from '../src/features/environment/DecorRenderer';
 import { renderBoatSprite as _renderBoatSprite } from '../src/features/props/VehicleRenderer';
@@ -345,7 +347,7 @@ const drawDock = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
 
 // [MIGRATED] drawBoatSprite → src/features/props/VehicleRenderer.ts
 
-export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: number, tile: TileType, seed: number, decoration: Decoration | undefined, palette: any, time: number, puddles: { x: number, y: number, w: number, h: number }[], weather: WeatherType, renderBase: boolean = true, neighbors?: { n: boolean, s: boolean, e: boolean, w: boolean, ne: boolean, nw: boolean, se: boolean, sw: boolean }, assets?: { tree1: HTMLImageElement, bush1: HTMLImageElement }, renderDecor: boolean = true, northMountainSeed?: number) => {
+export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: number, tile: TileType, seed: number, decoration: Decoration | undefined, palette: any, time: number, puddles: { x: number, y: number, w: number, h: number }[], weather: WeatherType, renderBase: boolean = true, neighbors?: { n: boolean, s: boolean, e: boolean, w: boolean, ne: boolean, nw: boolean, se: boolean, sw: boolean }, assets?: { tree1: HTMLImageElement, bush1: HTMLImageElement, greenBush?: HTMLImageElement }, renderDecor: boolean = true, northMountainSeed?: number) => {
     ctx.save();
     const px = x * TILE_SIZE; const py = y * TILE_SIZE;
     const cx = px + TILE_SIZE / 2;
@@ -498,6 +500,43 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
                 ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
                 ctx.globalCompositeOperation = 'source-over';
             }
+        } else if (tile === TileType.SWAMP && renderBase) {
+            // ============================================
+            // MURKY SWAMP WATER (Performance Optimized)
+            // Simple but effective toxic swamp look
+            // ============================================
+
+            // 1. Solid Dark Murky Base (No gradient for performance)
+            ctx.fillStyle = '#1a2615'; // Dark swamp green
+            ctx.fillRect(px, py, TILE_SIZE + 1, TILE_SIZE + 1);
+
+            // 2. Static texture variation (seed-based, no animation)
+            const variation = (seed * 100) % 3;
+            if (variation === 0) {
+                ctx.fillStyle = 'rgba(40, 60, 30, 0.3)';
+                ctx.fillRect(px + 5, py + 5, 20, 10);
+            } else if (variation === 1) {
+                ctx.fillStyle = 'rgba(30, 50, 25, 0.3)';
+                ctx.fillRect(px + 15, py + 20, 15, 8);
+            }
+
+            // 3. Simple animated bubble (only 1 per tile, conditional)
+            const t = time * 0.005;
+            const bubbleChance = (seed * 1000) % 100;
+            if (bubbleChance < 10) { // Only 10% of tiles get bubbles
+                const bubblePhase = (t + seed * 5) % (Math.PI * 2);
+                const bubbleAlpha = Math.sin(bubblePhase) * 0.5;
+                if (bubbleAlpha > 0.1) {
+                    const bx = px + 10 + (seed * 17 % 28);
+                    const by = py + 10 + (seed * 23 % 28);
+                    ctx.globalAlpha = bubbleAlpha;
+                    ctx.fillStyle = '#7cb342';
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+            }
 
         } else if (tile === TileType.MOUNTAIN && renderBase) {
             // Base ground for mountain (Grass underneath)
@@ -547,6 +586,10 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
                 const dx = px + decoration.x; const dy = py + decoration.y;
                 if (decoration.type === DecorationType.BOSS_ALTAR) {
                     _drawBossAltar(ctx, dx, dy, time, !!decoration.active, false);
+                } else if (decoration.type === DecorationType.RECEPTION_ALTAR) {
+                    _renderReceptionAltar({ ctx, time, camera: { x: 0, y: 0 }, zoom: 1 }, { ...decoration, subtype: 'RECEPTION_ALTAR', pos: { x: dx, y: dy }, velocity: { x: 0, y: 0 }, radius: 40, color: '', hp: 1, maxHp: 1, propActive: true } as any);
+                } else if (decoration.type === DecorationType.ASCENSION_ALTAR) {
+                    _renderAscensionAltar({ ctx, time, camera: { x: 0, y: 0 }, zoom: 1 }, { ...decoration, subtype: 'ASCENSION_ALTAR', pos: { x: dx, y: dy }, velocity: { x: 0, y: 0 }, radius: 40, color: '', hp: 1, maxHp: 1, propActive: true } as any);
                 } else if (decoration.type === DecorationType.DOCK) {
                     drawDock(ctx, dx, dy);
                 } else if (decoration.type === DecorationType.GRASS_TUFT) {
@@ -605,9 +648,9 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
                         ctx.fillStyle = 'rgba(0,0,0,0.2)';
                         ctx.beginPath(); ctx.ellipse(0, 5, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
 
-                        // Image (Brush2a.png) - Assuming ~40px size
-                        const size = 48;
-                        ctx.drawImage(assets.bush1, -size / 2, -size + 10, size, size);
+                        // Image (Brush2a.png) - Increased size to 1.5x (48 -> 72)
+                        const size = 72;
+                        ctx.drawImage(assets.bush1, -size / 2, -size + 15, size, size);
 
                         // Rose decorations (add details on top of sprite)
                         if (decoration.type === DecorationType.ROSE_BUSH) {
@@ -623,6 +666,37 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
                         // Fallback (Simple Green Circle)
                         ctx.fillStyle = '#166534';
                         ctx.beginPath(); ctx.arc(dx, dy - 5, 10, 0, Math.PI * 2); ctx.fill();
+                    }
+                } else if (decoration.type === DecorationType.GREEN_BUSH) {
+                    // ==========================================
+                    // NEW: CUSTOM GREEN BUSH (Using 树丛.png)
+                    // ==========================================
+                    if (assets && assets.greenBush && assets.greenBush.complete && assets.greenBush.naturalWidth > 0) {
+                        const bushSeed = seed + x * 13 + y * 29;
+                        const scale = (decoration.scale || 1) * (1.0 + (bushSeed % 30) * 0.01);
+                        const flip = (bushSeed % 2 === 0) ? 1 : -1;
+                        const wind = Math.sin(time * 0.05 + px * 0.01) * 0.08;
+
+                        ctx.save();
+                        ctx.translate(dx, dy);
+                        ctx.scale(flip * scale, scale);
+                        ctx.transform(1, 0, wind * flip, 1, 0, 0);
+
+                        // Shadow
+                        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                        ctx.beginPath(); ctx.ellipse(0, 5, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+                        // Image - Increased size (52 -> 78)
+                        const size = 78;
+                        // Use crisp edges for the new bush as well
+                        ctx.imageSmoothingEnabled = false;
+                        ctx.drawImage(assets.greenBush, -size / 2, -size + 18, size, size);
+
+                        ctx.restore();
+                    } else {
+                        // Fallback
+                        ctx.fillStyle = '#15803d';
+                        ctx.beginPath(); ctx.arc(dx, dy - 5, 12, 0, Math.PI * 2); ctx.fill();
                     }
                 } else if (decoration.type === DecorationType.ROCK) {
                     // ==========================================
@@ -720,7 +794,7 @@ export const drawTileDetail = (ctx: CanvasRenderingContext2D, x: number, y: numb
 
 // [MIGRATED] drawCorruptedHeart → src/features/environment/DecorRenderer.ts
 
-export const drawDetailedTree = (ctx: CanvasRenderingContext2D, t: Entity, palette: any, time: number, mapType: MapType, assets?: { tree1: HTMLImageElement, bush1: HTMLImageElement }) => {
+export const drawDetailedTree = (ctx: CanvasRenderingContext2D, t: Entity, palette: any, time: number, mapType: MapType, assets?: { tree1: HTMLImageElement, bush1: HTMLImageElement, hollowTree?: HTMLImageElement, cherry1?: HTMLImageElement, cherry2?: HTMLImageElement }) => {
     // --- SPECIAL SNOW MAP OBJECTS ---
     if (t.subtype === DecorationType.ICE_CRYSTAL) {
         _renderIceCrystal(ctx, t.pos, time, t.scale);
@@ -736,6 +810,22 @@ export const drawDetailedTree = (ctx: CanvasRenderingContext2D, t: Entity, palet
     }
     if (t.subtype === DecorationType.CORRUPTED_HEART) {
         _renderCorruptedHeart(ctx, t, time);
+        return;
+    }
+
+    // --- NEW: HOLLOW TREE ASSET ---
+    if (t.treeType === TreeType.HOLLOW_TREE && assets?.hollowTree) {
+        _renderAssetTree(ctx, t.pos, assets.hollowTree, t.scale);
+        return;
+    }
+
+    // --- NEW: CHERRY BLOSSOM ASSETS ---
+    if (t.treeType === TreeType.CHERRY_BLOSSOM_1 && assets?.cherry1) {
+        _renderAssetTree(ctx, t.pos, assets.cherry1, t.scale);
+        return;
+    }
+    if (t.treeType === TreeType.CHERRY_BLOSSOM_2 && assets?.cherry2) {
+        _renderAssetTree(ctx, t.pos, assets.cherry2, t.scale);
         return;
     }
 
@@ -5496,6 +5586,382 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
 
         else if (p.projectileType === 'CHIBAKU_CORE') drawChibakuTensei(ctx, p, time);
         else if (p.projectileType === 'CHIBAKU_SHOCKWAVE') drawChibakuShockwave(ctx, p);
+        // [NEW] Active Parry Shockwave
+        else if (p.projectileType === 'PARRY_SHOCKWAVE') {
+            ctx.save();
+            const alpha = Math.min(1, (p.duration || 12) / 12);
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = '#fcd34d'; // Golden
+            ctx.lineWidth = 4;
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(p.pos.x, p.pos.y, p.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+        // [NEW] CLASS SPECIFIC PARRY VISUALS
+        // [NEW] CLASS SPECIFIC PARRY VISUALS
+        else if (p.projectileType === 'INK_SLASH') {
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+            // Default facing right (0). If facing left (PI), rotate.
+            // But kbAngle is passed as facing. 
+            // We want the slash to be perpendicular to movement? Or along it?
+            // "Slash" usually cuts across. 
+            // If kbAngle is direction of Dash, Slash should be in front.
+            // Let's rotate to face direction.
+            if (p.facing !== undefined) ctx.rotate(p.facing);
+
+            const alpha = Math.min(1, (p.duration || 10) / 10);
+            ctx.globalAlpha = alpha;
+
+            // 1. Broad Ink Stroke (Outer)
+            ctx.strokeStyle = '#0f172a'; // Slate 900
+            ctx.lineWidth = 25 * alpha;
+            ctx.lineCap = 'round';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#000';
+
+            ctx.beginPath();
+            ctx.moveTo(30, -40); // Top Right (relative to rotation)
+            ctx.quadraticCurveTo(50, 0, 30, 40); // Arc in front
+            ctx.stroke();
+
+            // 2. Sharp Inner Stroke
+            ctx.strokeStyle = '#e2e8f0'; // Slate 200 (White-ish)
+            ctx.lineWidth = 6 * alpha;
+            ctx.shadowBlur = 0;
+            ctx.stroke();
+
+            // 3. Ink Splatter Particles
+            ctx.fillStyle = '#0f172a';
+            for (let i = 0; i < 8; i++) {
+                ctx.beginPath();
+                // Scatter along the arc
+                const t = Math.random();
+                const px = 30 + (Math.random() - 0.5) * 20;
+                const py = (Math.random() - 0.5) * 80;
+                const size = Math.random() * 4;
+                ctx.arc(px, py, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+        else if (p.projectileType === 'TAIJI_STANCE') {
+            // [NEW] Visual Only: Hand Sweep Animation
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y - 30);
+
+            const maxFrames = 18;
+            const progress = (maxFrames - (p.duration || maxFrames)) / maxFrames; // 0 -> 1
+            const facing = p.facing || 1;
+
+            // Draw Energy Arc (Hands gathering Qi)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 3 * (1 - progress);
+            ctx.lineCap = 'round';
+            ctx.shadowColor = '#60a5fa';
+            ctx.shadowBlur = 15;
+
+            // Arc Motion: Bottom -> Top
+            const R = 35;
+            const startAngle = Math.PI / 2; // Bottom
+            const endAngle = startAngle - (Math.PI) * progress * facing;
+
+            ctx.beginPath();
+            ctx.arc(0, 0, R, startAngle, endAngle, facing > 0);
+            ctx.stroke();
+
+            // Hand Glow
+            const hx = Math.cos(endAngle) * R;
+            const hy = Math.sin(endAngle) * R;
+
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill();
+
+            // Second Hand (Opposite)
+            const angle2 = Math.PI / 2 + (Math.PI) * progress * facing;
+            ctx.beginPath(); ctx.arc(0, 0, R, Math.PI / 2, angle2, facing < 0); ctx.stroke();
+            ctx.beginPath(); ctx.arc(Math.cos(angle2) * R, Math.sin(angle2) * R, 4, 0, Math.PI * 2); ctx.fill();
+
+            ctx.restore();
+        }
+        else if (p.projectileType === 'TAIJI_FIELD') {
+            // [NEW DESIGN] Abstract Vortex
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+
+            const totalDur = 60;
+            const progress = 1 - (p.duration! / totalDur); // 0 -> 1
+            const scale = progress < 0.2 ? progress * 5 : 1 + (progress - 0.2) * 0.2;
+
+            // 2.5D Perspective
+            ctx.scale(scale, scale * 0.6);
+
+
+
+            const R = p.radius;
+
+            // 1. "Push" Energy (Clear Character Zone)
+            const ease = 1 - Math.pow(1 - progress, 3);
+            // Start Radius > 80 to clear character (User Request)
+            const startRadius = 80;
+            const currentR = startRadius + (R - startRadius) * ease;
+
+            // Soft Glow Ring (No rough stroke)
+            const ringGrad = ctx.createRadialGradient(0, 0, currentR * 0.7, 0, 0, currentR);
+            ringGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+            ringGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.08)');
+            ringGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = ringGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, currentR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. Spirit of Taiji (Flowing Ribbons)
+            const spin = -time * 0.02 + ease * Math.PI * 0.5;
+            ctx.rotate(spin);
+
+            // Fade In from center (avoid pop)
+            ctx.globalAlpha = Math.min(1, progress * 4);
+
+            ctx.shadowBlur = 10;
+            ctx.lineCap = 'round';
+
+            for (let j = 0; j < 2; j++) {
+                ctx.rotate(Math.PI);
+                const isInk = j === 1;
+
+                if (isInk) {
+                    ctx.fillStyle = 'rgba(20, 28, 45, 0.5)'; // Transparent Airflow (Dark)
+                    ctx.shadowColor = 'rgba(20, 28, 45, 0.3)';
+                } else {
+                    ctx.fillStyle = 'rgba(240, 240, 240, 0.5)'; // Transparent Airflow (Light)
+                    ctx.shadowColor = 'rgba(255, 255, 255, 0.3)';
+                }
+
+                // Increased Blur for "Gaseous/Air" feel
+                ctx.shadowBlur = 25;
+
+                // Generate Brush Stroke Polygon
+                const pointsUp: { x: number, y: number }[] = [];
+                const pointsDown: { x: number, y: number }[] = [];
+                const segments = 32;
+
+                for (let i = 0; i <= segments; i++) {
+                    const t = i / segments;
+                    // ARC: Dramatic Growth (0.3 PI -> 1.3 PI)
+                    const arcLen = Math.PI * (0.3 + 1.0 * ease);
+                    const theta = t * arcLen;
+
+                    // Organic Spiral
+                    const rad = currentR * (1 - 0.15 * t);
+
+                    // Calligraphy Sway
+                    const sway = Math.sin(t * Math.PI * 5) * (currentR * 0.02);
+
+                    const cx = Math.cos(theta) * rad;
+                    const cy = Math.sin(theta) * rad + sway;
+
+                    // Tangent & Normal
+                    const nextT = (i + 1) / segments;
+                    const nextTheta = nextT * arcLen;
+                    const nextRad = currentR * (1 - 0.15 * nextT);
+                    const nextSway = Math.sin(nextT * Math.PI * 5) * (currentR * 0.02);
+
+                    let dx = (Math.cos(nextTheta) * nextRad) - cx;
+                    let dy = (Math.sin(nextTheta) * nextRad + nextSway) - cy;
+
+                    if (i === segments) { dx = cx - pointsUp[i - 1].x; dy = cy - pointsUp[i - 1].y; }
+
+                    const len = Math.hypot(dx, dy) || 1;
+                    const nx = -dy / len;
+                    const ny = dx / len;
+
+                    // CALLIGRAPHY PROFILE
+                    const pressureNoise = Math.sin(t * 25 + time) * 0.2 + Math.cos(t * 15) * 0.15;
+                    const baseProfile = Math.sin(Math.pow(t, 0.3) * Math.PI);
+                    let width = (22 + 5 * Math.sin(progress * 3)) * baseProfile;
+                    width *= (1 + pressureNoise * 0.4);
+
+                    pointsUp.push({ x: cx + nx * width * 0.5, y: cy + ny * width * 0.5 });
+                    pointsDown.push({ x: cx - nx * width * 0.5, y: cy - ny * width * 0.5 });
+                }
+
+                // --- MULTI-PASS RENDERING (Halo + Core) ---
+                // Quality Upgrade: Separate "Atmosphere" and "Substance"
+
+                const passes = [
+                    { name: 'HALO', blur: 30, alpha: 0.4 },
+                    { name: 'CORE', blur: 5, alpha: 0.95 }
+                ];
+
+                passes.forEach(pass => {
+                    ctx.save();
+                    ctx.shadowBlur = pass.blur;
+                    ctx.globalAlpha *= pass.alpha; // Combine with fade-in alpha
+
+                    if (isInk) {
+                        ctx.fillStyle = pass.name === 'HALO' ? '#334155' : '#020617'; // Slate-700 Halo, Slate-950 Core
+                        ctx.shadowColor = pass.name === 'HALO' ? '#1e293b' : '#000000';
+                    } else {
+                        ctx.fillStyle = pass.name === 'HALO' ? '#e2e8f0' : '#ffffff'; // Slate-200 Halo, Pure White Core
+                        ctx.shadowColor = pass.name === 'HALO' ? '#cbd5e1' : '#ffffff';
+                    }
+
+                    // 1. Draw Body
+                    ctx.beginPath();
+                    if (pointsUp.length > 0) {
+                        ctx.moveTo(pointsUp[0].x, pointsUp[0].y);
+                        for (let i = 1; i < pointsUp.length; i++) ctx.lineTo(pointsUp[i].x, pointsUp[i].y);
+                        for (let i = pointsDown.length - 1; i >= 0; i--) ctx.lineTo(pointsDown[i].x, pointsDown[i].y);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // 2. Draw Splashes (Same Pass Settings)
+                    for (let k = 0; k < 3; k++) {
+                        const seed = k * 132;
+                        const splashT = 0.7 + (seed % 30) / 100;
+                        const splashTheta = splashT * (Math.PI * (0.3 + 1.0 * ease));
+                        const splashRad = currentR * (1 - 0.15 * splashT);
+                        const splashX = Math.cos(splashTheta) * splashRad;
+                        const splashY = Math.sin(splashTheta) * splashRad;
+                        const offX = (Math.sin(time + seed) * 15);
+                        const offY = (Math.cos(time + seed) * 15);
+                        ctx.beginPath();
+                        ctx.arc(splashX + offX, splashY + offY, 1.5 + Math.random(), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    // 3. Eye
+                    const eyeX = Math.cos(0) * currentR;
+                    const eyeY = 0;
+                    if (pass.name === 'CORE') { // Eye only needs core clarity
+                        ctx.fillStyle = isInk ? '#fff' : '#0f172a';
+                        ctx.beginPath(); ctx.arc(eyeX, eyeY, 3, 0, Math.PI * 2); ctx.fill();
+                    }
+
+                    ctx.restore();
+                });
+            }
+
+            // 3. Floating Debris
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = '#bae6fd';
+            for (let i = 0; i < 8; i++) {
+                const angle = (time * 0.05 + i) % (Math.PI * 2);
+                const dist = R * (0.5 + Math.random() * 0.5);
+                ctx.beginPath();
+                ctx.arc(Math.cos(angle) * dist, Math.sin(angle) * dist, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+
+            // DISABLE OLD LOGIC
+            if (false) {
+                ctx.save();
+                ctx.translate(p.pos.x, p.pos.y);
+
+                // Animation Phases
+                const totalDur = 60; // From enemySystem
+                const progress = 1 - (p.duration! / totalDur); // 0 -> 1
+                const scale = progress < 0.2 ? progress * 5 : 1 + (progress - 0.2) * 0.2; // Expand fast then drift
+                const alpha = progress < 0.2 ? progress * 5 : (progress > 0.8 ? (1 - progress) * 5 : 1);
+
+                ctx.scale(scale, scale * 0.7); // 2.5D perspective squash slightly
+                ctx.globalAlpha = Math.min(1, alpha * 0.3); // [CHANGE] High transparency
+                ctx.shadowBlur = 15; ctx.shadowColor = 'rgba(255,255,255,0.5)';
+
+                // Spin (Slow & Heavy)
+                const spin = time * 0.05 + progress * 2;
+                ctx.rotate(spin);
+
+                const R = p.radius;
+
+                // 1. Soft Outer Aura (Ink/Smoke)
+                const auraGrad = ctx.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 1.2);
+                auraGrad.addColorStop(0, 'rgba(0,0,0,0)');
+                auraGrad.addColorStop(0.8, 'rgba(0,0,0,0.1)');
+                auraGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = auraGrad;
+                ctx.beginPath(); ctx.arc(0, 0, R * 1.2, 0, Math.PI * 2); ctx.fill();
+
+                // 2. Yin Yang Symbol (Procedural Construction)
+                // Left (Black Yang)
+                ctx.fillStyle = '#0f172a'; // Deep Ink
+                ctx.beginPath();
+                ctx.arc(0, 0, R, -Math.PI / 2, Math.PI / 2, false); // Right half circle
+                ctx.arc(0, R / 2, R / 2, Math.PI / 2, -Math.PI / 2, false); // Bottom small circle cut
+                ctx.arc(0, -R / 2, R / 2, Math.PI / 2, -Math.PI / 2, true); // Top small circle bulge
+                ctx.fill();
+
+                // Right (White Yin) - constructed inverse or just fill rest? 
+                // Better to fill circle white first then draw black on top?
+                // Actually, let's draw White background then Black shape on top
+                // But we need transparency.
+
+                // Re-do: 
+                // Draw White Circle
+                ctx.fillStyle = '#f8fafc'; // Slate 50
+                ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+
+                // Draw Black S-Curve Shape
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(0, 0, R, -Math.PI / 2, Math.PI / 2, false); // Right semicircle
+                ctx.arc(0, R / 2, R / 2, Math.PI / 2, -Math.PI / 2, false); // Bottom cutout inverted? 
+                // Shape: Right half black. Then Top-Center bulge black. Bottom-Center cutout white.
+                // Let's stick to standard construction:
+                // 1. Fill Circle White
+                // 2. Fill Right Semicircle Black
+                // 3. Fill Top-Center Circle Black (R/2)
+                // 4. Fill Bottom-Center Circle White (R/2)
+
+                // Reset composite
+                ctx.beginPath(); ctx.arc(0, 0, R, -Math.PI / 2, Math.PI / 2); ctx.fill(); // Right Half Black
+                ctx.beginPath(); ctx.arc(0, -R / 2, R / 2, 0, Math.PI * 2); ctx.fill(); // Top Bulb Black
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath(); ctx.arc(0, R / 2, R / 2, 0, Math.PI * 2); ctx.fill(); // Bottom Bulb White
+
+                // dots
+                ctx.fillStyle = '#f8fafc'; // White dot in top black
+                ctx.beginPath(); ctx.arc(0, -R / 2, R / 6, 0, Math.PI * 2); ctx.fill();
+
+                ctx.fillStyle = '#0f172a'; // Black dot in bottom white
+                ctx.beginPath(); ctx.arc(0, R / 2, R / 6, 0, Math.PI * 2); ctx.fill();
+
+                // 3. Glow / Spirit Particles
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = '#cbd5e1';
+                for (let i = 0; i < 5; i++) {
+                    const angle = (time * 0.1 + i * 2) % (Math.PI * 2);
+                    const dist = R * (0.8 + Math.sin(time * 0.2 + i) * 0.2);
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(angle) * dist, Math.sin(angle) * dist, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+        }
+        else if (p.projectileType === 'GRENADE') {
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+            ctx.rotate(time * 0.2);
+            // Flash red before explosion
+            const flash = (Math.floor(time) % 5 === 0);
+            ctx.fillStyle = flash ? '#ef4444' : '#10b981';
+            ctx.fillRect(-6, -8, 12, 16);
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(-6, -8, 12, 4); // Cap
+            // Pin
+            ctx.strokeStyle = '#ccc';
+            ctx.beginPath(); ctx.arc(-6, -6, 3, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
         // DEVIL BOY SKILLS
         else if (p.projectileType === 'TRIDENT_RAIN') drawTridentProjectile(ctx, p);
         else if (p.projectileType === 'SHRIEK_WAVE') drawShriekWave(ctx, p);
@@ -5565,40 +6031,59 @@ const _drawScorchMark = (ctx: CanvasRenderingContext2D, p: Entity) => {
 
     // Scale based heavily on life (fade out)
     const lifeRatio = p.hp / p.maxHp;
-    ctx.globalAlpha = lifeRatio;
+    ctx.globalAlpha = lifeRatio * 0.9;
 
-    // Distorted scorched earth
-    ctx.fillStyle = '#1c1917'; // warm grey 900
+    // Use Normal Blend with Alpha (Better Control)
+    ctx.globalCompositeOperation = 'source-over';
 
-    // Draw an irregular blob
-    ctx.beginPath();
-    ctx.scale(1, 0.6); // Flat perspective
+    // Distorted scorched earth (Irregular Ink Blotch)
+    ctx.scale(1, 0.6); // Perspective squash
     const radius = p.radius || 40;
 
-    // 8 points of irregularity
-    for (let i = 0; i <= 8; i++) {
-        // Fix Lint: p.id is string. Use a simple hash behavior for randomness.
-        const seed = p.id.charCodeAt(0) + (p.id.length * 10);
-        const angle = (i / 8) * Math.PI * 2;
-        const r = radius * (0.8 + Math.sin(i * 3 + seed) * 0.2); // Pseudo-random shape
-        const x = Math.cos(angle) * r;
-        const y = Math.sin(angle) * r;
+    // Seed for deterministic shape
+    const seed = p.id.charCodeAt(0) + (p.id.charCodeAt(p.id.length - 1) || 0);
+
+    // Draw Main Scorch (Jagged Polygon)
+    ctx.beginPath();
+    const segments = 12;
+    for (let i = 0; i <= segments; i++) {
+        const theta = (i / segments) * Math.PI * 2;
+        // Pseudo-random radius variation
+        const noise = Math.sin(theta * 3 + seed) * 0.2 + Math.cos(theta * 5 + seed) * 0.15;
+        const r = radius * (0.8 + noise);
+        const x = Math.cos(theta) * r;
+        const y = Math.sin(theta) * r;
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
     }
     ctx.closePath();
+
+    // Gradient for burnt look
+    const grad = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius);
+    grad.addColorStop(0, '#0c0a09'); // Black core
+    grad.addColorStop(0.6, '#1c1917'); // Charred
+    grad.addColorStop(1, 'rgba(28, 25, 23, 0)'); // Fade out edge
+
+    ctx.fillStyle = grad;
     ctx.fill();
 
-    // Inner Char (Darker)
-    ctx.globalAlpha = lifeRatio * 0.8;
-    ctx.fillStyle = '#0f172a'; // slate 900
+    // Inner Cracks (Lines)
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.scale(0.7, 0.7);
-    ctx.arc(0, 0, radius * 0.7, 0, Math.PI * 2);
-    ctx.fill();
+    for (let k = 0; k < 3; k++) {
+        const ang = ((seed + k * 30) % 360) * Math.PI / 180;
+        const len = radius * 0.6;
+        ctx.moveTo(0, 0);
+        // Jiggly line
+        ctx.lineTo(Math.cos(ang) * len * 0.5, Math.sin(ang) * len * 0.5);
+        ctx.lineTo(Math.cos(ang + 0.2) * len, Math.sin(ang + 0.2) * len);
+    }
+    ctx.stroke();
 
     ctx.restore();
 };
+
 
 export const batchRenderParticles = (ctx: CanvasRenderingContext2D, particles: Entity[], time: number) => {
     particles.forEach(p => {

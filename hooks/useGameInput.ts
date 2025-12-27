@@ -55,6 +55,19 @@ export const useGameInput = (
 
       // Support both E and F for interaction
       if (e.code === 'KeyE' || e.code === 'KeyF') interact();
+
+      // [NEW] Parry on Space key
+      if (e.code === 'Space') {
+        e.preventDefault(); // Prevent page scroll
+        keysRef.current.add('PARRY_KEY');
+
+        // [AUDIO] Trigger Taiji Sound for Mage
+        const player = playerRef.current;
+        if (characterClass === 'MAGE' && (!player.parryCooldown || player.parryCooldown <= 0)) {
+          // Direct call to avoid loop delay
+          audioManager.playTaijiParry();
+        }
+      }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -76,14 +89,24 @@ export const useGameInput = (
       }
     };
 
-    const handleMouseDown = () => keysRef.current.add('MOUSE_LEFT');
-    const handleMouseUp = () => keysRef.current.delete('MOUSE_LEFT');
+    const handleMouseDown = (e: MouseEvent) => {
+      if (e.button === 0) keysRef.current.add('MOUSE_LEFT');
+      if (e.button === 2) keysRef.current.add('MOUSE_RIGHT'); // [NEW] Parry Trigger
+    };
+    const handleMouseUp = (e: MouseEvent) => {
+      if (e.button === 0) keysRef.current.delete('MOUSE_LEFT');
+      if (e.button === 2) keysRef.current.delete('MOUSE_RIGHT');
+    };
+
+    // [NEW] Block default right-click context menu
+    const handleContextMenu = (e: MouseEvent) => e.preventDefault();
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('contextmenu', handleContextMenu);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -91,6 +114,7 @@ export const useGameInput = (
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('contextmenu', handleContextMenu);
     };
   }, [isPaused, levelUpOptions, evolutionOptions, characterClass, onTogglePause]);
 

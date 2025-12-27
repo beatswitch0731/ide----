@@ -175,6 +175,30 @@ export const renderMistStalker = (ctx: CanvasRenderingContext2D, enemy: IEnemyEn
         ctx.stroke();
     }
 
+    // FX: Hit Flash (White Overlay - Optimized)
+    // FX: Hit Effect (Light Ripple/Halo)
+    if (enemy.hitFlash && enemy.hitFlash > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const progress = 1 - (enemy.hitFlash / 10);
+        const alpha = (enemy.hitFlash / 10) * 0.8;
+        const ringScale = 1.0 + progress * 0.4;
+
+        // 1. Core Glow
+        ctx.fillStyle = `rgba(216, 180, 254, ${alpha})`; // Purple tint
+        ctx.beginPath();
+        ctx.ellipse(0, -10, 20 * ringScale, 10 * ringScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Outer Ring
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.8})`;
+        ctx.lineWidth = 2 * (1 - progress);
+        ctx.beginPath();
+        ctx.ellipse(0, -10, 25 * ringScale, 12 * ringScale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
     ctx.restore();
 };
 
@@ -195,6 +219,38 @@ export const renderThunderDrummer = (ctx: CanvasRenderingContext2D, enemy: IEnem
     ctx.save();
     ctx.translate(enemy.pos.x, enemy.pos.y);
     const time = Date.now();
+
+    // --- GROUND SCORCH (Fixed to floor, natural burn) ---
+    // Replaces floating layers with grounded, multiplied scorch marks
+    ctx.save();
+    ctx.scale(1, 0.6); // Perspective squash for ground plane
+    ctx.globalCompositeOperation = 'multiply'; // Burn into the grass
+
+    // 1. Diffuse Char (Outer)
+    const charGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 45);
+    charGrad.addColorStop(0, 'rgba(20, 10, 5, 0.7)');
+    charGrad.addColorStop(0.6, 'rgba(40, 15, 5, 0.3)');
+    charGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = charGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 40, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Core Burn (Inner - Darker)
+    ctx.fillStyle = 'rgba(10, 5, 0, 0.5)';
+    ctx.beginPath();
+    // Slightly irregular shape
+    for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4;
+        const rad = 15 + Math.random() * 5;
+        const bx = Math.cos(angle) * rad;
+        const by = Math.sin(angle) * rad;
+        if (i === 0) ctx.moveTo(bx, by);
+        else ctx.lineTo(bx, by);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     // Determine State params
     const isChanneling = enemy.customState === 'CHANNELING' || (enemy.attackAnim && enemy.attackAnim > 0);
@@ -346,6 +402,30 @@ export const renderThunderDrummer = (ctx: CanvasRenderingContext2D, enemy: IEnem
         ctx.lineWidth = 3;
         ctx.strokeText("THUNDER!!", 0, -80);
         ctx.fillText("THUNDER!!", 0, -80);
+    }
+
+    // FX: Hit Flash (White Overlay - Optimized)
+    // FX: Hit Effect (Light Ripple/Halo)
+    if (enemy.hitFlash && enemy.hitFlash > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const progress = 1 - (enemy.hitFlash / 10);
+        const alpha = (enemy.hitFlash / 10) * 0.8;
+        const ringScale = 1.0 + progress * 0.4;
+
+        // 1. Core Glow
+        ctx.fillStyle = `rgba(147, 197, 253, ${alpha})`; // Blue tint
+        ctx.beginPath();
+        ctx.ellipse(0, -20, 25 * ringScale, 12 * ringScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Outer Ring
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.8})`;
+        ctx.lineWidth = 3 * (1 - progress);
+        ctx.beginPath();
+        ctx.ellipse(0, -20, 30 * ringScale, 15 * ringScale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
     }
 
     ctx.restore();

@@ -283,7 +283,15 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
 
     const baseStats = CLASS_STATS[characterClass];
     const skill = baseStats.skills[slotIndex];
-    if (stats.level < skill.unlockLevel) { addFloatingText("未解锁", player.pos.x, player.pos.y - 40, '#9ca3af'); return; }
+    // Check Unlock Level
+    if (stats.level < skill.unlockLevel) {
+        const now = Date.now();
+        if (now - (player as any)._lastLockedTextTime > 1000 || !(player as any)._lastLockedTextTime) {
+            (player as any)._lastLockedTextTime = now;
+            addFloatingText("未解锁", player.pos.x, player.pos.y - 40, '#9ca3af');
+        }
+        return;
+    }
 
     const now = Date.now();
     const readyAt = player.cooldowns?.[skill.id] || 0;

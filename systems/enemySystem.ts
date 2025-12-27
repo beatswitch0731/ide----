@@ -4,6 +4,7 @@ import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '../constants';
 import { Entity, GameState, MapType, ItemType, TileType } from '../types';
 import { AudioSystem } from '../services/audioSystem';
 import { CampManager } from '../src/features/camp/CampManager';
+import { scoreManager } from '../src/features/rogue/systems/ScoreManager';
 
 const isTileBlocking = (tile: TileType) => {
     return tile === TileType.WATER || tile === TileType.MOUNTAIN;
@@ -260,7 +261,8 @@ export const updateEnemies = (
     map: TileType[][],
     decorations: Entity[],
     props: Entity[], // [NEW] Props for Camp logic
-    spawnParticle: (pos: { x: number, y: number }, color: string, count: number, speed: number, size?: number) => void // [NEW] Generic particles
+    spawnParticle: (pos: { x: number, y: number }, color: string, count: number, speed: number, size?: number) => void, // [NEW] Generic particles
+    infiniteHp: boolean = false // [NEW] God Mode
 ) => {
     // We iterate backwards to allow removal
     for (let i = enemies.length - 1; i >= 0; i--) {
@@ -446,8 +448,31 @@ export const updateEnemies = (
 
                         // Impact check? If hit player, done.
                         if (dist < e.radius + player.radius) {
-                            triggerShake(10, 10);
-                            addFloatingText("撞击!", player.pos.x, player.pos.y - 40, '#ef4444', 1.5);
+                            // Skill 1: Lightning Strike (Target Player)
+                            // Play Thunder Sound (Use Explosion for louder impact if Thunder is quiet)
+                            audioManager.playExplosion();
+
+                            addFloatingText("落雷!", player.pos.x, player.pos.y - 60, '#facc15', 1.5);
+                            triggerShake(5, 10);
+
+                            // Visual Warning (Optional, but good)
+                            spawnParticle(player.pos, '#facc15', 10, 2);
+
+                            projectiles.push({
+                                id: Math.random().toString(),
+                                type: 'projectile',
+                                projectileType: 'LIGHTNING_STRIKE',
+                                owner: 'enemy',
+                                pos: { ...player.pos }, // Target locked at cast time
+                                velocity: { x: 0, y: 0 },
+                                radius: 40,
+                                color: '#facc15',
+                                hp: 1,
+                                maxHp: 1,
+                                damage: e.damage || 15,
+                                duration: 80 // 60 frames warning + 20 frames impact
+                            });
+                            e.specialAttackTimer = 300; // Reset CD
                             e.customState = 'CHASE'; // End charge on hit
                         }
 
@@ -495,33 +520,59 @@ export const updateEnemies = (
                     case 'SHADOW_STEP':
                         e.attackAnim! -= timeScale;
                         if (e.attackAnim! <= 0) {
-                            // AMBUSH!
-                            e.customState = 'AMBUSH_STRIKE';
-                            e.alpha = 1;
+                            // PHASE 2: WARNING VISUAL
+                            e.customState = 'WARNING_PHASE';
+                            e.attackAnim = 60; // 1 second warning
 
-                            // Teleport behind player
+                            // Teleport NEAR player to show warning
                             const angle = Math.atan2(dy, dx);
-                            const backX = player.pos.x - Math.cos(angle) * 60;
-                            const backY = player.pos.y - Math.sin(angle) * 60;
-
-                            // Leave a "Decoy" at player pos? No, just appear and slash.
+                            const backX = player.pos.x - Math.cos(angle) * 80;
+                            const backY = player.pos.y - Math.sin(angle) * 80;
                             e.pos.x = backX;
                             e.pos.y = backY;
 
-                            addFloatingText("背刺!", e.pos.x, e.pos.y - 40, '#d8b4fe', 1.5);
-                            audioManager.playShoot('MAGIC');
+                            // Semi-visible ghost
+                            e.alpha = 0.4;
 
-                            // Instant Damage Slash
-                            projectiles.push({
-                                id: Math.random().toString(), type: 'projectile', projectileType: 'SLASH_WAVE', owner: 'enemy',
-                                pos: { ...player.pos }, // Hit player pos directly? Or directional.
-                                velocity: { x: Math.cos(angle) * 5, y: Math.sin(angle) * 5 }, // Shoot towards player (from back is ok)
-                                radius: 40, color: '#d8b4fe', hp: 1, maxHp: 1, damage: (e.damage || 20) * 1.5, duration: 20
-                            });
-
-                            e.specialAttackTimer = 300; // Reset CD
-                            e.customState = 'CHASE';
+                            // "!" Warning
+                            addFloatingText("!", e.pos.x, e.pos.y - 60, '#ef4444', 1.0);
                         }
+                        break;
+
+                    case 'WARNING_PHASE':
+                        // Hover behind player menacingly
+                        e.alpha = 0.4 + Math.sin(Date.now() * 0.02) * 0.2; // Ghostly flicker
+                        e.attackAnim! -= timeScale;
+
+                        // Keep relative position
+                        const angle = Math.atan2(dy, dx);
+                        const targetX = player.pos.x - Math.cos(angle) * 60;
+                        const targetY = player.pos.y - Math.sin(angle) * 60;
+                        // Soft lerp to follow
+                        e.pos.x += (targetX - e.pos.x) * 0.1;
+                        e.pos.y += (targetY - e.pos.y) * 0.1;
+
+                        if (e.attackAnim! <= 0) {
+                            e.customState = 'AMBUSH_STRIKE';
+                        }
+                        break;
+
+                    case 'AMBUSH_STRIKE':
+                        // AMBUSH!
+                        e.alpha = 1;
+                        addFloatingText("背刺!", e.pos.x, e.pos.y - 40, '#d8b4fe', 1.5);
+                        audioManager.playShoot('MAGIC');
+
+                        // Instant Damage Slash
+                        projectiles.push({
+                            id: Math.random().toString(), type: 'projectile', projectileType: 'SLASH_WAVE', owner: 'enemy',
+                            pos: { ...player.pos }, // Hit player pos directly? Or directional.
+                            velocity: { x: Math.cos(Math.atan2(dy, dx)) * 5, y: Math.sin(Math.atan2(dy, dx)) * 5 },
+                            radius: 40, color: '#d8b4fe', hp: 1, maxHp: 1, damage: (e.damage || 20) * 1.5, duration: 20
+                        });
+
+                        e.specialAttackTimer = 300; // Reset CD
+                        e.customState = 'CHASE';
                         break;
                 }
 
@@ -727,15 +778,89 @@ export const updateEnemies = (
             const isInvuln = (player.dashTimer && player.dashTimer > 0) || (player.buffs?.['invuln'] && player.buffs['invuln'] > Date.now());
             let blocked = false;
 
-            if (!isInvuln && player.modifiers?.blockChance && Math.random() < player.modifiers.blockChance) {
+            // [NEW] ACTIVE PARRY CHECK (Priority over passive block)
+            // [NEW] ACTIVE PARRY CHECK (Priority over passive block)
+            if (player.parryTimer && player.parryTimer > 0) {
                 blocked = true;
-                // Smaller text and no audio
-                addFloatingText("格挡!", player.pos.x, player.pos.y - 40, '#bae6fd', 0.6);
-                triggerShake(5, 5);
+                player.parrySuccess = true;
+                player.parryCooldown = 12; // Minimal cooldown on success (allows chaining)
+
+                // --- PARRY SUCCESS EFFECTS (CLASS SPECIFIC) ---
+                const cls = player.characterClass;
+                const kbAngle = Math.atan2(e.pos.y - player.pos.y, e.pos.x - player.pos.x);
+
+                if (cls === 'SAMURAI') {
+                    // 1. Samurai: Flash Counter (Ink Slash + Dash Through)
+                    addFloatingText("一闪!", player.pos.x, player.pos.y - 60, '#1e293b', 2.0); // Ink color
+                    // Dash through enemy
+                    player.velocity.x = Math.cos(kbAngle) * 30;
+                    player.velocity.y = Math.sin(kbAngle) * 30;
+                    player.dashTimer = 10; // Brief invuln/dash state
+                    // Ink Slash Projectile
+                    projectiles.push({
+                        id: Math.random().toString(), type: 'projectile', projectileType: 'INK_SLASH',
+                        pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 100, color: '#1e293b',
+                        hp: 1, maxHp: 1, damage: stats.currentDamage * 2.0, duration: 15,
+                        facing: kbAngle // Pass angle for rendering
+                    } as any);
+                } else if (cls === 'MAGE') {
+                    // 2. Mage: Taiji Deflect (Push + Field)
+                    addFloatingText("太极!", player.pos.x, player.pos.y - 60, '#111827', 2.0); // Yin Yang
+                    // Taiji Field
+                    projectiles.push({
+                        id: Math.random().toString(), type: 'projectile', projectileType: 'TAIJI_FIELD',
+                        pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 120, color: '#000000',
+                        hp: 999, maxHp: 999, damage: stats.currentDamage * 0.5, duration: 60,
+                        ownerId: player.id
+                    } as any);
+                    // Strong push back on attacker
+                    e.velocity.x += Math.cos(kbAngle) * 25;
+                    e.velocity.y += Math.sin(kbAngle) * 25;
+                } else if (cls === 'GUNNER') {
+                    // 3. Gunner: Tactical Retreat (Backdash + Grenade)
+                    addFloatingText("留客!", player.pos.x, player.pos.y - 60, '#f97316', 2.0);
+                    // Backdash
+                    player.velocity.x = -Math.cos(kbAngle) * 20;
+                    player.velocity.y = -Math.sin(kbAngle) * 20;
+                    // Leave Grenade
+                    projectiles.push({
+                        id: Math.random().toString(), type: 'projectile', projectileType: 'GRENADE',
+                        pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 20, color: '#10b981',
+                        hp: 1, maxHp: 1, damage: stats.currentDamage * 3.0, duration: 30 // 0.5s timer
+                    });
+                } else {
+                    // Generic Fallback
+                    projectiles.push({
+                        id: Math.random().toString(), type: 'projectile', projectileType: 'PARRY_SHOCKWAVE',
+                        pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 80, color: '#fcd34d',
+                        hp: 1, maxHp: 1, damage: stats.currentDamage * 0.8, duration: 12
+                    });
+                    e.velocity.x += Math.cos(kbAngle) * 15;
+                    e.velocity.y += Math.sin(kbAngle) * 15;
+                }
+
+                // Common Heavy Feedback
+                e.hp -= stats.currentDamage * 0.5;
+                e.hitFlash = 20;
+                triggerShake(20, 20);
+                audioManager.playChargeReady();
+                stats.hitStopTimer = 6;
+            }
+            // Legacy passive block (fallback)
+            else if (!isInvuln && player.modifiers?.blockChance && Math.random() < player.modifiers.blockChance) {
+                blocked = true;
                 e.hp -= 20;
+
+                // THROTTLE TEXT: Only show "Block" once every 500ms
+                const now = Date.now();
+                if (now - (player as any)._lastBlockTextTime > 500 || !(player as any)._lastBlockTextTime) {
+                    (player as any)._lastBlockTextTime = now;
+                    addFloatingText("格挡!", player.pos.x, player.pos.y - 40, '#bae6fd', 1.0);
+                }
+                triggerShake(5, 5);
             }
 
-            if (!isInvuln && !blocked) {
+            if (!isInvuln && !blocked && !infiniteHp) {
                 // [MODIFIED] Damage Logic with Elite scaling
                 let hitDmg = 0.5 * timeScale; // Base continuous drain
 
@@ -839,6 +964,15 @@ const handleEnemyDeath = (
     stats.score += score;
     stats.enemiesKilled++;
     stats.xp += xp;
+
+    // [ROGUE] Track Score
+    if (e.enemyType?.startsWith('BOSS')) {
+        scoreManager.addKill('boss');
+    } else if (e.isElite) {
+        scoreManager.addKill('elite');
+    } else {
+        scoreManager.addKill('normal');
+    }
 
     spawnDeathParticles(e.pos, e.color, e.radius, e.enemyType?.startsWith('BOSS'));
     enemies.splice(index, 1);

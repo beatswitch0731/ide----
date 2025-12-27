@@ -93,7 +93,7 @@ export const updateItems = (
                 player.buffs['BUFF_SPEED'] = now + 45000;
             } else {
                 stats.xp += 20;
-                addFloatingText("+20 XP", player.pos.x, player.pos.y - 40, '#facc15');
+                // addFloatingText("+20 XP", player.pos.x, player.pos.y - 40, '#facc15'); // Too spammy
             }
             items.splice(i, 1);
         }

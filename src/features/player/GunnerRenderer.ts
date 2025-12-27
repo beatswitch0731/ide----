@@ -31,7 +31,21 @@ export const drawGunnerSprite = (ctx: CanvasRenderingContext2D, entity: Entity, 
     // [V3.4 Scale Adjustment] Gunner scale reduced by 0.2x (1.4 -> 1.2)
     const GUNNER_SCALE = 1.2;
     ctx.save();
-    ctx.scale(GUNNER_SCALE, GUNNER_SCALE);
+
+    // [NEW] Parry Animation: Tactical Squash
+    if (entity.parryTimer && entity.parryTimer > 0) {
+        // Squash down (Prep for backflip)
+        ctx.scale(GUNNER_SCALE, GUNNER_SCALE * 0.6);
+        ctx.translate(0, 10);
+        // Flash Red (Warning)
+        if (Math.floor(time) % 4 < 2) {
+            ctx.shadowColor = '#ef4444';
+            ctx.shadowBlur = 20;
+        }
+    } else {
+        ctx.scale(GUNNER_SCALE, GUNNER_SCALE);
+    }
+
     ctx.translate(0, -10);
 
     const p = SPRITE_PALETTES.GUNNER;

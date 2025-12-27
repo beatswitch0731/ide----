@@ -46,8 +46,40 @@ export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
 
     const t = time * 0.05;
     const isAttacking = entity.attackAnim && entity.attackAnim > 0;
+    const isParrying = entity.parryTimer && entity.parryTimer > 0;
     const hover = Math.sin(t) * 2 - 6;
     ctx.translate(0, hover);
+
+    // [NEW] PARRY STANCE: Iaido Prep (Batou)
+    if (isParrying) {
+        // 1. Lean Forward (Aggressive Stance)
+        ctx.rotate(0.5 * entity.facing);
+        ctx.translate(0, 10); // Lower center of gravity
+
+        // 2. Ink Trail Effect (Procedural Bezier)
+        ctx.save();
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.8)'; // Ink Black
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        // Dynamic curve that follows the "unsheathed" path
+        ctx.moveTo(-20 * entity.facing, 0);
+        ctx.quadraticCurveTo(0, -20, 30 * entity.facing, 10);
+        ctx.stroke();
+
+        // Ink splatter
+        ctx.fillStyle = '#1e293b';
+        if (Math.floor(time) % 2 === 0) {
+            ctx.beginPath();
+            ctx.arc(35 * entity.facing, 12, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // 3. Glow
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = 15;
+    }
     const robeSway = Math.sin(t * 1.5) * 1.5;
     const hairSway = Math.sin(t * 2.0 + 1) * 2;
     const headRadius = 9;
@@ -107,8 +139,33 @@ export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     ctx.restore();
     // --- CLOUD RENDER END ---
 
-    // Scabbard and body rendering (compressed for readability)
-    ctx.save(); ctx.translate(0, torsoTop + 10); ctx.rotate(-Math.PI / 6); const scabbardLen = 38; ctx.fillStyle = '#334155'; ctx.fillRect(-3, -scabbardLen / 2, 6, scabbardLen); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-3, scabbardLen / 2 - 4, 6, 4); if (!isAttacking) { ctx.fillStyle = '#94a3b8'; ctx.fillRect(-2, -scabbardLen / 2 - 12, 4, 12); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-5, -scabbardLen / 2, 10, 3); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -scabbardLen / 2 - 12); ctx.quadraticCurveTo(5 + hairSway, -scabbardLen / 2 - 5, 2 + hairSway, -scabbardLen / 2); ctx.stroke(); } ctx.restore();
+    // Scabbard and body rendering
+    ctx.save();
+    ctx.translate(0, torsoTop + 10);
+    // [NEW] Parry Animation: Horizontal Sheath (Batou)
+    const sheathAngle = isParrying ? -Math.PI / 1.8 : -Math.PI / 6;
+    ctx.rotate(sheathAngle);
+
+    const scabbardLen = 38;
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-3, -scabbardLen / 2, 6, scabbardLen);
+    ctx.fillStyle = palette.ACCENT;
+    ctx.fillRect(-3, scabbardLen / 2 - 4, 6, 4);
+
+    if (!isAttacking) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(-2, -scabbardLen / 2 - 12, 4, 12);
+        ctx.fillStyle = palette.ACCENT;
+        ctx.fillRect(-5, -scabbardLen / 2, 10, 3);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, -scabbardLen / 2 - 12);
+        // Wiggle tassel
+        ctx.quadraticCurveTo(5 + hairSway, -scabbardLen / 2 - 5, 2 + hairSway, -scabbardLen / 2);
+        ctx.stroke();
+    }
+    ctx.restore();
 
     // Hair
     ctx.fillStyle = palette.HAIR; ctx.beginPath(); ctx.moveTo(-9, headCenterY); ctx.quadraticCurveTo(-14 + hairSway, torsoTop + 10, -10 + hairSway, torsoTop + 30); ctx.lineTo(10 + hairSway, torsoTop + 30); ctx.quadraticCurveTo(14 + hairSway, torsoTop + 10, 9, headCenterY); ctx.fill();

@@ -43,7 +43,8 @@ export enum TileType {
     DIRT_PATH = 'DIRT_PATH',
     STONE_FLOOR = 'STONE_FLOOR',
     WOOD_FLOOR = 'WOOD_FLOOR',
-    DIRT = 'DIRT'
+    DIRT = 'DIRT',
+    SWAMP = 'SWAMP' // [NEW] Murky swamp around boss
 }
 
 export enum ItemType {
@@ -60,8 +61,13 @@ export enum DecorationType {
     GRASS_TUFT = 'GRASS_TUFT',
     BERRY_BUSH = 'BERRY_BUSH', // [NEW] 浆果丛
     ROSE_BUSH = 'ROSE_BUSH',   // [NEW] 玫瑰丛
+    GREEN_BUSH = 'GREEN_BUSH', // [NEW] 绿树丛
     BOSS_ALTAR = 'BOSS_ALTAR',
     LEVEL_ALTAR = 'LEVEL_ALTAR', // [NEW] Experience Level Up Altar
+    RECEPTION_ALTAR = 'RECEPTION_ALTAR', // [NEW] Spawn Point Altar
+    ASCENSION_ALTAR = 'ASCENSION_ALTAR', // [NEW] Win Condition Altar
+    ASCENSION_PLAZA_TILE = 'ASCENSION_PLAZA_TILE',
+    ASCENSION_DOCK = 'ASCENSION_DOCK',
     DOCK = 'DOCK',
     ICE_CRYSTAL = 'ICE_CRYSTAL',
     RUIN_PILLAR = 'RUIN_PILLAR',
@@ -95,7 +101,11 @@ export enum TreeType {
     OAK = 'OAK',     // Standard round tree
     PINE = 'PINE',   // Pointy, darker
     WILLOW = 'WILLOW', // Drooping, near water
-    GINKGO = 'GINKGO' // [NEW] Golden fan-shaped leaves
+    GINKGO = 'GINKGO', // [NEW] Golden fan-shaped leaves
+    HOLLOW_TREE = 'HOLLOW_TREE', // [NEW] Hollow tree asset
+    CHERRY_BLOSSOM_1 = 'CHERRY_BLOSSOM_1', // [NEW] Cherry blossom type 1
+    CHERRY_BLOSSOM_2 = 'CHERRY_BLOSSOM_2', // [NEW] Cherry blossom type 2
+    DEAD = 'DEAD' // [NEW] Dead tree
 }
 
 export enum BuildingType {
@@ -381,6 +391,7 @@ export interface GameState {
     bossElement?: string;
     dashCooldownPct: number;
     activeEvent?: ActiveGameEvent | null;
+    hitStopTimer?: number; // [NEW] Frames to freeze game for impact effect
 }
 
 export type SwordState = 'ORBIT' | 'ATTACKING' | 'RETURNING';
@@ -444,6 +455,7 @@ export interface Entity {
     npcName?: string;
     npcDialogueId?: string;
     isQuestObjective?: boolean;
+    characterClass?: CharacterClass; // [NEW] For class-specific entity logic (e.g. Parry)
     visualType?: 'BASIC' | 'SHOOTER' | 'TANK' | 'BOSS';
 
     isElite?: boolean;
@@ -583,6 +595,15 @@ export interface Entity {
     interactionCost?: number;     // e.g. HP cost
     interactionDuration?: number; // Total channeling time in frames
     interactionProgress?: number; // Current channel progress
+    chargeProgress?: number; // [NEW] For Ascension Altar
+
+    // [NEW] Active Parry System
+    parryTimer?: number;    // Invincibility window countdown (frames)
+    parryCooldown?: number; // Cooldown until next parry allowed (frames)
+    parrySuccess?: boolean; // True if parry successfully blocked an attack this frame
+
+    // [NEW] Debug Mode: Flying
+    flyingMode?: boolean; // If true, 3x speed & ignores terrain collision
 }
 
 // --- STORY MODE TYPES ---

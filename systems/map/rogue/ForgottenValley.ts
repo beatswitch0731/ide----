@@ -139,7 +139,7 @@ export const generateForgottenValley = (weather: WeatherType): MapData => {
         }
     }
 
-    // Layer 3.5: Islands
+    // Layer 3.5: Islands (Small Grass Islands in Lake)
     const islands = [
         { x: 85, y: 100, r: 3 },
         { x: 115, y: 100, r: 3 },
@@ -156,27 +156,106 @@ export const generateForgottenValley = (weather: WeatherType): MapData => {
         }
     });
 
-    // Layer 4: Corruption
-    const bossX = 170, bossY = 170;
-    for (let y = 0; y < MAP_HEIGHT; y++) {
-        for (let x = 0; x < MAP_WIDTH; x++) {
-            if (map[y][x] === TileType.MOUNTAIN) continue;
+    // Layer 3.6: CENTRAL ASCENSION PLAZA (Rogue Mode Win Condition Area)
+    // Large stone platform in the center of the lake
+    const plazaCX = lakeCX;  // 100
+    const plazaCY = lakeCY;  // 100
+    const plazaRadius = 5;   // 11x11 tile area
 
-            const distB = Math.hypot(x - bossX, y - bossY);
-            const corruptNoise = noise(x, y, 999) * 10;
+    console.log(`[ForgottenValley] Creating Ascension Plaza at (${plazaCX}, ${plazaCY}) with radius ${plazaRadius}`);
 
-            if (distB + corruptNoise < 40) {
-                if (map[y][x] === TileType.GRASS) {
-                    map[y][x] = TileType.DIRT;
+    for (let dy = -plazaRadius; dy <= plazaRadius; dy++) {
+        for (let dx = -plazaRadius; dx <= plazaRadius; dx++) {
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= plazaRadius) {
+                const tx = plazaCX + dx;
+                const ty = plazaCY + dy;
+                if (tx >= 0 && tx < MAP_WIDTH && ty >= 0 && ty < MAP_HEIGHT) {
+                    map[ty][tx] = TileType.STONE_FLOOR;
+                    groundDetails[ty][tx] = null as any; // Clear decorations
                 }
             }
         }
     }
 
-    // Clear Boss Arena & Force Dirt
-    for (let dy = -10; dy <= 10; dy++) {
-        for (let dx = -10; dx <= 10; dx++) {
-            if (dx * dx + dy * dy < 100) setTile(bossX + dx, bossY + dy, TileType.DIRT);
+    // Layer 4: SWAMP ZONE (Strict Circular around Boss)
+    const bossX = 170, bossY = 170;
+    const SWAMP_RADIUS = 25; // ~Screen size radius
+
+    // Convert ALL tiles in radius to SWAMP (including water AND mountains!)
+    for (let y = 0; y < MAP_HEIGHT; y++) {
+        for (let x = 0; x < MAP_WIDTH; x++) {
+            const distB = Math.hypot(x - bossX, y - bossY);
+
+            // Strict circular swamp - overrides EVERYTHING
+            if (distB < SWAMP_RADIUS) {
+                map[y][x] = TileType.SWAMP;
+                groundDetails[y][x] = null as any; // Clear decorations
+            }
+        }
+    }
+
+    // ============================================
+    // ATMOSPHERIC DEAD TREE LAYOUT (Three Layers)
+    // ============================================
+
+    // Layer 1: Outer Sentinels (8 trees at radius 22-24)
+    // Mark the swamp boundary with tall, imposing trees
+    for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const radius = 23 + Math.sin(angle * 2) * 1; // 22-24 range
+        const tx = Math.floor(bossX + Math.cos(angle) * radius);
+        const ty = Math.floor(bossY + Math.sin(angle) * radius);
+
+        trees.push({
+            id: `sentinel-${i}`, type: 'tree',
+            treeType: TreeType.HOLLOW_TREE,
+            pos: { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 },
+            velocity: { x: 0, y: 0 }, radius: 25, color: '#1c1917', hp: 800, maxHp: 800,
+            scale: 1.1 // Tall sentinels
+        });
+    }
+
+    // Layer 2: Middle Encircling Ring (16 trees at radius 14-18)
+    // Dense ring for dramatic "surrounded" feeling
+    for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2 + 0.1; // Slight offset from sentinels
+        const radius = 16 + Math.sin(angle * 3) * 2; // 14-18 wavy range
+        const tx = Math.floor(bossX + Math.cos(angle) * radius);
+        const ty = Math.floor(bossY + Math.sin(angle) * radius);
+
+        trees.push({
+            id: `encircle-${i}`, type: 'tree',
+            treeType: TreeType.HOLLOW_TREE,
+            pos: { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 },
+            velocity: { x: 0, y: 0 }, radius: 20, color: '#292524', hp: 600, maxHp: 600,
+            scale: 0.9 + (i % 3) * 0.1 // 0.9-1.1 variation
+        });
+    }
+
+    // Layer 3: Inner Decorative Scatter (5 trees at radius 10-12)
+    // Sparse transition towards boss arena
+    const innerAngles = [0.3, 1.2, 2.5, 3.8, 5.1]; // Non-uniform distribution
+    innerAngles.forEach((angle, i) => {
+        const radius = 11 + Math.sin(angle) * 1;
+        const tx = Math.floor(bossX + Math.cos(angle) * radius);
+        const ty = Math.floor(bossY + Math.sin(angle) * radius);
+
+        trees.push({
+            id: `inner-${i}`, type: 'tree',
+            treeType: TreeType.HOLLOW_TREE,
+            pos: { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 },
+            velocity: { x: 0, y: 0 }, radius: 18, color: '#44403c', hp: 400, maxHp: 400,
+            scale: 0.75 // Smaller, dying trees near boss
+        });
+    });
+
+    // Clear Boss Arena Center (No tiles, just SWAMP ground)
+    for (let dy = -8; dy <= 8; dy++) {
+        for (let dx = -8; dx <= 8; dx++) {
+            if (dx * dx + dy * dy < 64) {
+                setTile(bossX + dx, bossY + dy, TileType.SWAMP);
+            }
         }
     }
 
@@ -247,64 +326,144 @@ export const generateForgottenValley = (weather: WeatherType): MapData => {
         });
     }
 
-    // Layer 5: Entities & DETAILS (Pebbles, Flowers, Bushes)
-    for (let y = 1; y < MAP_HEIGHT - 1; y++) {
-        for (let x = 1; x < MAP_WIDTH - 1; x++) {
-            // Mountains
-            if (map[y][x] === TileType.MOUNTAIN) {
-                // ... same tree logic ...
-                let hasGround = false;
-                for (let ny = y - 2; ny <= y + 2; ny++) {
-                    for (let nx = x - 2; nx <= x + 2; nx++) {
-                        if (map[ny]?.[nx] !== TileType.MOUNTAIN) hasGround = true;
-                    }
-                }
-                if (hasGround && Math.random() < 0.4) {
-                    trees.push({
-                        id: `tree-${x}-${y}`, type: 'tree', treeType: TreeType.PINE,
-                        pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
-                        velocity: { x: 0, y: 0 }, radius: 20, color: '#1e293b', hp: 999, maxHp: 999, scale: 1.0 + Math.random() * 0.5
-                    });
+    // Layer 5: Biome-Based Vegetation & Details
+    const getBiome = (x: number, y: number): 'SAKURA' | 'SWAMP' | 'FOREST' | 'MEADOW' | 'MOUNTAIN' => {
+        if (map[y][x] === TileType.MOUNTAIN) return 'MOUNTAIN';
+
+        // STRICT: Swamp is determined by tile type (already set in Layer 4)
+        if (map[y][x] === TileType.SWAMP) return 'SWAMP';
+
+        // Noise-based biomes for GRASS tiles only
+        const temp = noise(x, y, 101) + Math.sin(x * 0.05) * 0.5;
+        const humid = noise(x, y, 202) + Math.cos(y * 0.05) * 0.5;
+
+        if (temp > 0.8) return 'SAKURA';
+        if (humid > 0.6) return 'FOREST';
+        return 'MEADOW';
+    };
+
+    const treeGrid: boolean[][] = Array(MAP_HEIGHT).fill(false).map(() => Array(MAP_WIDTH).fill(false));
+
+    // Helper to check tree placement safety
+    const canPlaceTree = (tx: number, ty: number, radius: number): boolean => {
+        for (let dy = -radius; dy <= radius; dy++) {
+            for (let dx = -radius; dx <= radius; dx++) {
+                const nx = tx + dx, ny = ty + dy;
+                if (nx >= 0 && nx < MAP_WIDTH && ny >= 0 && ny < MAP_HEIGHT) {
+                    if (treeGrid[ny][nx]) return false;
                 }
             }
-            // Grass - RICH DETAILS
-            else if (map[y][x] === TileType.GRASS) {
-                const rnd = Math.random();
-                // 1. Trees (Low density)
-                if (rnd < 0.02) {
+        }
+        return true;
+    };
+
+    // Helper to mark tree
+    const markTree = (tx: number, ty: number, excludeRadius: number) => {
+        for (let dy = -excludeRadius; dy <= excludeRadius; dy++) {
+            for (let dx = -excludeRadius; dx <= excludeRadius; dx++) {
+                const nx = tx + dx, ny = ty + dy;
+                if (nx >= 0 && nx < MAP_WIDTH && ny >= 0 && ny < MAP_HEIGHT) {
+                    treeGrid[ny][nx] = true;
+                }
+            }
+        }
+    };
+
+    for (let y = 1; y < MAP_HEIGHT - 1; y++) {
+        for (let x = 1; x < MAP_WIDTH - 1; x++) {
+            // Skip non-vegetation tiles
+            if (map[y][x] !== TileType.GRASS && map[y][x] !== TileType.MOUNTAIN && map[y][x] !== TileType.SWAMP) continue;
+
+            const biome = getBiome(x, y);
+            const rnd = Math.random();
+
+            // ==== MOUNTAIN VEGETATION ====
+            if (biome === 'MOUNTAIN') {
+                // Pine Trees on peaks
+                if (rnd < 0.3) {
+                    // Check ground below
+                    let hasGround = false;
+                    for (let ny = y - 2; ny <= y + 2; ny++) {
+                        for (let nx = x - 2; nx <= x + 2; nx++) {
+                            if (map[ny]?.[nx] !== TileType.MOUNTAIN) hasGround = true;
+                        }
+                    }
+                    if (hasGround && canPlaceTree(x, y, 2)) { // Radius 2 (prevent stacking)
+                        trees.push({
+                            id: `tree-mt-${x}-${y}`, type: 'tree', treeType: TreeType.PINE,
+                            pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
+                            velocity: { x: 0, y: 0 }, radius: 20, color: '#1e293b', hp: 999, maxHp: 999, scale: 1.0 + Math.random() * 0.5
+                        });
+                        markTree(x, y, 2);
+                    }
+                }
+                continue;
+            }
+
+            // ==== BIOME SPECIFIC LOGIC ====
+
+            // 1. SAKURA GROVE (Warm, Pink)
+            if (biome === 'SAKURA') {
+                // Trees (High density 10%)
+                if (rnd < 0.10 && canPlaceTree(x, y, 3)) {
                     trees.push({
-                        id: `tree-g-${x}-${y}`, type: 'tree', treeType: TreeType.OAK,
+                        id: `tree-sakura-${x}-${y}`, type: 'tree', treeType: TreeType.CHERRY_BLOSSOM_1,
+                        pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
+                        velocity: { x: 0, y: 0 }, radius: 20, color: '#fda4af', hp: 500, maxHp: 500,
+                        scale: 0.5 + Math.random() * 0.2 // Small scale natural look
+                    });
+                    markTree(x, y, 3);
+                    // Add flower cluster beneath
+                    groundDetails[y][x] = { type: DecorationType.FLOWER_RED, x: TILE_SIZE / 2, y: TILE_SIZE / 2, scale: 0.8 };
+                }
+                // Ground Details (Very dense flowers)
+                else if (rnd < 0.4) {
+                    const detailType = Math.random() < 0.5 ? DecorationType.FLOWER_RED : DecorationType.FLOWER_YELLOW;
+                    groundDetails[y][x] = { type: detailType, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.7 };
+                }
+            }
+
+            // 2. SWAMP (Dark, Dead) - Trees are pre-placed in ring, skip random generation
+            else if (biome === 'SWAMP') {
+                // No random trees - ordered dead tree ring was pre-placed in Layer 4
+                // Only sparse pebbles for ground detail
+                if (rnd < 0.05) {
+                    groundDetails[y][x] = { type: DecorationType.PEBBLE, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.6 };
+                }
+            }
+
+            // 3. FOREST (Deep Green)
+            else if (biome === 'FOREST') {
+                // Trees (High Density 8%) - Oak
+                if (rnd < 0.08 && canPlaceTree(x, y, 3)) {
+                    trees.push({
+                        id: `tree-forest-${x}-${y}`, type: 'tree', treeType: TreeType.OAK,
                         pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
                         velocity: { x: 0, y: 0 }, radius: 20, color: '#10b981', hp: 500, maxHp: 500, scale: 0.8 + Math.random() * 0.4
                     });
+                    markTree(x, y, 3);
                 }
-                // 2. Flowers & Pebbles (Higher density)
-                else if (rnd < 0.06) {
-                    groundDetails[y][x] = { type: DecorationType.FLOWER_RED, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.6 };
-                }
-                else if (rnd < 0.10) {
-                    groundDetails[y][x] = { type: DecorationType.FLOWER_YELLOW, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.6 };
-                }
-                else if (rnd < 0.15) {
-                    groundDetails[y][x] = { type: DecorationType.PEBBLE, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.5 };
-                }
-                else if (rnd < 0.18) {
-                    groundDetails[y][x] = { type: DecorationType.BERRY_BUSH, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.8 };
-                }
-                else if (rnd < 0.22) {
-                    groundDetails[y][x] = { type: DecorationType.GRASS_TUFT, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.7 };
+                // Ground Details (Berry Bushes, Grass Tuft)
+                else if (rnd < 0.25) {
+                    const r = Math.random();
+                    if (r < 0.4) groundDetails[y][x] = { type: DecorationType.BERRY_BUSH, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.8 };
+                    else groundDetails[y][x] = { type: DecorationType.GRASS_TUFT, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.7 };
                 }
             }
-            // Dirt
-            else if (map[y][x] === TileType.DIRT) {
-                if (Math.random() < 0.05) {
+
+            // 4. MEADOW (Open)
+            else {
+                // Trees (Very Low Density 1%)
+                if (rnd < 0.01 && canPlaceTree(x, y, 5)) { // Far apart
                     trees.push({
-                        id: `dead-${x}-${y}`, type: 'tree', treeType: TreeType.OAK,
+                        id: `tree-meadow-${x}-${y}`, type: 'tree', treeType: TreeType.OAK,
                         pos: { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 },
-                        velocity: { x: 0, y: 0 }, radius: 15, color: '#475569', hp: 300, maxHp: 300, scale: 0.7
+                        velocity: { x: 0, y: 0 }, radius: 20, color: '#10b981', hp: 500, maxHp: 500, scale: 0.9
                     });
+                    markTree(x, y, 5);
                 }
-                if (Math.random() < 0.15) {
+                // Ground Details (Sparse)
+                else if (rnd < 0.1) {
                     groundDetails[y][x] = { type: DecorationType.PEBBLE, x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.5 };
                 }
             }
@@ -391,12 +550,28 @@ export const generateForgottenValley = (weather: WeatherType): MapData => {
                         });
                     });
 
+                    // [NEW] Reception Altar (Central Prop)
+                    props.push({
+                        id: 'spawn_reception_altar', type: 'prop', subtype: DecorationType.RECEPTION_ALTAR,
+                        pos: { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 },
+                        velocity: { x: 0, y: 0 }, radius: 60, color: '#fbbf24', hp: 9999, maxHp: 9999,
+                        propType: PropType.ALTAR, propActive: true
+                    });
+
                     break;
                 }
             }
         }
         if (foundSpawn) break;
     }
+
+    // [NEW] ASCENSION ALTAR (Central Win Condition)
+    props.push({
+        id: 'ascension_altar_center', type: 'prop', subtype: DecorationType.ASCENSION_ALTAR,
+        pos: { x: plazaCX * TILE_SIZE + TILE_SIZE / 2, y: plazaCY * TILE_SIZE + TILE_SIZE / 2 },
+        velocity: { x: 0, y: 0 }, radius: 100, color: '#0ea5e9', hp: 9999, maxHp: 9999,
+        propType: PropType.ALTAR, propActive: true, chargeProgress: 0
+    });
 
     // GAMEPLAY ENRICHMENT: Monster Camps & Loot
     // 1. Monster Camps (20 Clusters) - Increased Density
@@ -474,8 +649,9 @@ export const generateForgottenValley = (weather: WeatherType): MapData => {
             const bx = cx + (Math.random() - 0.5) * 4;
             const by = cy + (Math.random() - 0.5) * 4;
             if (map[Math.floor(by)]?.[Math.floor(bx)] === TileType.GRASS) {
+                const isGreenBush = Math.random() < 0.5;
                 groundDetails[Math.floor(by)][Math.floor(bx)] = {
-                    type: DecorationType.BERRY_BUSH,
+                    type: isGreenBush ? DecorationType.GREEN_BUSH : DecorationType.BERRY_BUSH,
                     x: Math.random() * TILE_SIZE, y: Math.random() * TILE_SIZE, scale: 0.8
                 };
             }

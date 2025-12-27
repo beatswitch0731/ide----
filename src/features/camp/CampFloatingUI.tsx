@@ -107,7 +107,135 @@ const CampFloatingUI: React.FC<CampFloatingUIProps> = ({ campfire, onSelectOptio
     }, [spinState]);
 
 
-    // Styles
+    // Lever CSS (User Provided + Adaptation)
+    const leverCss = `
+        .toggle-container {
+          --knob-size: 1.75em;
+          display: flex;
+          justify-content: center;
+          position: relative;
+        }
+        .toggle-input {
+          position: absolute;
+          z-index: 2;
+          bottom: 132.5%;
+          border-radius: 50%;
+          transform: rotate(-25deg);
+          transform-origin: 50% 4.75em;
+          width: var(--knob-size);
+          height: var(--knob-size);
+          opacity: 0;
+          font: inherit;
+          transition: transform .24s cubic-bezier(.65, 1.35, .5, 1);
+          cursor: pointer;
+        }
+        .toggle-input:checked {
+          transform: rotate(25deg);
+        }
+        .toggle-handle-wrapper {
+          position: absolute;
+          z-index: 1;
+          bottom: -135%;
+          -webkit-mask-image: linear-gradient(to bottom, #000 62.125%, transparent 50%);
+          mask-image: linear-gradient(to bottom, #000 62.125%, transparent 50%);
+          width: 200%;
+          overflow: hidden;
+        }
+        .toggle-handle {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          transform: rotate(-25deg);
+          transform-origin: bottom center;
+          transition: transform .24s cubic-bezier(.65, 1.35, .5, 1);
+        }
+        .toggle-input:checked + .toggle-handle-wrapper > .toggle-handle {
+          transform: rotate(25deg);
+        }
+        .toggle-handle-knob {
+          position: relative;
+          z-index: 1;
+          border-radius: 50%;
+          width: var(--knob-size);
+          height: var(--knob-size);
+          background-image: radial-gradient(farthest-corner at 70% 30%, #fedee2 4%, #d63534 12% 24%, #a81a1a 50% 65%, #d63534 75%);
+          transition: transform .24s cubic-bezier(.65, 1.35, .5, 1);
+        }
+        .toggle-input:checked + .toggle-handle-wrapper .toggle-handle-knob {
+          transform: rotate(-90deg);
+        }
+        .toggle-handle-knob::after {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: 0;
+          border-radius: inherit;
+          width: 100%;
+          height: 100%;
+          box-shadow: inset 0 0 8px 2px rgb(255 255 255 / .4);
+          opacity: 0;
+          transition: opacity .2s;
+        }
+        @media (hover: hover) {
+          .toggle-input:hover + .toggle-handle-wrapper .toggle-handle-knob::after,
+          .toggle-input:focus-visible + .toggle-handle-wrapper .toggle-handle-knob::after {
+            opacity: 1;
+          }
+        }
+        .toggle-handle-bar-wrapper {
+          position: relative;
+          width: .5em;
+          height: 3em;
+        }
+        .toggle-handle-bar {
+          position: absolute;
+          top: calc(var(--knob-size) / 2 * -1);
+          left: 0;
+          width: 100%;
+          height: calc(100% + var(--knob-size) / 2);
+          background-image: linear-gradient(to right, #777475, #a4a4a4, #fff 45% 55%, #a4a4a4, #777475);
+          background-position-x: .06125em;
+          transition: background-position-x .24s cubic-bezier(.65, 1.35, .5, 1);
+          box-shadow: inset 0 1em .25em rgb(0 0 0 / .4);
+        }
+        .toggle-input:checked + .toggle-handle-wrapper .toggle-handle-bar {
+          background-position-x: -.06125em;
+        }
+        .toggle-base {
+          position: relative;
+          border-radius: 3.125em;
+          padding: .25em;
+          width: 3.5em;
+          height: 1.125em;
+          background-color: #fff;
+          background-image: linear-gradient(to bottom, #fff, #d7d7d7);
+          box-shadow: 0 -.25em .5em #fff, 0 .25em .5em #d7d7d7;
+        }
+        .toggle-base-inside {
+          position: relative;
+          border-radius: inherit;
+          width: 100%;
+          height: 100%;
+          background-image: linear-gradient(to bottom, #a6a6a6, #7d7d7d);
+          box-shadow: inset 0 .0625em rgb(255 255 255 / .2), inset 0 -.03125em rgb(255 255 255 / 1), inset 0 -.0625em .25em rgb(0 0 0 / .1);
+        }
+        .toggle-base-inside::after {
+          content: '';
+          position: absolute;
+          border-radius: inherit;
+          width: 100%;
+          height: 100%;
+          background-image: linear-gradient(to bottom, #5ab054, #438c3c);
+          box-shadow: inherit;
+          opacity: 0;
+          transition: opacity .24s cubic-bezier(.65, 1.35, .5, 1);
+        }
+        .toggle-input:checked ~ .toggle-base .toggle-base-inside::after {
+          opacity: 1;
+        }
+    `; // End of leverCss
+
+    // Restore Styles
     const containerStyle: React.CSSProperties = {
         position: 'absolute',
         left: screenPos.x,
@@ -123,9 +251,16 @@ const CampFloatingUI: React.FC<CampFloatingUIProps> = ({ campfire, onSelectOptio
 
     // Wheel Rendering
     const renderWheel = () => {
-        const radius = 100;
+        // Pop scaling effect
+        const scale = spinState === 'SPINNING' || spinState === 'STOPPING' ? 1.1 : 1.0;
+        const glow = spinState === 'SPINNING' ? 'ring-4 ring-yellow-400 shadow-[0_0_50px_#facc15]' : '';
+
         return (
-            <div className="relative w-64 h-64 flex items-center justify-center pointer-events-auto">
+            <div className={`relative w-64 h-64 flex items-center justify-center pointer-events-auto transition-all duration-300 ease-out`}
+                style={{ transform: `scale(${scale})` }}
+            >
+                <style>{leverCss}</style>
+
                 {/* Pointer - Premium Golden Triangle */}
                 <div className="absolute top-0 left-1/2 z-20" style={{ transform: 'translateX(-50%) translateY(-12px)' }}>
                     <svg width="28" height="36" viewBox="0 0 28 36">
@@ -145,7 +280,7 @@ const CampFloatingUI: React.FC<CampFloatingUIProps> = ({ campfire, onSelectOptio
                 </div>
 
                 {/* Outer Glow Ring */}
-                <div className="absolute inset-0 rounded-full pointer-events-none"
+                <div className={`absolute inset-0 rounded-full pointer-events-none transition-all duration-500 ${glow}`}
                     style={{
                         background: 'radial-gradient(circle, rgba(251,191,36,0.2) 0%, transparent 70%)',
                         filter: 'blur(15px)'
@@ -201,14 +336,35 @@ const CampFloatingUI: React.FC<CampFloatingUIProps> = ({ campfire, onSelectOptio
                     })}
                 </div>
 
-                {/* Center Hub - Premium Golden */}
-                <div className="absolute w-20 h-20 rounded-full flex items-center justify-center z-10"
-                    style={{
-                        background: 'linear-gradient(135deg, #fef3c7 0%, #fbbf24 30%, #d97706 70%, #78350f 100%)',
-                        boxShadow: 'inset 0 2px 6px rgba(255,255,255,0.4), inset 0 -2px 6px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.6)',
-                        border: '3px solid #fef3c7'
-                    }}>
-                    <span className="font-black text-slate-900 text-sm tracking-widest" style={{ textShadow: '0 1px 0 rgba(255,255,255,0.3)' }}>SPIN</span>
+                {/* Center Hub - LEVER TOGGLE */}
+                <div className="absolute top-1/2 left-1/2 z-30" style={{ transform: 'translate(-50%, -50%) rotate(180deg)' }}>
+                    <div className="toggle-container" style={{ fontSize: '10px' }}> {/* Scale down slightly to fit */}
+                        <input
+                            className="toggle-input"
+                            type="checkbox"
+                            disabled={spinState !== 'IDLE'}
+                            startTransition={(e: any) => {
+                                // Why is this param here? It's onChange.
+                            }}
+                            onChange={(e) => {
+                                if (e.target.checked && spinState === 'IDLE') {
+                                    // Visual Pull Delay
+                                    setTimeout(() => startSpin(), 300);
+                                }
+                            }}
+                        />
+                        <div className="toggle-handle-wrapper">
+                            <div className="toggle-handle">
+                                <div className="toggle-handle-knob"></div>
+                                <div className="toggle-handle-bar-wrapper">
+                                    <div className="toggle-handle-bar"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="toggle-base">
+                            <div className="toggle-base-inside"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
         );
@@ -216,6 +372,13 @@ const CampFloatingUI: React.FC<CampFloatingUIProps> = ({ campfire, onSelectOptio
 
     return (
         <div style={containerStyle}>
+            {/* [FIX] Pre-load Roulette if MAIN to allow quick transition? No. 
+                 But wait, original 'MAIN' had a button to go 'ROULETTE'.
+                 User said: 'Clicking the center control starts spinning'.
+                 If we are in 'MAIN', we don't see the wheel.
+                 We should probably SHOW the wheel in MAIN too, or just go straight to Wheel UI?
+                 Let's keep the user's flow: Click 'Brave Roulette' -> Shows Wheel -> Pull Lever -> Spins.
+             */}
             {uiState === 'MAIN' && (
                 <div className="flex flex-col gap-4 pointer-events-auto">
                     <button
@@ -225,7 +388,7 @@ const CampFloatingUI: React.FC<CampFloatingUIProps> = ({ campfire, onSelectOptio
                         🏕️ 休整 (HP恢复)
                     </button>
                     <button
-                        onClick={startSpin}
+                        onClick={() => setUiState('ROULETTE')}
                         className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 px-10 rounded-full shadow-lg border-2 border-indigo-400 transition-all active:scale-95 animate-pulse"
                     >
                         🎲 勇敢者转盘
@@ -240,8 +403,13 @@ const CampFloatingUI: React.FC<CampFloatingUIProps> = ({ campfire, onSelectOptio
             )}
 
             {uiState === 'ROULETTE' && (
-                <div className="flex flex-col items-center gap-4">
+                <div className="flex flex-col items-center gap-4 animate-in zoom-in duration-300">
                     {renderWheel()}
+                    {spinState === 'IDLE' && (
+                        <div className="text-white text-sm font-bold bg-black/50 px-3 py-1 rounded-full animate-bounce">
+                            ⬇️ 拉下拉杆开始 ⬇️
+                        </div>
+                    )}
                     {spinState === 'DONE' && resultIndex !== null && (
                         <div className="bg-black/80 backdrop-blur text-white p-4 rounded-xl border border-white/20 animate-bounce">
                             <h3 className="text-xl font-bold" style={{ color: BUFF_POOLS[resultIndex].color }}>

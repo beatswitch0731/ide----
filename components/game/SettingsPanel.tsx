@@ -45,6 +45,15 @@ interface SettingsPanelProps {
     pendingLevelUps: number;
     onSetPendingLevelUps: React.Dispatch<React.SetStateAction<number>>;
     onDebugSpawnBoss: (type: BossType) => void; // Updated to accept BossType
+
+    // [NEW] Debug Tools
+    infiniteHp?: boolean;
+    onToggleInfiniteHp?: (enabled: boolean) => void;
+    onAddScore?: (amount: number) => void;
+
+    // [NEW] Flying Mode
+    flyingMode?: boolean;
+    onToggleFlyingMode?: (enabled: boolean) => void;
 }
 
 const SettingsPanel: React.FC<SettingsPanelProps> = ({
@@ -73,7 +82,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     currentLevel,
     pendingLevelUps,
     onSetPendingLevelUps,
-    onDebugSpawnBoss // New Prop
+    onDebugSpawnBoss, // New Prop
+    infiniteHp,
+    onToggleInfiniteHp,
+    onAddScore,
+    flyingMode,
+    onToggleFlyingMode
 }) => {
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -95,7 +109,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {/* Full Screen Dimmer for Settings */}
             <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[-1]" onClick={onClose}></div>
 
-            <div className="bg-slate-900/95 border border-slate-600 p-4 rounded-lg shadow-xl w-60 animate-in slide-in-from-bottom-2 fade-in relative z-10">
+            <div className="bg-slate-900/95 border border-slate-600 p-4 rounded-lg shadow-xl w-80 animate-in slide-in-from-bottom-2 fade-in relative z-10">
                 {/* Header */}
                 <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-700">
                     <span className="text-xs font-bold text-slate-300 uppercase tracking-widest flex items-center gap-1">
@@ -198,7 +212,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                                     <span>🎶 歌曲列表</span>
                                     <span className="text-slate-500">{trackList.length} 首</span>
                                 </div>
-                                <div className="max-h-32 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-600 scrollbar-track-slate-800">
+                                <div className="max-h-24 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-600 scrollbar-track-slate-800">
                                     {trackList.map((track, index) => (
                                         <div
                                             key={track.id}
@@ -361,6 +375,30 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             >
                                 🔥 恶魔小子
                             </button>
+                        </div>
+                    </div>
+
+                    {/* Debug Score & God Mode */}
+                    <div className="mt-2 pt-2 border-t border-slate-700 flex flex-col gap-2">
+                        <div className="flex justify-between items-center">
+                            <span className="text-[9px] text-slate-500 uppercase tracking-tight">调试工具</span>
+                            <button
+                                onClick={() => onToggleInfiniteHp?.(!infiniteHp)}
+                                className={`text-[9px] px-2 py-0.5 rounded border ${infiniteHp ? 'bg-yellow-500 text-black border-yellow-400 font-bold' : 'bg-slate-800 text-slate-400 border-slate-700'}`}
+                            >
+                                无敌: {infiniteHp ? 'ON' : 'OFF'}
+                            </button>
+                            <button
+                                onClick={() => onToggleFlyingMode?.(!flyingMode)}
+                                className={`text-[9px] px-2 py-0.5 rounded border ${flyingMode ? 'bg-cyan-500 text-black border-cyan-400 font-bold' : 'bg-slate-800 text-slate-400 border-slate-700'}`}
+                            >
+                                飞行: {flyingMode ? 'ON' : 'OFF'}
+                            </button>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                            <button onClick={() => onAddScore?.(100)} className="bg-slate-700 hover:bg-slate-600 text-[9px] text-slate-200 py-1 rounded">+100分</button>
+                            <button onClick={() => onAddScore?.(500)} className="bg-slate-700 hover:bg-slate-600 text-[9px] text-slate-200 py-1 rounded">+500分</button>
+                            <button onClick={() => onAddScore?.(1000)} className="bg-slate-700 hover:bg-slate-600 text-[9px] text-slate-200 py-1 rounded">+1000分</button>
                         </div>
                     </div>
                 </div>

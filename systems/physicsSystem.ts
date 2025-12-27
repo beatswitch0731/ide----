@@ -4,6 +4,7 @@ import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from '../constants';
 import { Entity, TileType, MapType, Vector2 } from '../types';
 import { canWalk } from './storyMapSystem';
 import { resolveDragonPlatformCollision } from './dragonCollision';
+import { FLYING_MODE_CONFIG, isFlyingModeEffective } from '../src/features/player/PlayerModes';
 
 
 export const updatePlayerMovement = (
@@ -129,6 +130,11 @@ export const updatePlayerMovement = (
 
             if (dx !== 0 || dy !== 0) {
                 let speed = stats.speed * (player.modifiers?.speedMult || 1);
+
+                // [FLYING MODE] 3x Speed Multiplier
+                if (player.flyingMode && isFlyingModeEffective(currentMapType)) {
+                    speed *= FLYING_MODE_CONFIG.speedMultiplier;
+                }
                 // Reduce control authority on ice (harder to turn/stop instantly)
                 const acceleration = isIce ? 0.15 : 1.0;
 
@@ -209,23 +215,28 @@ export const updatePlayerMovement = (
                 }
             } else {
                 // --- ROGUE MODE TILE COLLISION ---
-                const tile = map[tileY]?.[tileX];
+                // [FLYING MODE] Bypass terrain collision on combat maps
+                if (player.flyingMode && isFlyingModeEffective(currentMapType)) {
+                    // No collision checks - fly over everything
+                } else {
+                    const tile = map[tileY]?.[tileX];
 
-                if (tile !== undefined) {
-                    if (player.onBoat) {
-                        // Boat logic: Can collide with Land
-                        // Allowed: Water, Ice (Deep Water)
-                        const isWater = tile === TileType.WATER || tile === TileType.ICE;
-                        if (!isWater) collides = true;
-                    } else {
-                        // Land Logic
-                        if (currentMapType === MapType.ICE_WORLD) {
-                            // In Ice World, MOUNTAIN and WATER are blocking. 
-                            // ICE is walkable (slippery). SNOW is walkable.
-                            if (tile === TileType.MOUNTAIN || tile === TileType.WATER) collides = true;
+                    if (tile !== undefined) {
+                        if (player.onBoat) {
+                            // Boat logic: Can collide with Land
+                            // Allowed: Water, Ice (Deep Water)
+                            const isWater = tile === TileType.WATER || tile === TileType.ICE;
+                            if (!isWater) collides = true;
                         } else {
-                            // Grassland
-                            if (tile === TileType.WATER || tile === TileType.MOUNTAIN) collides = true;
+                            // Land Logic
+                            if (currentMapType === MapType.ICE_WORLD) {
+                                // In Ice World, MOUNTAIN and WATER are blocking. 
+                                // ICE is walkable (slippery). SNOW is walkable.
+                                if (tile === TileType.MOUNTAIN || tile === TileType.WATER) collides = true;
+                            } else {
+                                // Grassland
+                                if (tile === TileType.WATER || tile === TileType.MOUNTAIN) collides = true;
+                            }
                         }
                     }
                 }
@@ -234,7 +245,8 @@ export const updatePlayerMovement = (
 
         // Decoration/Prop collision (Trees, etc.) - 使用推开机制而不是简单停止
         // 这可以防止玩家卡在树上
-        if (!collides && !player.onBoat && !isStoryMode) {
+        // [FLYING MODE] Skip decoration collision on combat maps
+        if (!collides && !player.onBoat && !isStoryMode && !(player.flyingMode && isFlyingModeEffective(currentMapType))) {
             const playerRad = player.radius * 0.8;
             for (let i = 0; i < decorations.length; i++) {
                 const t = decorations[i];

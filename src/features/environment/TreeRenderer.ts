@@ -13,7 +13,10 @@ export enum TreeType {
     PINE = 'PINE',
     WILLOW = 'WILLOW',
     GINKGO = 'GINKGO',
-    DEAD = 'DEAD'
+    DEAD = 'DEAD',
+    HOLLOW_TREE = 'HOLLOW_TREE',
+    CHERRY_BLOSSOM_1 = 'CHERRY_BLOSSOM_1',
+    CHERRY_BLOSSOM_2 = 'CHERRY_BLOSSOM_2'
 }
 
 // 树木渲染缓存
@@ -259,6 +262,47 @@ export const renderIceCrystal = (
     ctx.fill();
 
     ctx.shadowBlur = 0;
+    ctx.restore();
+};
+
+/**
+ * 绘制资源图片树木
+ */
+export const renderAssetTree = (
+    ctx: CanvasRenderingContext2D,
+    pos: { x: number; y: number },
+    image: HTMLImageElement,
+    scale: number = 1.0
+): void => {
+    if (!image || !image.complete || image.naturalWidth === 0) return;
+
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    const baseScale = 3.0;
+    const finalScale = scale * baseScale;
+    ctx.scale(finalScale, finalScale);
+
+    // 1. 禁用图像平滑，保持像素风格
+    ctx.imageSmoothingEnabled = false;
+
+    // 2. 绘制自然阴影 (更小、更淡、更自然的过渡)
+    // 减小尺寸并调淡透明度 (从 0.45 降至 0.2)，使其不再像个“黑圈”
+    ctx.fillStyle = 'rgba(10, 25, 15, 0.22)';
+    ctx.beginPath();
+    // 尺寸从 32x12 缩减为 22x8，更紧凑地贴合树根
+    ctx.ellipse(0, 2, 22, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. 仿色调处理 (模仿原版 Tree1a 的光影感)
+    // 增加亮度以适应地图，同时通过 sepia(0.2) 引入原版那种暖木头的棕黄调
+    ctx.filter = 'brightness(1.1) sepia(0.25) contrast(1.1)';
+
+    // 4. 绘制图片
+    const imgW = image.naturalWidth;
+    const imgH = image.naturalHeight;
+    // 扎根落地
+    ctx.drawImage(image, -imgW / 2, -imgH + 12, imgW, imgH);
+
     ctx.restore();
 };
 

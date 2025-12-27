@@ -307,7 +307,21 @@ export class CampManager {
 
                 if (player.activeBuffs[buff]! <= 0) {
                     delete player.activeBuffs[buff];
-                    if (addFloatingText) addFloatingText(`${buff} 结束`, player.pos.x, player.pos.y - 80, '#fff');
+
+                    // Localized Expiry Text
+                    let label = `${buff} 结束`;
+                    let color = '#fff';
+
+                    switch (buff) {
+                        case 'POISON': label = '剧毒已清除'; color: '#ef4444'; break; // Red
+                        case 'MIRE': label = '泥沼已消散'; color: '#78350f'; break; // Brown
+                        case 'VITALITY': label = '活力失效'; color: '#34d399'; break;// Emerald
+                        case 'VIOLENCE': label = '暴力结束'; color: '#f59e0b'; break; // Amber
+                        case 'POLYMORPH': label = '变形结束'; color: '#d946ef'; break;// Fuchsia
+                        case 'GOLD_RUSH': label = '淘金结束'; color: '#facc15'; break; // Yellow
+                    }
+
+                    if (addFloatingText) addFloatingText(label, player.pos.x, player.pos.y - 80, color, 1.2);
                 }
             }
         }

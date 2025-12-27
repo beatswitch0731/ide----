@@ -61,6 +61,8 @@ import {
     renderBossIntro
 } from '../systems/boss/bossManager';
 import { NarrativeEvent } from '../types';
+import { scoreManager } from '../src/features/rogue/systems/ScoreManager';
+import { AscensionPlatform } from '../src/features/rogue/endless/AscensionPlatform';
 
 interface GameCanvasProps {
     characterClass: CharacterClass;
@@ -119,6 +121,17 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const [playerAmmo, setPlayerAmmo] = useState<number>(14);
     const [isReloading, setIsReloading] = useState<boolean>(false);
 
+    // [DEBUG] God Mode State - use Ref to avoid React closure issues in game loop
+    const [infiniteHp, setInfiniteHp] = useState<boolean>(false);
+    const infiniteHpRef = useRef<boolean>(false);
+    // Sync state to ref so game loop always has latest value
+    useEffect(() => { infiniteHpRef.current = infiniteHp; }, [infiniteHp]);
+
+    // [NEW] Flying Mode State
+    const [flyingMode, setFlyingMode] = useState<boolean>(false);
+    // Sync to playerRef for physics system
+    useEffect(() => { playerRef.current.flyingMode = flyingMode; }, [flyingMode]);
+
     // [NEW] 英雄联盟式技能瞄准模式状态
     const [aimingSkillSlot, setAimingSkillSlot] = useState<number | null>(null);
 
@@ -142,6 +155,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         }
         return true;
     });
+
+    // [ROGUE] Ascension State (Win Condition)
+    // Removed old buggy platform ref
 
     // Pro-Tips Danmaku - show for the first 15 seconds of gameplay
     const [showProTips, setShowProTips] = useState<boolean>(true);
@@ -299,12 +315,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const ascensionTimerRef = useRef<number>(0); // Timer for standing on Dragon Platform
 
     const playerRef = useRef<Entity>({
-        id: 'player', type: 'player', pos: { x: 2016, y: 2016 }, velocity: { x: 0, y: 0 }, radius: 20, color: CLASS_STATS[characterClass].color, hp: CLASS_STATS[characterClass].maxHp, maxHp: CLASS_STATS[characterClass].maxHp, animFrame: 0, hitFlash: 0, attackAnim: 0, maxAttackAnim: 0, chargeTimer: 0, cooldowns: {}, buffs: {}, vampiricCharges: 0, facing: 1, onBoat: false, onRealmBoat: false, dashTimer: 0, dashCooldownTimer: 0, maxDashTimer: 10, dashDir: { x: 0, y: 0 }, stationaryTimer: 0, isIaidoCharged: false, footstepTimer: 0, funnelCooldowns: [],
+        id: 'player', type: 'player', characterClass, pos: { x: 2016, y: 2016 }, velocity: { x: 0, y: 0 }, radius: 20, color: CLASS_STATS[characterClass].color, hp: CLASS_STATS[characterClass].maxHp, maxHp: CLASS_STATS[characterClass].maxHp, animFrame: 0, hitFlash: 0, attackAnim: 0, maxAttackAnim: 0, chargeTimer: 0, cooldowns: {}, buffs: {}, vampiricCharges: 0, facing: 1, onBoat: false, onRealmBoat: false, dashTimer: 0, dashCooldownTimer: 0, maxDashTimer: 10, dashDir: { x: 0, y: 0 }, stationaryTimer: 0, isIaidoCharged: false, footstepTimer: 0, funnelCooldowns: [],
         modifiers: {
             damageMult: 1.0, fireRateMult: 1.0, speedMult: 1.0, rangeMult: 1.0, maxHpMult: 1.0, extraProjectiles: 0, blockChance: 0, executionThreshold: 0, funnelCount: 0, funnelFireRateMult: 1.0, funnelElectricChance: 0, funnelBurnChance: 0, knockbackMult: 1.0, ricochetCount: 0,
             iaidoMultiplier: 0
         },
-        ammo: 14, maxAmmo: 14, reloading: false, reloadTimer: 0, quickDrawStacks: 0, quickReloadBuffTimer: 0
+        ammo: 14, maxAmmo: 14, reloading: false, reloadTimer: 0, quickDrawStacks: 0, quickReloadBuffTimer: 0,
+        parryTimer: 0, parryCooldown: 0, parrySuccess: false  // [NEW] Active Parry
     });
 
     // Entities & World
@@ -866,7 +883,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                                 triggerShake(2, 5);
                                 spawnParticle(decor.pos, '#60a5fa', 20, 3);
                             } else if (decor.type === DecorationType.HELLFIRE_TOTEM) {
-                                if (player.hp > 10) {
+                                if (player.hp > 10 && !infiniteHp) {
                                     player.hp -= 10;
                                     statsRef.current.playerHp = player.hp;
                                     addFloatingText("-10 HP 献祭", player.pos.x, player.pos.y - 40, '#ef4444', 1.5);
@@ -1188,6 +1205,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         addFloatingText(`DEBUG: 重置为 ${type}!`, playerRef.current.pos.x, playerRef.current.pos.y - 100, '#ef4444', 2);
     };
 
+    // [DEBUG] Add Score
+    const handleDebugAddScore = (amount: number) => {
+        scoreManager.addScore(amount);
+        addFloatingText(`DEBUG: +${amount} 积分`, playerRef.current.pos.x, playerRef.current.pos.y - 60, '#facc15', 2.0);
+    };
+
     // Initial Map - 只在角色类型改变时生成地图，避免暂停/升级时重复生成
     useEffect(() => {
         generateMap(MapType.DRAGON_PLATFORM); // Start at Dragon Platform
@@ -1237,6 +1260,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         departureRef.current.active = false;
                         ascensionTimerRef.current = 0;
                         // Call performMapTransition (Silent + Fast)
+                        scoreManager.reset(statsRef.current.level > 1 ? Math.floor(statsRef.current.level / 5) + 1 : 1); // Reset Score for new run
                         performMapTransition(MapType.GRASSLAND, { x: 0, y: 0 }, 100, true);
                     }
                 }
@@ -1357,6 +1381,18 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             animationFrameId = requestAnimationFrame(gameLoop);
 
+            // [CRITICAL] GOD MODE: Force HP to max BEFORE any game over checks
+            // Use ref to avoid React closure issue
+            if (infiniteHpRef.current) {
+                const player = playerRef.current;
+                if (player.hp < player.maxHp) {
+                    player.hp = player.maxHp;
+                    statsRef.current.playerHp = player.hp;
+                }
+                // Also prevent game over while god mode is on
+                statsRef.current.isGameOver = false;
+            }
+
             if (statsRef.current.isGameOver) return;
             if (isPaused || statsRef.current.isPaused) return;
 
@@ -1368,6 +1404,21 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             timeRef.current += timeScale; const currentPalette = MAP_PALETTES[statsRef.current.currentMapType][statsRef.current.weather];
             if (shakeRef.current > 0) shakeRef.current *= Math.pow(0.9, timeScale);
             if (flashRef.current > 0) flashRef.current -= 0.1 * timeScale; // Faster fade for impact frames
+
+            // [NEW] HITSTOP: Freeze game briefly for impact effect (parry, big hits)
+            if (statsRef.current.hitStopTimer && statsRef.current.hitStopTimer > 0) {
+                statsRef.current.hitStopTimer -= 1;
+                // During hitstop, only render - skip physics/combat
+                // Still update camera shake for visual feedback
+                const shakeX = (Math.random() - 0.5) * shakeRef.current * 2; // Extra shake during hitstop
+                const shakeY = (Math.random() - 0.5) * shakeRef.current * 2;
+                // Early return to skip game logic but continue rendering
+                // Note: requestAnimationFrame is called at the end, so we just skip the update portion
+                if (statsRef.current.hitStopTimer > 0) {
+                    lastTimeRef.current = now; // Prevent delta accumulation
+                    // Continue to render phase below (no return here, skip is done via timeScale)
+                }
+            }
             const shakeX = (Math.random() - 0.5) * shakeRef.current;
             const shakeY = (Math.random() - 0.5) * shakeRef.current;
 
@@ -1393,6 +1444,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             EventSystem.updateEvents(statsRef.current, playerRef.current, enemiesRef.current, itemsRef.current, propsRef.current, timeScale, audioManager, addFloatingText, triggerShake);
 
             const player = playerRef.current;
+
+            // [CRITICAL] GOD MODE: Force HP to max every frame
+            if (infiniteHp && player.hp < player.maxHp) {
+                player.hp = player.maxHp;
+                statsRef.current.playerHp = player.hp;
+            }
 
             // --- INK DOMAIN LOGIC (Background) ---
             const inkDomain = projectilesRef.current.find(p => p.projectileType === 'INK_DOMAIN');
@@ -1518,6 +1575,45 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             const pTileX = Math.floor(player.pos.x / TILE_SIZE); const pTileY = Math.floor(player.pos.y / TILE_SIZE); const inWater = mapRef.current[pTileY]?.[pTileX] === TileType.WATER; const inPuddle = !inWater && puddlesRef.current.some(p => player.pos.x > p.x && player.pos.x < p.x + p.w && player.pos.y > p.y && player.pos.y < p.y + p.h); if ((inWater || inPuddle) && (Math.abs(player.velocity.x) > 0.1 || Math.abs(player.velocity.y) > 0.1) && Math.floor(timeRef.current) % 5 === 0) { ripplesRef.current.push({ x: player.pos.x, y: player.pos.y + 10, r: 0, maxR: 10, life: 30 }); }
             for (let i = ripplesRef.current.length - 1; i >= 0; i--) { const r = ripplesRef.current[i]; r.r += 0.2 * timeScale; r.life -= timeScale; if (r.life <= 0) ripplesRef.current.splice(i, 1); }
 
+            // ============================================
+            // [NEW] ACTIVE PARRY SYSTEM
+            // ============================================
+            // 1. Countdown timers
+            if (player.parryTimer && player.parryTimer > 0) {
+                player.parryTimer -= timeScale;
+                if (player.parryTimer <= 0) {
+                    player.parryTimer = 0;
+                    // If parry window ended without success, start cooldown
+                    if (!player.parrySuccess) {
+                        player.parryCooldown = 120; // 2 seconds base cooldown
+                    }
+                }
+            }
+            if (player.parryCooldown && player.parryCooldown > 0) {
+                player.parryCooldown -= timeScale;
+            }
+
+            // 2. Trigger parry on Space key (check keysRef for PARRY_KEY)
+            // 2. Trigger parry on Space key (check keysRef for PARRY_KEY)
+            if (keysRef.current.has('PARRY_KEY') && !player.parryTimer && (!player.parryCooldown || player.parryCooldown <= 0)) {
+                player.parryTimer = 18; // ~0.3s window at 60fps
+                player.parrySuccess = false;
+                keysRef.current.delete('PARRY_KEY'); // Consume input (single press)
+
+                // [NEW] Class Specific Visuals
+                if (characterClass === 'MAGE') {
+                    projectilesRef.current.push({
+                        id: nextId(), type: 'projectile', projectileType: 'TAIJI_STANCE',
+                        pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 60, color: '#fff',
+                        hp: 0, maxHp: 0, damage: 0, duration: 18,
+                        facing: player.facing || 1
+                    });
+                }
+
+                spawnParticle(player.pos, '#ffffff', 8, 3);
+                audioManager.playDash(); // Placeholder for parry anticipation sound
+            }
+
             if (characterClass === CharacterClass.SAMURAI && player.modifiers?.iaidoMultiplier) {
                 if (!player.isIaidoCharged) {
                     player.stationaryTimer = (player.stationaryTimer || 0) + timeScale;
@@ -1585,8 +1681,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     if (player.stationaryTimer > 60) {
                         // Max 50 stacks? Implicitly bounded by how long you can stand vs damage
                         // We probably want to set a transient damage multiplier here or in fireWeapon
-                        // For now, let's add a visual indicator
-                        if (Math.floor(timeRef.current) % 60 === 0) {
+                        // For now, let's add a visual indicator (Throttle to 3s)
+                        if (Math.floor(timeRef.current) % 180 === 0) {
                             addFloatingText("▲ 颂念中", player.pos.x, player.pos.y - 60, '#fbbf24', 1.0);
                         }
 
@@ -1693,6 +1789,27 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             if (statsRef.current.currentMapType !== MapType.DRAGON_PLATFORM) {
                 lastEnemySpawnTimeRef.current = EnemySystem.spawnEnemy(enemiesRef.current, player, statsRef.current, lastEnemySpawnTimeRef.current, now, mapRef.current);
             }
+
+            // [FIX] Update Enemies explicitly (Passing infiniteHp for God Mode)
+            EnemySystem.updateEnemies(
+                enemiesRef.current,
+                player,
+                timeScale,
+                statsRef.current,
+                projectilesRef.current,
+                audioManager,
+                addFloatingText,
+                (pos) => LootSystem.spawnItem(itemsRef.current, pos), // Spawn Item
+                spawnDeathParticles,
+                triggerShake,
+                (score) => { if (!statsRef.current.isGameOver) { statsRef.current.isGameOver = true; onGameOver(score); } }, // Handle Game Over SAFE
+                handleBossDefeated,
+                mapRef.current,
+                decorationsRef.current,
+                propsRef.current,
+                spawnParticle,
+                infiniteHp
+            );
 
             BossSystem.updateBosses(enemiesRef.current, player, projectilesRef.current, particlesRef.current, statsRef.current, audioManager, addFloatingText, triggerShake, timeScale);
 
@@ -1881,10 +1998,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                                     const rawDmg = 25;
                                     const maxDmg = player.maxHp * 0.4;
                                     const cappedDmg = Math.min(rawDmg, maxDmg);
-                                    player.hp -= cappedDmg;
-                                    statsRef.current.playerHp = player.hp;
-                                    triggerShake(15, 15);
-                                    addFloatingText(`-${cappedDmg.toFixed(0)}`, player.pos.x, player.pos.y - 40, '#84cc16', 1.5);
+
+                                    if (!infiniteHp) {
+                                        player.hp -= cappedDmg;
+                                        statsRef.current.playerHp = player.hp;
+                                        triggerShake(15, 15);
+                                        addFloatingText(`-${cappedDmg.toFixed(0)}`, player.pos.x, player.pos.y - 40, '#84cc16', 1.5);
+                                    }
                                 }
                                 // 4. Audio + Shake
                                 triggerShake(10, 10);
@@ -1910,10 +2030,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         const rawDmg = p.damage || 10;
                         const maxDmg = player.maxHp * 0.4;
                         const cappedDmg = Math.min(rawDmg, maxDmg);
-                        player.hp -= cappedDmg;
-                        statsRef.current.playerHp = player.hp;
-                        triggerShake(5, 5);
-                        spawnParticle(player.pos, '#ef4444', 5, 5);
+
+                        if (!infiniteHp) {
+                            player.hp -= cappedDmg;
+                            statsRef.current.playerHp = player.hp;
+                            triggerShake(5, 5);
+                            spawnParticle(player.pos, '#ef4444', 5, 5);
+                        }
 
                         // [NEW] Lightning Scorch Mark on Hit
                         if (p.projectileType === 'LIGHTNING_STRIKE') {
@@ -2481,7 +2604,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         if (Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < p.radius) { e.velocity.x *= 0.5; e.velocity.y *= 0.5; if (Math.random() > 0.9) { e.hp -= 5; addFloatingText("5", e.pos.x, e.pos.y, '#94a3b8', 0.8); } }
                     } continue;
                 }
-                else if (p.projectileType === 'VINE') { p.duration! -= timeScale; if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; } if (Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < p.radius + player.radius) { player.hp -= 0.5 * timeScale; statsRef.current.playerHp = player.hp; if (Math.floor(timeRef.current) % 10 === 0) triggerShake(2, 2); } }
+                else if (p.projectileType === 'VINE') { p.duration! -= timeScale; if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; } if (!infiniteHp && Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < p.radius + player.radius) { player.hp -= 0.5 * timeScale; statsRef.current.playerHp = player.hp; if (Math.floor(timeRef.current) % 10 === 0) triggerShake(2, 2); } }
                 else if (p.projectileType === 'BLIZZARD') { p.duration! -= timeScale; if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; } if (Math.random() > 0.5) { const r = Math.random() * p.radius; const theta = Math.random() * Math.PI * 2; particlesRef.current.push({ id: nextId(), type: 'particle', pos: { x: p.pos.x + r * Math.cos(theta), y: p.pos.y + r * Math.sin(theta) }, velocity: { x: -2 + Math.random() * 4, y: 2 + Math.random() * 4 }, radius: 2, color: '#e0f2fe', hp: 0, maxHp: 0, duration: 20 }); } }
                 // --- XUANMEN PROJECTILE LOGIC ---
                 else if (p.projectileType === 'SPIRIT_TALISMAN') {
@@ -3225,6 +3348,93 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     if (p.duration <= 0) { projectilesRef.current.splice(i, 1); }
                     continue;
                 }
+                // [NEW] CLASS SPECIFIC PARRY PROJECTILES
+                else if (p.projectileType === 'INK_SLASH') {
+                    p.duration! -= timeScale;
+                    // Move with velocity (already set)
+                    p.pos.x += p.velocity.x * timeScale;
+                    p.pos.y += p.velocity.y * timeScale;
+                    // Damage Hitbox
+                    const nearby = spatialHashRef.current.query(p.pos, p.radius);
+                    for (const e of nearby) {
+                        if (e.deathTimer || (e.hitFlash && e.hitFlash > 0)) continue;
+                        if (Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < p.radius) {
+                            e.hp -= p.damage!;
+                            e.hitFlash = 10;
+                            addFloatingText("斩!", e.pos.x, e.pos.y - 40, '#1e293b', 1.5);
+                            // Crit effect
+                            if (Math.random() < 0.5) {
+                                spawnParticle(e.pos, '#000', 5, 2);
+                            }
+                        }
+                    }
+                    if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); }
+                    continue;
+                }
+                else if (p.projectileType === 'TAIJI_FIELD') {
+                    p.duration! -= timeScale;
+
+                    // [NEW] Follow Player (Softly)
+                    if ((p as any).ownerId === playerRef.current.id) {
+                        p.pos.x = playerRef.current.pos.x;
+                        p.pos.y = playerRef.current.pos.y;
+                    }
+
+                    // Stationary but rotates (visual) and PUSHES
+                    const nearby = spatialHashRef.current.query(p.pos, p.radius);
+                    for (const e of nearby) {
+                        const dist = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                        if (dist < p.radius) {
+                            // Gentle push
+                            const angle = Math.atan2(e.pos.y - p.pos.y, e.pos.x - p.pos.x);
+                            e.velocity.x += Math.cos(angle) * 2; // Continuous push
+                            e.velocity.y += Math.sin(angle) * 2;
+                            // DoT
+                            if (Math.floor(timeRef.current) % 10 === 0) e.hp -= p.damage! * 0.1;
+                        }
+                    }
+                    if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); }
+                    continue;
+                }
+                else if (p.projectileType === 'GRENADE') {
+                    p.duration! -= timeScale;
+                    // Friction
+                    p.velocity.x *= 0.9;
+                    p.velocity.y *= 0.9;
+                    p.pos.x += p.velocity.x * timeScale;
+                    p.pos.y += p.velocity.y * timeScale;
+
+                    if (p.duration! <= 0) {
+                        // Explode!
+                        projectilesRef.current.push({
+                            id: nextId(), type: 'projectile', projectileType: 'EXPLOSIVE',
+                            pos: { ...p.pos }, velocity: { x: 0, y: 0 }, radius: 100, color: '#f97316',
+                            hp: 1, maxHp: 1, damage: p.damage!, duration: 15
+                        });
+                        projectilesRef.current.splice(i, 1);
+                    }
+                    continue;
+                }
+                else if (p.projectileType === 'PARRY_SHOCKWAVE') {
+                    // [NEW] Active Parry counter-shockwave
+                    p.duration! -= timeScale;
+                    p.radius *= 1.15; // Expand outward
+                    const nearby = spatialHashRef.current.query(p.pos, p.radius);
+                    for (const e of nearby) {
+                        if (e.deathTimer || (e.hitFlash && e.hitFlash > 5)) continue;
+                        const dist = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                        if (dist < p.radius) {
+                            e.hp -= p.damage! * 0.3;
+                            e.hitFlash = 10;
+                            // Knockback
+                            const angle = Math.atan2(e.pos.y - p.pos.y, e.pos.x - p.pos.x);
+                            e.velocity.x += Math.cos(angle) * 10;
+                            e.velocity.y += Math.sin(angle) * 10;
+                        }
+                    }
+                    if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); }
+                    continue;
+                }
                 else if (p.projectileType === 'EXPLOSIVE') {
                     p.duration! -= timeScale; const friction = Math.pow(0.9, timeScale); p.velocity.x *= friction; p.velocity.y *= friction;
                     if (p.duration > 20) continue;
@@ -3436,6 +3646,33 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
             } else {
                 miningTimerRef.current = 0;
+            }
+
+            // ========================================
+            // [ROGUE] ASCENSION CHECK (Spawn Platform)
+            // ========================================
+            // ========================================
+            // [ROGUE] ASCENSION TRIGGER (Center of Plaza)
+            // ========================================
+            if (statsRef.current.currentMapType === MapType.GRASSLAND && !player.onBoat) {
+                // Check if at Center (Ascension Point)
+                const cx = (MAP_WIDTH / 2) * TILE_SIZE + TILE_SIZE / 2;
+                const cy = (MAP_HEIGHT / 2) * TILE_SIZE + TILE_SIZE / 2;
+                const dist = Math.hypot(player.pos.x - cx, player.pos.y - cy);
+
+                if (dist < 60) { // Near center
+                    // Show interaction prompt?
+                    // Or auto-win if Score Ready?
+                    // Verify Score again just in case (Win Condition)
+                    const progress = scoreManager.getProgress();
+                    if (progress.isReady) {
+                        // Trigger Ascension!
+                        // Visual feedback
+                        if (Math.floor(timeRef.current) % 60 === 0) {
+                            addFloatingText("按 F 飞升!", player.pos.x, player.pos.y - 80, '#fbbf24', 1.5);
+                        }
+                    }
+                }
             }
 
             // ========================================
@@ -3737,7 +3974,22 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
             for (let i = 0; i < particlesRef.current.length; i++) { if (particlesRef.current[i].type === 'player') renderList.push(particlesRef.current[i]); }
 
-            renderList.sort((a, b) => a.pos.y - b.pos.y);
+            // [NEW] Render Ground Decals (Scorch/Crater) BEFORE Entities
+            // Using simpler filter for ground layer
+            const groundParticles = particlesRef.current.filter(p =>
+                (p.particleType === 'SCORCH' || p.particleType === 'CRATER') &&
+                p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY
+            );
+            if (groundParticles.length > 0) {
+                RenderSystem.batchRenderParticles(ctx, groundParticles, timeRef.current);
+            }
+
+            renderList.sort((a, b) => {
+                if (Math.abs(a.pos.y - b.pos.y) < 0.1) {
+                    return a.id.localeCompare(b.id);
+                }
+                return a.pos.y - b.pos.y;
+            });
             renderList.forEach(e => {
                 // [MODIFIED] Player Scale for Dragon Stage
                 // User spec: player height = 0.67 × dragon pillar height
@@ -3772,6 +4024,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 else if (e.type === 'prop' && e.subtype === DecorationType.LEVEL_ALTAR) {
                     // [NEW] Level Up Altar Rendering
                     RenderSystem.drawLevelAltar(ctx, e.pos.x, e.pos.y, timeRef.current);
+                }
+                else if (e.type === 'prop' && e.subtype === DecorationType.RECEPTION_ALTAR) {
+                    RenderSystem.renderReceptionAltar({ ctx, time: timeRef.current, camera: cameraRef.current, zoom: 1 }, e as any);
+                }
+                else if (e.type === 'prop' && e.subtype === DecorationType.ASCENSION_ALTAR) {
+                    RenderSystem.renderAscensionAltar({ ctx, time: timeRef.current, camera: cameraRef.current, zoom: 1 }, e as any);
                 }
                 else if (e.subtype === DecorationType.BOSS_ALTAR ||
                     e.subtype === DecorationType.TOXIC_REACTOR ||
@@ -3904,7 +4162,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 else { p.pos.x += p.velocity.x * timeScale; p.pos.y += p.velocity.y * timeScale; }
                 if (p.duration) p.duration -= timeScale; if (p.duration <= 0) particlesRef.current.splice(i, 1);
             }
-            const visibleParticles = particlesRef.current.filter(p => p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY);
+            const visibleParticles = particlesRef.current.filter(p =>
+                (p.particleType !== 'SCORCH' && p.particleType !== 'CRATER') &&
+                p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY
+            );
             RenderSystem.batchRenderParticles(ctx, visibleParticles, timeRef.current);
 
             if (weatherParticlesRef.current.length > 0) { ctx.fillStyle = statsRef.current.weather === WeatherType.NEON_NIGHT ? 'rgba(56, 189, 248, 0.6)' : 'rgba(255, 255, 255, 0.4)'; const windX = statsRef.current.weather === WeatherType.NEON_NIGHT ? 0.2 : -1.5; weatherParticlesRef.current.forEach(wp => { wp.y += wp.speed * timeScale * 0.1; wp.x += windX * timeScale; if (wp.y > INTERNAL_HEIGHT) { wp.y = -10; wp.x = Math.random() * INTERNAL_WIDTH; } if (wp.x < -10) wp.x = INTERNAL_WIDTH + 10; if (statsRef.current.weather === WeatherType.NEON_NIGHT) { const alpha = 0.5 + Math.sin(timeRef.current * 0.05 + wp.offset) * 0.5; ctx.globalAlpha = alpha; ctx.fillRect(wp.x, wp.y, 2, 2); } else { ctx.beginPath(); ctx.moveTo(wp.x, wp.y); ctx.lineTo(wp.x + windX * 5, wp.y + wp.len); ctx.stroke(); } ctx.globalAlpha = 1.0; }); }
@@ -4082,6 +4343,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     pendingLevelUps={pendingLevelUps}
                     onSetPendingLevelUps={setPendingLevelUps}
                     onDebugSpawnBoss={handleDebugSpawnBoss}
+                    infiniteHp={infiniteHp}
+                    onToggleInfiniteHp={setInfiniteHp}
+                    onAddScore={handleDebugAddScore}
+                    flyingMode={flyingMode}
+                    onToggleFlyingMode={setFlyingMode}
                 />
                 <button onClick={handleToggleSettings} className="bg-slate-800/80 hover:bg-slate-700 text-slate-200 p-2 rounded-full border border-slate-600 backdrop-blur-sm transition-all shadow-lg"><Settings size={20} className={showSettings ? "text-yellow-400" : ""} /></button>
             </div>
@@ -4146,6 +4412,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }}
                 />
             )}
+
+            {/* [ROGUE] Remove old AscensionPlatform overlay */}
         </div>
     );
 };
