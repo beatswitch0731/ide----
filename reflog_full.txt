@@ -1,0 +1,20 @@
+﻿fb1dffa HEAD@{2025-12-31 14:50:02 +0800}: reset: moving to fb1dffa
+38c7fc2 HEAD@{2025-12-31 02:33:37 +0800}: reset: moving to 38c7fc2
+38c7fc2 HEAD@{2025-12-31 02:18:04 +0800}: checkout: moving from main to main
+38c7fc2 HEAD@{2025-12-31 02:17:53 +0800}: checkout: moving from main to main
+38c7fc2 HEAD@{2025-12-31 02:11:16 +0800}: checkout: moving from main to main
+38c7fc2 HEAD@{2025-12-31 02:09:35 +0800}: reset: moving to HEAD~1
+2d0e1c2 HEAD@{2025-12-30 23:54:11 +0800}: commit: feat: Establish initial game architecture, including systems, UI, and gameplay features.
+38c7fc2 HEAD@{2025-12-30 23:47:54 +0800}: reset: moving to HEAD^
+fb1dffa HEAD@{2025-12-30 15:07:46 +0800}: reset: moving to HEAD
+fb1dffa HEAD@{2025-12-30 15:01:28 +0800}: reset: moving to HEAD
+fb1dffa HEAD@{2025-12-28 02:43:54 +0800}: commit: 璇锋彁渚涙枃浠跺樊寮傚唴瀹癸紝浠ヤ究鎴戣兘鐢熸垚涓€涓噯纭殑鎻愪氦淇℃伅銆?38c7fc2 HEAD@{2025-12-26 08:10:20 +0800}: commit: feat: 鏂板 proTips 鏁版嵁鏂囦欢
+f910ec9 HEAD@{2025-12-26 08:01:45 +0800}: commit: Fix merge conflicts and optimize dragon platform texture loading
+c6ff51d HEAD@{2025-12-26 07:48:50 +0800}: commit (merge): Merge branch 'main' of https://github.com/beatswitch0731/ide----
+7ea3b11 HEAD@{2025-12-26 07:47:40 +0800}: commit (amend): feat: 娣诲姞浜嗚糠闆炬綔琛岃€呯簿鑻辨晫浜鸿瑙夋晥鏋滐紝骞跺紩鍏ヤ簡闆嗘垚鏂版父鎴忕郴缁熷拰妯″潡鍖栨覆鏌撶殑GameCanvas缁勪欢銆?c606edf HEAD@{2025-12-26 07:46:51 +0800}: commit (amend): feat: 寮曞叆澶ч噺娓叉煋鍣ㄣ€佹父鎴忕壒鎬у拰绯荤粺锛屽寮鸿瑙夋晥鏋滃苟鎵╁睍娓告垙鍐呭銆?8939382 HEAD@{2025-12-24 06:02:28 +0800}: commit: feat: 鏂板娓告垙杩囨浮鍔ㄧ敾缁勪欢鍜屼富娓告垙鐢诲竷锛屾暣鍚堜簡鏍稿績娓告垙绯荤粺銆?780b718 HEAD@{2025-12-24 06:01:47 +0800}: commit: feat: 寮曞叆Boss绁炴浜や簰鏈哄埗銆侀檺鏃舵父鎴忔ā寮忋€佹柊Boss鎭堕瓟鐢峰鍙婂ぇ閲忔牳蹇冪郴缁熶笌UI缁勪欢
+4fb3357 HEAD@{2025-12-22 12:21:16 +0800}: commit: feat: 瀹炵幇姘翠笂浼犻€侀棬鍜屾浮鑸瑰姛鑳斤紝骞舵柊澧炴父鎴忕敾甯冪粍浠躲€?4ce0730 HEAD@{2025-12-22 04:20:39 +0800}: commit: feat: 鏂板鏍稿績娓叉煋绯荤粺銆佹父鎴忕敾甯冦€佸皬鍦板浘銆佹彁绀哄脊骞曚互鍙妑ogue鑽夊師鍜岄洩鍦板湴鍥剧敓鎴愩€?81c0fc3 HEAD@{2025-12-22 03:38:23 +0800}: commit: feat: 瀹炵幇娓告垙涓昏彍鍗曪紝鍖呮嫭瑙掕壊鑱屼笟閫夋嫨銆佹父鎴忔ā寮忓垏鎹㈠拰姹熸箹鎸囧紩鍏ュ彛銆?899f0fe HEAD@{2025-12-22 03:18:08 +0800}: commit: feat: 娣诲姞鏍稿績娓告垙绯荤粺銆乁I缁勪欢鍙婄巹闂ㄩ煶棰戠鐞嗗姛鑳?0ef2e64 HEAD@{2025-12-21 07:37:56 +0800}: commit: refactor: 灏嗚亰澶╃浉鍏崇姸鎬佺鐞嗕粠閫氱敤 store 杩佺Щ鑷崇嫭绔嬬殑 chat store
+94a28d8 HEAD@{2025-12-21 07:32:33 +0800}: commit: feat: 瀹炵幇鏍稿績娓告垙绯荤粺锛屽寘鎷叏闈㈢殑闊抽绠＄悊銆佹覆鏌撱€佹垬鏂楀拰鏁呬簨妯″紡缁勪欢銆?154102b HEAD@{2025-12-20 21:13:02 +0800}: commit: feat: 娣诲姞娓叉煋绯荤粺銆佹父鎴忕敾甯冪粍浠躲€侀煶棰戠鐞嗗櫒銆丷ogue鑽夊師鍦板浘鍜孊GM鎻愭锛屽苟鏇存柊绫诲瀷銆?a974b10 HEAD@{2025-12-20 20:01:10 +0800}: commit (merge): Merge branch 'main' of https://github.com/beatswitch0731/ide----
+6de7843 HEAD@{2025-12-20 20:00:21 +0800}: commit (amend): feat: 娣诲姞 AudioManager 鏈嶅姟骞跺疄鐜伴潚鑺辩摲椋庢牸鐨勮儗鏅煶涔愩€?0e4bf50 HEAD@{2025-12-20 19:56:14 +0800}: commit: feat: 瀹炵幇鏍稿績娓告垙鐢诲竷锛岄泦鎴愭柊鐨勯煶棰戠鐞嗗櫒锛屽苟娣诲姞鑳屾櫙闊充箰瑙勮寖銆?1bbb186 HEAD@{2025-12-20 18:54:49 +0800}: commit: feat: 娣诲姞鏍稿績娓告垙鐢诲竷缁勪欢 `GameCanvas` 鍜屾柊鐨勯煶棰戠鐞嗘湇鍔?`AudioManager`銆?3ef8c3d HEAD@{2025-12-20 18:54:00 +0800}: commit: feat: 鏂板AudioManager鏈嶅姟浠ョ鐞嗘父鎴忛煶鏁堝拰鑳屾櫙闊充箰锛屽苟寮曞叆GameCanvas缁勪欢銆?1e9794b HEAD@{2025-12-20 18:07:18 +0800}: commit: chore: 鏇存柊 package.json 涓殑椤圭洰鍚嶇О
+ae69e77 HEAD@{2025-12-20 18:04:36 +0800}: commit: feat: 瀹炵幇 StoryMode 娓告垙鐢诲竷缁勪欢锛屽寘鍚父鎴忕姸鎬併€佽緭鍏ュ鐞嗗拰涓栫晫鍒濆鍖栭€昏緫銆?09dea0c HEAD@{2025-12-20 17:53:01 +0800}: commit: feat: 鏂板鏁呬簨妯″紡锛屽寘鍚父鎴忕敾甯冦€佷换鍔＄郴缁熷強闊抽绠＄悊鍔熻兘
+2ce3016 HEAD@{2025-12-20 17:49:13 +0800}: commit: feat: 娣诲姞鍗囩骇閫夋嫨妯℃€佹缁勪欢鍜岄煶棰戠鐞嗘湇鍔?2932900 HEAD@{2025-12-20 09:06:59 +0800}: commit: 璇锋彁渚涙枃浠跺唴瀹逛互渚跨敓鎴愬叿浣撶殑鎻愪氦淇℃伅銆?0199b3a HEAD@{2025-12-20 09:04:55 +0800}: commit: feat: 娣诲姞 RogueCanvas 缁勪欢锛屾暣鍚堟牳蹇冩父鎴忛€昏緫銆佺郴缁熷拰UI銆?48bd3a4 HEAD@{2025-12-20 08:56:03 +0800}: commit: feat: 寮曞叆鏍稿績娓告垙绯荤粺銆乁I缁勪欢銆丱penSpec宸ヤ綔娴佸強鐜勯棬鑱屼笟鐩稿叧鍐呭銆?f486fcd HEAD@{2025-12-20 08:43:27 +0800}: commit: 淇UI闂
+f6fceb6 HEAD@{2025-12-18 00:30:24 +0800}: commit (initial): first commit
