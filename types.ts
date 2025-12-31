@@ -1,4 +1,25 @@
-import { EnemyType } from './types/enums';
+// EnemyType - 敌人类型定义
+export type EnemyType =
+    | 'CHASER'
+    | 'SHOOTER'
+    | 'TANK'
+    | 'ICE_SLIME'
+    | 'YETI'
+    | 'BOSS_GRASS'
+    | 'BOSS_ICE'
+    | 'ELITE_KNIGHT'
+    | 'MIST_STALKER'
+    | 'THUNDER_DRUMMER';
+
+// BuffType - Buff 类型定义
+export enum BuffType {
+    POISON = 'POISON',
+    MIRE = 'MIRE',
+    VITALITY = 'VITALITY',
+    VIOLENCE = 'VIOLENCE',
+    POLYMORPH = 'POLYMORPH',
+    GOLD_RUSH = 'GOLD_RUSH'
+}
 
 export interface Vector2 {
     x: number;
@@ -327,7 +348,7 @@ export interface PlayerModifiers {
     chaosBarrierCooldown?: number; // Cooldown timer for Chaos Barrier
 
     // [NEW] Camp Buffs (Roulette System)
-    activeBuffs?: Partial<Record<import('./types/enums').BuffType, number>>; // BuffType -> Duration (ms)
+    activeBuffs?: Partial<Record<BuffType, number>>; // BuffType -> Duration (ms)
 
     // [NEW] Camp Event Mechanics
     campState?: 'LOCKED' | 'ACTIVE' | 'UNLOCKED' | 'USED' | 'COOLDOWN';
@@ -486,7 +507,7 @@ export interface Entity {
     comboStage?: number;
     comboHitCount?: number;
     buffs?: Record<string, number>;
-    activeBuffs?: Partial<Record<import('./types/enums').BuffType, number>>; // [NEW] centralized buff tracking
+    activeBuffs?: Partial<Record<BuffType, number>>; // [NEW] centralized buff tracking
     vampiricCharges?: number;
     funnelCooldowns?: number[];
     isSkill2Charging?: boolean;

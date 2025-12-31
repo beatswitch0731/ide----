@@ -9,7 +9,7 @@ import SettingsPanel from './game/SettingsPanel';
 import TransitionOverlay from './game/TransitionOverlay';
 import MiniMap from './game/MiniMap';
 import { audioManager } from '../services/audioSystem';
-import { drawDragonPlatform, loadDragonBg } from '../systems/dragonRenderSystem';
+import { drawDragonPlatform, loadDragonBg } from '../src/features/environment/DragonRenderer';
 import NewAudioManager from '../services/AudioManager';
 import UpgradeModal from './UpgradeModal';
 import { generateMapData } from '../systems/mapSystem';

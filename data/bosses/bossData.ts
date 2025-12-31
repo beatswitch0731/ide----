@@ -7,8 +7,8 @@
 import { BossType, MapType } from '../../types';
 
 // 新架构配置
-import { devilBoyConfig } from '../../entities/bosses/devil-boy/config';
-import { rottingShogunConfig } from '../../entities/bosses/rotting-shogun/config';
+import { devilBoyConfig } from '../../src/features/bosses/devil-boy/config';
+import { rottingShogunConfig } from '../../src/features/bosses/rotting-shogun/config';
 
 export interface BossConfig {
     type: BossType;

@@ -1,6 +1,6 @@
 
-import { Entity, BuildingType, DecorationType } from '../types';
-import { TILE_SIZE } from '../constants';
+import { Entity, BuildingType, DecorationType } from '../../../types';
+import { TILE_SIZE } from '../../../constants';
 
 // --- VISUAL CONSTANTS ---
 const PALETTE = {

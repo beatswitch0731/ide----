@@ -1,9 +1,10 @@
 /**
- * Skills Types
- * 技能和升级类型
+ * Skills Types - 技能和升级类型 (扩展)
+ * 
+ * 详细的技能配置类型，用于新架构
  */
 
-import { CharacterClass } from './enums';
+import { CharacterClass } from '../types';
 
 export interface Skill {
     id: string;

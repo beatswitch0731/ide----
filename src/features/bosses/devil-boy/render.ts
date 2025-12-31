@@ -5,7 +5,7 @@
  * 从 systems/bosses/DevilBoy.ts 提取的渲染代码
  */
 
-import { Entity } from '../../../types';
+import { Entity } from '../../../../types';
 
 const C = {
     skinDark: '#7f0000',

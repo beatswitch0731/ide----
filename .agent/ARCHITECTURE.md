@@ -41,7 +41,7 @@ src/features/
 │
 ├── environment/         # 环境渲染
 │
-├── rouge/               # Rogue模式专属
+├── rogue/               # Rogue模式专属
 │   └── RogueCanvas.tsx
 │
 └── story/               # 剧情模式专属
@@ -159,4 +159,4 @@ import { Entity } from '../../../../types';
 | 新 Boss 放哪？ | `bosses/{boss名}/` (创建新文件夹) |
 | 天气效果放哪？ | `shared/weather/` |
 | 祭坛/火堆放哪？ | `props/` |
-| Rogue 专属 UI 放哪？ | `rouge/` |
+| Rogue 专属 UI 放哪？ | `rogue/` |

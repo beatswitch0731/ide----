@@ -1,5 +1,5 @@
 
-import { INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM } from '../constants';
+import { INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM } from '../../../constants';
 
 // ============================================
 // DRAGON PLATFORM RENDERING (TIAN LONG TAI)

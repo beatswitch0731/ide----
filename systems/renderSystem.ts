@@ -1,12 +1,12 @@
-
+﻿
 // Force Recompile 1
 // ... existing imports ...
 import { TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, SPRITE_PALETTES, MAP_WIDTH, MAP_HEIGHT, IAIDO_CHARGE_FRAMES } from '../constants';
 import { Entity, TileType, WeatherType, FloatingText, Decoration, DecorationType, MapType, CharacterClass, ShrineType, BossType, PropType, Vector2, TreeType, BossTriggerState } from '../types';
-import { drawElderSprite, drawBlacksmithSprite, drawMerchantSprite, drawGuardSprite, drawDrunkardSprite, drawHealerSprite, drawAssassinSprite, drawScoutEnemySprite, drawCultPriestSprite, drawSwordSaintSprite } from './npcRenderSystem';
+import { drawElderSprite, drawBlacksmithSprite, drawMerchantSprite, drawGuardSprite, drawDrunkardSprite, drawHealerSprite, drawAssassinSprite, drawScoutEnemySprite, drawCultPriestSprite, drawSwordSaintSprite } from '../src/features/npcs/NpcRenderer';
 import { drawDevilBoy, drawTridentProjectile, drawShriekWave } from './bosses/DevilBoy';
 import { drawRottingShogun, drawShogunSlash, drawGhostSpirit } from './bosses/RottingShogun';
-import { drawBuilding, drawStoneFloor } from './buildingRenderSystem';
+import { drawBuilding, drawStoneFloor } from '../src/features/props/BuildingRenderer';
 
 // [NEW] 从新模块导入已迁移的函数（用于内部调用）
 import { drawBossAltar as _drawBossAltar, drawLevelAltar as _drawLevelAltar, renderReceptionAltar as _renderReceptionAltar, renderAscensionAltar as _renderAscensionAltar } from '../src/features/props/AltarRenderer';

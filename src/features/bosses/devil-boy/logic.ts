@@ -5,8 +5,8 @@
  * 从 systems/bosses/DevilBoy.ts 提取的逻辑代码
  */
 
-import { Entity } from '../../../types';
-import { AudioSystem } from '../../../services/audioSystem';
+import { Entity } from '../../../../types';
+import { AudioSystem } from '../../../../services/audioSystem';
 import { devilBoyAttacks } from './attacks';
 
 export const updateDevilBoy = (

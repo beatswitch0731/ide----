@@ -8,7 +8,7 @@ import { CharacterClass, GameState, WeatherType, MapType, GameMode } from './typ
 import { generateMissionBriefing } from './services/geminiService';
 import { getBriefingBackground } from './services/briefingAssets';
 import { audioManager } from './services/audioSystem';
-import { initCollisionMask } from './systems/storyMapSystem';
+import { initCollisionMask } from './src/features/story/StoryMapSystem';
 import { loadStoryBackground } from './systems/renderSystem';
 import { Loader2, RefreshCcw, LogOut, Pause, Play, Save, Feather, Scroll } from 'lucide-react';
 

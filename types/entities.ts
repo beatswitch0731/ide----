@@ -1,11 +1,10 @@
 /**
- * Entity Types - 实体类型定义
+ * Entity Types - 实体类型定义 (扩展)
  * 
- * 集中管理所有实体相关的类型定义
+ * 新架构的实体配置类型，用于模块化的 Boss/NPC/Building 系统
  */
 
-import { Vector2 } from './base';
-import { ElementalType } from './enums';
+import { Vector2, ElementalType } from '../types';
 
 // =====================================================================
 // Boss 实体

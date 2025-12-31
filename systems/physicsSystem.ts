@@ -2,7 +2,7 @@
 import React from 'react';
 import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from '../constants';
 import { Entity, TileType, MapType, Vector2 } from '../types';
-import { canWalk } from './storyMapSystem';
+import { canWalk } from '../src/features/story/StoryMapSystem';
 import { resolveDragonPlatformCollision } from './dragonCollision';
 import { FLYING_MODE_CONFIG, isFlyingModeEffective } from '../src/features/player/PlayerModes';
 

@@ -1,4 +1,4 @@
-import { Entity, GameState, InteractionType } from '../../../types';
+import { Entity, GameState, InteractionType, BuffType } from '../../../types';
 import { isCampfire, ICampfireEntity } from '../props/CampfireRenderer';
 import { spawnEnemy } from '../../../systems/enemySystem'; // We'll use this or a custom spawner
 
@@ -247,7 +247,7 @@ export class CampManager {
         } else {
             // Assume option is a BuffType string from Roulette
             if (!player.activeBuffs) player.activeBuffs = {};
-            const buffType = option as import('../../../types/enums').BuffType;
+            const buffType = option as BuffType;
 
             // Duration logic
             let duration = 60000; // 60s default
@@ -266,7 +266,7 @@ export class CampManager {
         // JavaScript numbers are doubles, so adding small floats is fine.
 
         for (const key in player.activeBuffs) {
-            const buff = key as import('../../../types/enums').BuffType;
+            const buff = key as BuffType;
             if (player.activeBuffs[buff]! > 0) {
                 player.activeBuffs[buff]! -= dt * 1000; // dt in seconds, duration in ms
 
