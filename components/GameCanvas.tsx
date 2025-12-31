@@ -27,7 +27,7 @@ import { useAssetLoader } from '../hooks/useAssetLoader';
 import * as PhysicsSystem from '../systems/physicsSystem';
 import * as EnemySystem from '../systems/enemySystem';
 import * as LootSystem from '../systems/lootSystem';
-import * as BossSystem from '../systems/boss/bossSystem';
+import * as BossSystem from '../src/features/bosses/core/BossSystem';
 
 // [NEW] Modular Feature Renderers
 import { renderCampfire, isCampfire } from '../src/features/props/CampfireRenderer';
@@ -59,7 +59,7 @@ import {
     spawnBoss as bossManagerSpawnBoss,
     updateBoss,
     renderBossIntro
-} from '../systems/boss/bossManager';
+} from '../src/features/bosses/core/BossManager';
 import { NarrativeEvent } from '../types';
 import { scoreManager } from '../src/features/rogue/systems/ScoreManager';
 import { AscensionPlatform } from '../src/features/rogue/endless/AscensionPlatform';

@@ -8,7 +8,7 @@
  */
 
 import { IRenderContext } from '../../../core';
-import { CharacterClass, Entity } from '../../../../types';
+import { CharacterClass, Entity } from '@/types';
 
 // ============================================================
 // 类型定义

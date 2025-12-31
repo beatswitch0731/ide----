@@ -1,5 +1,7 @@
 # 项目架构说明 - AI Agent 开发指南
 
+> ⚠️ **重要**: 在创建新文件前，请先阅读 **[docs/STRUCTURE_RULES.md](docs/STRUCTURE_RULES.md)**，了解正确的文件存放位置。
+
 ## 项目概述
 
 这是一个 2.5D 像素风格的 Rogue-like 游戏项目，采用 TypeScript + React + Vite 技术栈。

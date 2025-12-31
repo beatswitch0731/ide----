@@ -3,8 +3,8 @@
  * 腐朽将军 AI 与技能逻辑
  */
 
-import { Entity } from '../../../../types';
-import { AudioSystem } from '../../../../services/audioSystem';
+import { Entity } from '@/types';
+import { AudioSystem } from '@/services/audioSystem';
 import { rottingShogunAttacks } from './attacks';
 
 export const updateRottingShogun = (

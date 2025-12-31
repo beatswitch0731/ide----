@@ -1,5 +1,5 @@
 
-import { Entity } from '../../../../types';
+import { Entity } from '@/types';
 
 // ==========================================
 // 1. BOAR VISUALS (野猪)

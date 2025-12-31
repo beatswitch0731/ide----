@@ -21,7 +21,7 @@ import { useAssetLoader } from '../../../hooks/useAssetLoader';
 import * as PhysicsSystem from '../../../systems/physicsSystem';
 import * as EnemySystem from '../../../systems/enemySystem';
 import * as LootSystem from '../../../systems/lootSystem';
-import * as BossSystem from '../../../systems/boss/bossSystem';
+import * as BossSystem from '../../../src/features/bosses/core/BossSystem';
 import * as EventSystem from '../../../systems/eventSystem'; // Import Event System
 import { getBossForMap } from '../../../data/bosses/bossData';
 

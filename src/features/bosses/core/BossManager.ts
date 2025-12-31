@@ -4,10 +4,10 @@
  * 从 systems/boss/bossManager.ts 迁移
  */
 
-import { Entity, GameState, BossType, BossState, TileType, ShrineType, Vector2 } from '../../../../types';
-import { BOSS_DEFINITIONS } from '../../../../data/bosses/bossData';
+import { Entity, GameState, BossType, BossState, TileType, ShrineType, Vector2 } from '@/types';
+import { BOSS_DEFINITIONS } from '@/data/bosses/bossData';
 import { performBossAttack } from './BossAttacks';
-import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from '../../../../constants';
+import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from '@/constants';
 
 type AudioManagerType = any;
 

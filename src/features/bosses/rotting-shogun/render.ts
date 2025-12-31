@@ -3,7 +3,7 @@
  * 腐朽将军渲染逻辑
  */
 
-import { Entity } from '../../../../types';
+import { Entity } from '@/types';
 
 export const drawRottingShogun = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
     ctx.save();

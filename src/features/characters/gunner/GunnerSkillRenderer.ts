@@ -7,7 +7,7 @@
  * 归属: characters/gunner/ (枪手专属)
  */
 
-import { Entity } from '../../../../types';
+import { Entity } from '@/types';
 
 // ============================================================
 // 子弹渲染

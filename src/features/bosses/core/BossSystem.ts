@@ -4,10 +4,10 @@
  * 从 systems/boss/bossSystem.ts 迁移
  */
 
-import { Entity, GameState, DecorationType, BossType, BossState, TileType, ShrineType } from '../../../../types';
-import { BOSS_DEFINITIONS, getBossForMap } from '../../../../data/bosses/bossData';
+import { Entity, GameState, DecorationType, BossType, BossState, TileType, ShrineType } from '@/types';
+import { BOSS_DEFINITIONS, getBossForMap } from '@/data/bosses/bossData';
 import { performBossAttack } from './BossAttacks';
-import { AudioSystem } from '../../../../services/audioSystem';
+import { AudioSystem } from '@/services/audioSystem';
 
 export const checkBossTriggers = (
     player: Entity,

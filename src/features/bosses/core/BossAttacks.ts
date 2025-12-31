@@ -4,8 +4,8 @@
  * 从 systems/boss/bossAttacks.ts 迁移
  */
 
-import { Entity, BossType, BossState } from '../../../../types';
-import { AudioSystem } from '../../../../services/audioSystem';
+import { Entity, BossType, BossState } from '@/types';
+import { AudioSystem } from '@/services/audioSystem';
 import { updateDevilBoy } from '../devil-boy/logic';
 import { updateRottingShogun } from '../rotting-shogun/logic';
 

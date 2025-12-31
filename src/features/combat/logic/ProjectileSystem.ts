@@ -1,6 +1,6 @@
 import { CombatContext } from '../CombatTypes';
 import { spawnParticle } from './CombatUtils';
-import NewAudioManager from '../../../../services/AudioManager';
+import NewAudioManager from '@/services/AudioManager';
 
 export const updateSpecialProjectiles = (ctx: CombatContext, rawDelta: number) => {
     const { projectiles, particles, enemies, player, stats, audioManager, triggerShake } = ctx;
