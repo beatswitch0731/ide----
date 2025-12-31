@@ -236,3 +236,162 @@ export const renderWindDragon = (
 
 // 向后兼容导出
 export const drawWindDragon = renderWindDragon;
+
+// ============================================================
+// 元素剑 (Elemental Sword)
+// ============================================================
+
+/**
+ * 绘制元素飞剑
+ * 支持 METAL, WOOD, WATER, FIRE, EARTH 五种形态
+ */
+export const renderElementalSword = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    ctx.rotate(p.rotation || 0);
+    const length = 40;
+    const width = 8;
+    const element = p.element || 'METAL';
+
+    const drawHandle = (color: string, guardColor: string, gripColor: string) => {
+        ctx.fillStyle = guardColor;
+        ctx.beginPath();
+        ctx.moveTo(-width, 0);
+        ctx.lineTo(width, 0);
+        ctx.lineTo(0, 4);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.fillRect(-2, 2, 4, 12);
+        ctx.fillStyle = gripColor;
+        ctx.fillRect(-2, 5, 4, 1);
+        ctx.fillRect(-2, 9, 4, 1);
+        ctx.fillStyle = guardColor;
+        ctx.beginPath();
+        ctx.arc(0, 14, 3, 0, Math.PI * 2);
+        ctx.fill();
+    };
+
+    if (element === 'METAL') {
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#facc15';
+        drawHandle('#e2e8f0', '#facc15', '#94a3b8');
+        const grad = ctx.createLinearGradient(0, -length, 0, 0);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.5, '#e2e8f0');
+        grad.addColorStop(1, '#94a3b8');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, -length);
+        ctx.lineTo(width, 0);
+        ctx.lineTo(0, 5);
+        ctx.lineTo(-width, 0);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-1, -length * 0.8, 2, length * 0.8);
+        if (Math.floor(time * 0.2) % 10 === 0) {
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(0, -length * 0.8, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else if (element === 'WOOD') {
+        ctx.shadowBlur = 5;
+        ctx.shadowColor = '#22c55e';
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-2, 0, 4, 14);
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.ellipse(-5, 2, 4, 8, Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(5, 2, 4, 8, -Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(width, -10, 0, -length);
+        ctx.quadraticCurveTo(-width, -10, 0, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#4ade80';
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        for (let i = 0; i < 3; i++) {
+            ctx.beginPath();
+            ctx.moveTo(width, -10 - i * 10);
+            ctx.lineTo(width + 4, -10 - i * 10 - 2);
+            ctx.lineTo(width, -10 - i * 10 - 4);
+            ctx.fill();
+        }
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.ellipse(0, -length / 2, 4, 8, Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (element === 'WATER') {
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#38bdf8';
+        drawHandle('#0c4a6e', '#38bdf8', '#0ea5e9');
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.8)';
+        ctx.beginPath();
+        ctx.moveTo(0, -length);
+        for (let y = -length; y < 0; y += 5) {
+            const wave = Math.sin(y * 0.3 + time * 0.2) * 3;
+            ctx.lineTo(width + wave, y);
+        }
+        ctx.lineTo(0, 5);
+        for (let y = 0; y > -length; y -= 5) {
+            const wave = Math.sin(y * 0.3 + time * 0.2) * 3;
+            ctx.lineTo(-width + wave, y);
+        }
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        if (Math.random() > 0.8) {
+            ctx.beginPath();
+            ctx.arc((Math.random() - 0.5) * 10, -length / 2 + (Math.random() - 0.5) * 20, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else if (element === 'FIRE') {
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#ef4444';
+        drawHandle('#1c1917', '#7f1d1d', '#b91c1c');
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(0, -length);
+        ctx.lineTo(width * 1.5, 0);
+        ctx.lineTo(0, 5);
+        ctx.lineTo(-width * 1.5, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        const flick = Math.sin(time * 0.5) * 2;
+        ctx.moveTo(0, -length - 5 + flick);
+        ctx.lineTo(width, -length / 2);
+        ctx.lineTo(width + flick, 0);
+        ctx.lineTo(0, 5);
+        ctx.lineTo(-width - flick, 0);
+        ctx.lineTo(-width, -length / 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-2, -length / 2, 4, length / 2);
+    } else if (element === 'EARTH') {
+        ctx.shadowBlur = 5;
+        ctx.shadowColor = '#000';
+        drawHandle('#78350f', '#92400e', '#573010');
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-width, -length, width * 2, length);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(-width + 2, -length + 2, width * 2 - 4, length - 4);
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-width + 4, -length + 10);
+        ctx.lineTo(0, -length + 20);
+        ctx.lineTo(-2, -length + 25);
+        ctx.stroke();
+    }
+    ctx.restore();
+};
+
+// 向后兼容导出
+export const drawElementalSword = renderElementalSword;
