@@ -3,7 +3,7 @@
  * 恶魔小子 Boss 配置
  */
 
-import { BossConfig } from '../../../types/entities';
+import { BossConfig } from '@/types/entities';
 
 export const devilBoyConfig: BossConfig = {
     id: 'devil-boy',

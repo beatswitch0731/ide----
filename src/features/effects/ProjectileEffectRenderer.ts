@@ -7,7 +7,7 @@
  * 从 renderSystem.ts 迁移
  */
 
-import { Entity } from '../../../types';
+import { Entity } from '@/types';
 
 // ============================================================
 // 链闪

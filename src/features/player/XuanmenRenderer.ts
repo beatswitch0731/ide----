@@ -7,7 +7,7 @@
  * 从 renderSystem.ts 迁移，保持向后兼容
  */
 
-import { Entity } from '../../../types';
+import { Entity } from '@/types';
 
 // ============================================================
 // 配色板

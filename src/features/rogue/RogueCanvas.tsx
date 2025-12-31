@@ -1,29 +1,29 @@
 
 import React, { useRef, useEffect, useState } from 'react';
-import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_PALETTES, SPRITE_PALETTES, IAIDO_CHARGE_FRAMES } from '../../../constants';
-import { ALL_UPGRADES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS } from '../../../configs/upgrades';
-import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, ElementalType } from '../../../types';
+import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_PALETTES, SPRITE_PALETTES, IAIDO_CHARGE_FRAMES } from '@/constants';
+import { ALL_UPGRADES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS } from '@/configs/upgrades';
+import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, ElementalType } from '@/types';
 import { ChevronsUp, Settings, Volume2, VolumeX, Music, Zap, X, Disc, SkipForward, SkipBack, Anchor } from 'lucide-react';
-import { audioManager } from '../../../services/audioSystem';
-import NewAudioManager from '../../../services/AudioManager';
-import UpgradeModal from '../../../components/UpgradeModal';
-import { generateMapData } from '../../../systems/mapSystem';
-import { SpatialHash } from '../../../systems/spatialHash';
-import * as RenderSystem from '../../../systems/renderSystem';
-import * as CombatSystem from '../../../systems/combatSystem';
-import { handleWindEndures } from '../../../systems/combatSystem';
-import UIOverlay from '../../../components/UIOverlay';
-import MiniMap from '../../../components/game/MiniMap'; // [NEW] Import MiniMap
+import { audioManager } from '@/services/audioSystem';
+import NewAudioManager from '@/services/AudioManager';
+import UpgradeModal from '@/components/UpgradeModal';
+import { generateMapData } from '@/systems/mapSystem';
+import { SpatialHash } from '@/systems/spatialHash';
+import * as RenderSystem from '@/systems/renderSystem';
+import * as CombatSystem from '@/systems/combatSystem';
+import { handleWindEndures } from '@/systems/combatSystem';
+import UIOverlay from '@/components/UIOverlay';
+import MiniMap from '@/components/game/MiniMap'; // [NEW] Import MiniMap
 
 // New Systems
-import { useGameInput } from '../../../hooks/useGameInput';
-import { useAssetLoader } from '../../../hooks/useAssetLoader';
-import * as PhysicsSystem from '../../../systems/physicsSystem';
-import * as EnemySystem from '../../../systems/enemySystem';
-import * as LootSystem from '../../../systems/lootSystem';
-import * as BossSystem from '../../../src/features/bosses/core/BossSystem';
-import * as EventSystem from '../../../systems/eventSystem'; // Import Event System
-import { getBossForMap } from '../../../data/bosses/bossData';
+import { useGameInput } from '@/hooks/useGameInput';
+import { useAssetLoader } from '@/hooks/useAssetLoader';
+import * as PhysicsSystem from '@/systems/physicsSystem';
+import * as EnemySystem from '@/systems/enemySystem';
+import * as LootSystem from '@/systems/lootSystem';
+import * as BossSystem from '@/src/features/bosses/core/BossSystem';
+import * as EventSystem from '@/systems/eventSystem'; // Import Event System
+import { getBossForMap } from '@/data/bosses/bossData';
 
 interface RogueCanvasProps {
     characterClass: CharacterClass;
@@ -1249,7 +1249,9 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                 onGameOver,
                 handleBossDefeated,
                 mapRef.current,
-                decorationsRef.current
+                decorationsRef.current,
+                propsRef.current,
+                (pos, color, count, speed, size) => spawnParticle(pos, color, count, speed)
             );
 
             if (characterClass === CharacterClass.SAMURAI && player.isIaidoCharged) {

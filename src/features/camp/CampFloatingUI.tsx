@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Entity, BuffType } from '../../../types';
+import { Entity, BuffType } from '@/types';
 
 interface CampFloatingUIProps {
     campfire: Entity;

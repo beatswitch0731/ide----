@@ -5,7 +5,7 @@
  * 特性: 程序化生成、缓存优化、2.5D 立体效果
  */
 
-import { MapType } from '../../../types';
+import { MapType } from '@/types';
 
 // 树木类型枚举
 export enum TreeType {

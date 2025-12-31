@@ -3,7 +3,7 @@
  * 腐朽将军 Boss 配置
  */
 
-import { BossConfig } from '../../../types/entities';
+import { BossConfig } from '@/types/entities';
 
 export const rottingShogunConfig: BossConfig = {
     id: 'rotting-shogun',

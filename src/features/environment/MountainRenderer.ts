@@ -5,7 +5,7 @@
  * 特性: 连续无缝渲染、像素艺术风格
  */
 
-import { TILE_SIZE } from '../../../constants';
+import { TILE_SIZE } from '@/constants';
 
 // 配色常量
 const MOUNTAIN_PALETTE = {

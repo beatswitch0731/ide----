@@ -5,7 +5,7 @@
  * 注意: 水面渲染已迁移到 WaterRenderer.ts
  */
 
-import { WeatherType, TileType } from '../../../types';
+import { WeatherType, TileType } from '@/types';
 
 /**
  * 渲染天气粒子

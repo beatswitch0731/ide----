@@ -7,7 +7,7 @@
  * 从 renderSystem.ts 迁移
  */
 
-import { Entity, ShrineType } from '../../../types';
+import { Entity, ShrineType } from '@/types';
 
 // ============================================================
 // 神龛渲染

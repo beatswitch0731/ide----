@@ -7,7 +7,7 @@
  * 从 renderSystem.ts 迁移
  */
 
-import { Entity, BossTriggerState } from '../../../types';
+import { Entity, BossTriggerState } from '@/types';
 
 // ============================================================
 // 石柱废墟

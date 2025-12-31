@@ -10,7 +10,7 @@
  */
 
 import { IRenderContext, IRenderableProp } from '../../core';
-import { DecorationType } from '../../../types'; // Corrected path
+import { DecorationType } from '@/types'; // Corrected path
 
 export interface ICampfireEntity extends IRenderableProp {
     subtype: DecorationType; // Use the enum

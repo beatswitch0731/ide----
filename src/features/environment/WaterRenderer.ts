@@ -5,7 +5,7 @@
  * 特性: 动态波浪、焦散、闪光、月光反射
  */
 
-import { WeatherType } from '../../../types';
+import { WeatherType } from '@/types';
 
 /**
  * 渲染高保真水面效果

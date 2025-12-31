@@ -1,6 +1,6 @@
-import { Entity, GameState, InteractionType, BuffType } from '../../../types';
+import { Entity, GameState, InteractionType, BuffType } from '@/types';
 import { isCampfire, ICampfireEntity } from '../props/CampfireRenderer';
-import { spawnEnemy } from '../../../systems/enemySystem'; // We'll use this or a custom spawner
+import { spawnEnemy } from '@/systems/enemySystem'; // We'll use this or a custom spawner
 
 export class CampManager {
     static isEventActive = false; // Global flag to block other spawns

@@ -1,5 +1,5 @@
 
-import { Entity } from '../../../types';
+import { Entity } from '@/types';
 
 // Helper for drawing rectangles
 const r = (ctx: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number) => {

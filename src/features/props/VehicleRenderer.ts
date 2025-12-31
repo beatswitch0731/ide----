@@ -7,7 +7,7 @@
  * 从 renderSystem.ts 迁移
  */
 
-import { Entity } from '../../../types';
+import { Entity } from '@/types';
 
 // 辅助函数：绘制矩形
 const r = (ctx: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number) => {
