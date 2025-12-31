@@ -1,7 +1,13 @@
 import { CombatContext } from '../CombatTypes';
+<<<<<<< HEAD
 import { CharacterClass, PropType } from '@/types';
 import { CLASS_STATS } from '@/constants';
 import NewAudioManager from '@/services/AudioManager';
+=======
+import { CharacterClass, PropType } from '../../../../types';
+import { CLASS_STATS } from '../../../../constants';
+import NewAudioManager from '../../../../services/AudioManager';
+>>>>>>> 0b8d8612f05ad35289c7ad8a96588f438ce08b2b
 import { spawnParticle } from './CombatUtils';
 import { handleWindEndures } from './StatusManager';
 
