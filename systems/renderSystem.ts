@@ -19,40 +19,39 @@
 
 // Force Recompile 1
 // ... existing imports ...
-import { TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, SPRITE_PALETTES, MAP_WIDTH, MAP_HEIGHT, IAIDO_CHARGE_FRAMES } from '../constants';
-import { Entity, TileType, WeatherType, FloatingText, Decoration, DecorationType, MapType, CharacterClass, ShrineType, BossType, PropType, Vector2, TreeType, BossTriggerState } from '../types';
-import { drawElderSprite, drawBlacksmithSprite, drawMerchantSprite, drawGuardSprite, drawDrunkardSprite, drawHealerSprite, drawAssassinSprite, drawScoutEnemySprite, drawCultPriestSprite, drawSwordSaintSprite } from '../src/features/npcs/NpcRenderer';
-import { drawDevilBoy, drawTridentProjectile, drawShriekWave } from '../src/features/bosses/devil-boy/render';
-import { drawRottingShogun, drawShogunSlash, drawGhostSpirit } from '../src/features/bosses/rotting-shogun/render';
-import { drawBuilding, drawStoneFloor } from '../src/features/props/BuildingRenderer';
-import { drawDock } from '../src/features/props/DockRenderer';
-import { drawProp } from '../src/features/props/PropRenderer';
-import { drawTileDetail } from '../src/features/environment/TileRenderer';
-import { drawAtmosphericLight, drawInkDomain, drawScreenShatter, drawDeathLine, drawVoidPresence, drawVoidDash } from '../src/features/environment/AtmosphereRenderer';
+import { TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, SPRITE_PALETTES, MAP_WIDTH, MAP_HEIGHT, IAIDO_CHARGE_FRAMES } from '@/constants';
+import { Entity, TileType, WeatherType, FloatingText, Decoration, DecorationType, MapType, CharacterClass, ShrineType, BossType, PropType, Vector2, TreeType, BossTriggerState } from '@/types';
+import { drawElderSprite, drawBlacksmithSprite, drawMerchantSprite, drawGuardSprite, drawDrunkardSprite, drawHealerSprite, drawAssassinSprite, drawScoutEnemySprite, drawCultPriestSprite, drawSwordSaintSprite } from '@/src/features/npcs/NpcRenderer';
+import { drawDevilBoy, drawTridentProjectile, drawShriekWave } from '@/src/features/bosses/devil-boy/render';
+import { drawRottingShogun, drawShogunSlash, drawGhostSpirit } from '@/src/features/bosses/rotting-shogun/render';
+import { drawBuilding, drawStoneFloor } from '@/src/features/props/BuildingRenderer';
+import { drawDock } from '@/src/features/props/DockRenderer';
+import { drawProp } from '@/src/features/props/PropRenderer';
+import { drawTileDetail } from '@/src/features/environment/TileRenderer';
+import { drawAtmosphericLight, drawInkDomain, drawScreenShatter, drawDeathLine, drawVoidPresence, drawVoidDash } from '@/src/features/environment/AtmosphereRenderer';
 
 // [NEW] 从新模块导入已迁移的函数（用于内部调用）
-import { drawBossAltar as _drawBossAltar, drawLevelAltar as _drawLevelAltar, renderReceptionAltar as _renderReceptionAltar, renderAscensionAltar as _renderAscensionAltar } from '../src/features/props/AltarRenderer';
-export { renderReceptionAltar, renderAscensionAltar } from '../src/features/props/AltarRenderer';
+import { drawBossAltar as _drawBossAltar, drawLevelAltar as _drawLevelAltar, renderReceptionAltar as _renderReceptionAltar, renderAscensionAltar as _renderAscensionAltar } from '@/src/features/props/AltarRenderer';
+export { renderReceptionAltar, renderAscensionAltar } from '@/src/features/props/AltarRenderer';
 
-import { drawCampfire as _drawCampfire } from '../src/features/props/CampfireRenderer';
-import { drawMountain as _drawMountain, drawCliff as _drawCliff } from '../src/features/environment/MountainRenderer';
-import { drawHanLiSprite as _drawHanLiSprite } from '../src/features/player/PlayerRenderer';
-import { drawGunnerSprite as _drawGunnerSprite } from '../src/features/player/GunnerRenderer';
-import { getCachedTree as _getCachedTree, renderDeadTree as _renderDeadTree, renderIceCrystal as _renderIceCrystal, renderAssetTree as _renderAssetTree } from '../src/features/environment/TreeRenderer';
-import { drawFiveElementsSpirit as _drawFiveElementsSpirit } from '../src/features/effects/SpiritRenderer';
-import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderCorruptedHeart } from '../src/features/environment/DecorRenderer';
-import { renderBoatSprite as _renderBoatSprite } from '../src/features/props/VehicleRenderer';
-import { drawShrine as _drawShrine } from '../src/features/props/ShrineRenderer';
-import { drawTornado as _drawTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '../src/features/effects/WeatherEffectRenderer';
-import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon } from '../src/features/characters/swordsman/SwordsmanSkillRenderer';
-import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '../src/features/effects/AuraEffectRenderer';
-import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawNebulaField as _drawNebulaField, drawMeteorImpact as _drawMeteorImpact } from '../src/features/effects/ProjectileEffectRenderer';
-import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb } from '../src/features/effects/ToxicEffectRenderer';
-import { drawDetailedBullet as _drawDetailedBullet, drawMuzzleFlash as _drawMuzzleFlash, drawHighNoonTarget as _drawHighNoonTarget, drawHighNoonImpact as _drawHighNoonImpact, drawTNTBarrel as _drawTNTBarrel, drawElectroBlast as _drawElectroBlast, drawTeslaDetonation as _drawTeslaDetonation, drawElectroLasso as _drawElectroLasso } from '../src/features/characters/gunner/GunnerSkillRenderer';
-export { renderNewEnemy } from '../src/features/enemies/EnemyRenderer'; // New Enemy Renderer Export
-import { renderLightningStrike, renderMushroomSpore } from '../src/features/projectiles/ProjectilesRenderer';
-import { drawXuanmenSprite as _drawXuanmenSprite } from '../src/features/characters/mage/MageRenderer';
-
+import { drawCampfire as _drawCampfire } from '@/src/features/props/CampfireRenderer';
+import { drawMountain as _drawMountain, drawCliff as _drawCliff } from '@/src/features/environment/MountainRenderer';
+import { drawHanLiSprite as _drawHanLiSprite } from '@/src/features/player/PlayerRenderer';
+import { drawGunnerSprite as _drawGunnerSprite } from '@/src/features/player/GunnerRenderer';
+import { getCachedTree as _getCachedTree, renderDeadTree as _renderDeadTree, renderIceCrystal as _renderIceCrystal, renderAssetTree as _renderAssetTree } from '@/src/features/environment/TreeRenderer';
+import { drawFiveElementsSpirit as _drawFiveElementsSpirit } from '@/src/features/effects/SpiritRenderer';
+import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderCorruptedHeart } from '@/src/features/environment/DecorRenderer';
+import { renderBoatSprite as _renderBoatSprite } from '@/src/features/props/VehicleRenderer';
+import { drawShrine as _drawShrine } from '@/src/features/props/ShrineRenderer';
+import { drawTornado as _drawTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '@/src/features/effects/WeatherEffectRenderer';
+import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
+import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
+import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawNebulaField as _drawNebulaField, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
+import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb } from '@/src/features/effects/ToxicEffectRenderer';
+import { drawDetailedBullet as _drawDetailedBullet, drawMuzzleFlash as _drawMuzzleFlash, drawHighNoonTarget as _drawHighNoonTarget, drawHighNoonImpact as _drawHighNoonImpact, drawTNTBarrel as _drawTNTBarrel, drawElectroBlast as _drawElectroBlast, drawTeslaDetonation as _drawTeslaDetonation, drawElectroLasso as _drawElectroLasso } from '@/src/features/characters/gunner/GunnerSkillRenderer';
+export { renderNewEnemy } from '@/src/features/enemies/EnemyRenderer'; // New Enemy Renderer Export
+import { renderLightningStrike, renderMushroomSpore } from '@/src/features/projectiles/ProjectilesRenderer';
+import { drawXuanmenSprite as _drawXuanmenSprite } from '@/src/features/characters/mage/MageRenderer';
 
 // Helper for drawing rectangles
 const r = (ctx: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number) => {
