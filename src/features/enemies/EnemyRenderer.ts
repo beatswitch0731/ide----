@@ -1,6 +1,7 @@
 
 import { IRenderContext } from '../../core';
 import { MistStalkerElite } from './visuals/MistStalkerElite';
+import { DummyRenderer } from '../debug/DummyRenderer';
 
 export interface IEnemyEntity {
     id: string;
@@ -450,5 +451,7 @@ export const renderNewEnemy = (ctx: CanvasRenderingContext2D, enemy: IEnemyEntit
     } else if (enemy.enemyType === 'CHASER') {
         // Default Green Slime for Chasers
         renderSlime(ctx, enemy as any, Date.now(), false);
+    } else if (enemy.enemyType === 'DUMMY') {
+        DummyRenderer.draw(ctx, enemy as any, Date.now());
     }
 };

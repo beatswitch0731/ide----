@@ -1,4 +1,22 @@
-﻿
+﻿/**
+ * =====================================================================
+ * 🚨 LEGACY DISPATCHER - DO NOT ADD NEW LOGIC HERE 🚨
+ * =====================================================================
+ * 
+ * This file is a DISPATCHER that re-exports rendering functions from
+ * domain-specific modules in `src/features/`.
+ * 
+ * @agent-instruction: 
+ *   - DO NOT add new rendering logic inline.
+ *   - Create new renderers in `src/features/<domain>/Renderer.ts`.
+ *   - Only add import + re-export statements here.
+ * 
+ * @see src/features/bosses/ for boss rendering
+ * @see src/features/environment/ for world rendering
+ * @see src/features/effects/ for VFX rendering
+ * =====================================================================
+ */
+
 // Force Recompile 1
 // ... existing imports ...
 import { TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, SPRITE_PALETTES, MAP_WIDTH, MAP_HEIGHT, IAIDO_CHARGE_FRAMES } from '../constants';

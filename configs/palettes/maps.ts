@@ -168,5 +168,53 @@ export const MAP_PALETTES: Record<MapType, Record<WeatherType, any>> = {
             TREE_DARK: '#475569', TREE_LIGHT: '#bae6fd', TREE_TRUNK: '#64748b',
             TINT: 'rgba(240, 249, 255, 0.3)'
         }
+    },
+    [MapType.TRAINING_GRID]: {
+        [WeatherType.SUNNY]: {
+            BG: '#0f172a', GRASS_VARIANTS: ['#1e293b'], GRASS: '#1e293b', GRASS_LIGHT: '#334155', GRASS_SHADOW: '#0f172a',
+            DIRT: '#1e293b', DIRT_LIGHT: '#334155', DIRT_SPEC: '#0f172a', PEBBLE: '#020617',
+            LEAF_VARIANTS: ['#22d3ee'], FLOWER_VARIANTS: ['#06b6d4'],
+            WATER: '#0891b2', WATER_LIGHT: '#22d3ee', WATER_DEEP: '#0e7490', WATER_SHORE: '#67e8f9', WATER_FOAM: 'rgba(34, 211, 238, 0.3)',
+            MOUNTAIN: '#0f172a', MOUNTAIN_SHADOW: '#020617', MOUNTAIN_LIGHT: '#1e293b', MOUNTAIN_HIGHLIGHT: '#06b6d4', MOUNTAIN_SIDE: '#0f172a', MOUNTAIN_TOP: '#22d3ee',
+            TREE_DARK: '#020617', TREE_LIGHT: '#22d3ee', TREE_TRUNK: '#0f172a',
+            TINT: 'rgba(6, 182, 212, 0.05)'
+        },
+        [WeatherType.RAIN]: {
+            BG: '#0f172a', GRASS_VARIANTS: ['#1e293b'], GRASS: '#1e293b', GRASS_LIGHT: '#334155', GRASS_SHADOW: '#0f172a',
+            DIRT: '#1e293b', DIRT_LIGHT: '#334155', DIRT_SPEC: '#0f172a', PEBBLE: '#020617',
+            LEAF_VARIANTS: ['#22d3ee'], FLOWER_VARIANTS: ['#06b6d4'],
+            WATER: '#0891b2', WATER_LIGHT: '#22d3ee', WATER_DEEP: '#0e7490', WATER_SHORE: '#67e8f9', WATER_FOAM: 'rgba(34, 211, 238, 0.3)',
+            MOUNTAIN: '#0f172a', MOUNTAIN_SHADOW: '#020617', MOUNTAIN_LIGHT: '#1e293b', MOUNTAIN_HIGHLIGHT: '#06b6d4', MOUNTAIN_SIDE: '#0f172a', MOUNTAIN_TOP: '#22d3ee',
+            TREE_DARK: '#020617', TREE_LIGHT: '#22d3ee', TREE_TRUNK: '#0f172a',
+            TINT: 'rgba(6, 182, 212, 0.05)'
+        },
+        [WeatherType.NEON_NIGHT]: {
+            BG: '#0f172a', GRASS_VARIANTS: ['#1e293b'], GRASS: '#1e293b', GRASS_LIGHT: '#334155', GRASS_SHADOW: '#0f172a',
+            DIRT: '#1e293b', DIRT_LIGHT: '#334155', DIRT_SPEC: '#0f172a', PEBBLE: '#020617',
+            LEAF_VARIANTS: ['#22d3ee'], FLOWER_VARIANTS: ['#06b6d4'],
+            WATER: '#0891b2', WATER_LIGHT: '#22d3ee', WATER_DEEP: '#0e7490', WATER_SHORE: '#67e8f9', WATER_FOAM: 'rgba(34, 211, 238, 0.3)',
+            MOUNTAIN: '#0f172a', MOUNTAIN_SHADOW: '#020617', MOUNTAIN_LIGHT: '#1e293b', MOUNTAIN_HIGHLIGHT: '#06b6d4', MOUNTAIN_SIDE: '#0f172a', MOUNTAIN_TOP: '#22d3ee',
+            TREE_DARK: '#020617', TREE_LIGHT: '#22d3ee', TREE_TRUNK: '#0f172a',
+            TINT: 'rgba(6, 182, 212, 0.05)'
+        },
+        [WeatherType.BLOOD_MOON]: {
+            BG: '#0f172a', GRASS_VARIANTS: ['#1e293b'], GRASS: '#1e293b', GRASS_LIGHT: '#334155', GRASS_SHADOW: '#0f172a',
+            DIRT: '#1e293b', DIRT_LIGHT: '#334155', DIRT_SPEC: '#0f172a', PEBBLE: '#020617',
+            LEAF_VARIANTS: ['#22d3ee'], FLOWER_VARIANTS: ['#06b6d4'],
+            WATER: '#0891b2', WATER_LIGHT: '#22d3ee', WATER_DEEP: '#0e7490', WATER_SHORE: '#67e8f9', WATER_FOAM: 'rgba(34, 211, 238, 0.3)',
+            MOUNTAIN: '#0f172a', MOUNTAIN_SHADOW: '#020617', MOUNTAIN_LIGHT: '#1e293b', MOUNTAIN_HIGHLIGHT: '#06b6d4', MOUNTAIN_SIDE: '#0f172a', MOUNTAIN_TOP: '#22d3ee',
+            TREE_DARK: '#020617', TREE_LIGHT: '#22d3ee', TREE_TRUNK: '#0f172a',
+            TINT: 'rgba(6, 182, 212, 0.05)'
+        },
+        [WeatherType.FOG]: {
+            BG: '#0f172a', GRASS_VARIANTS: ['#1e293b'], GRASS: '#1e293b', GRASS_LIGHT: '#334155', GRASS_SHADOW: '#0f172a',
+            DIRT: '#1e293b', DIRT_LIGHT: '#334155', DIRT_SPEC: '#0f172a', PEBBLE: '#020617',
+            LEAF_VARIANTS: ['#22d3ee'], FLOWER_VARIANTS: ['#06b6d4'],
+            WATER: '#0891b2', WATER_LIGHT: '#22d3ee', WATER_DEEP: '#0e7490', WATER_SHORE: '#67e8f9', WATER_FOAM: 'rgba(34, 211, 238, 0.3)',
+            MOUNTAIN: '#0f172a', MOUNTAIN_SHADOW: '#020617', MOUNTAIN_LIGHT: '#1e293b', MOUNTAIN_HIGHLIGHT: '#06b6d4', MOUNTAIN_SIDE: '#0f172a', MOUNTAIN_TOP: '#22d3ee',
+            TREE_DARK: '#020617', TREE_LIGHT: '#22d3ee', TREE_TRUNK: '#0f172a',
+            TINT: 'rgba(6, 182, 212, 0.05)'
+        }
     }
+
 };

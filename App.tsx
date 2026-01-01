@@ -3,6 +3,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import GameCanvas from './components/GameCanvas';
 import MainMenu from './components/MainMenu';
 import StoryMode from './components/StoryMode';
+// import ModelViewer from './src/features/debug/ModelViewer'; // [DELETED] Replaced by GameCanvas Sandbox
 import { useAssetLoader } from './hooks/useAssetLoader';
 import { CharacterClass, GameState, WeatherType, MapType, GameMode } from './types';
 import { generateMissionBriefing } from './services/geminiService';
@@ -82,6 +83,9 @@ const App: React.FC = () => {
             const briefing = await generateMissionBriefing(charClass, seed);
             setLore(briefing);
             setTimeout(() => setPhase(AppPhase.GAME), 4000);
+        } else if (mode === GameMode.TRAINING) {
+            // Skip loading for training
+            setPhase(AppPhase.GAME);
         } else {
             setLore("正在推演天机...\n连接江湖脉络...\n\n[江 湖 绘 卷 展 开 中]");
             setTimeout(() => setPhase(AppPhase.GAME), 2500);
@@ -240,7 +244,7 @@ const App: React.FC = () => {
 
             {phase === AppPhase.GAME && (
                 <>
-                    {gameMode === GameMode.ROGUE || gameMode === GameMode.ENDLESS || gameMode === GameMode.TIMED ? (
+                    {gameMode === GameMode.ROGUE || gameMode === GameMode.ENDLESS || gameMode === GameMode.TIMED || gameMode === GameMode.TRAINING ? (
                         <GameCanvas
                             characterClass={selectedClass}
                             weather={currentWeather}
@@ -258,6 +262,7 @@ const App: React.FC = () => {
                             onSetBgmSource={setBgmSource}
                             assets={assets}
                             gameMode={gameMode}
+                            onClassChange={(cls) => setSelectedClass(cls)}
                         />
                     ) : (
                         <StoryMode

@@ -18,31 +18,30 @@ const CENTER_X = 2016;
 const CENTER_Y = 2016;
 
 // Preload Dragon Platform BG immediately on module load
-const DRAGON_BG_URL = '/assets/天龙台/unnamed_upscayl_5x_upscayl-standard-4x.png';
+const DRAGON_BG_URL = '/assets/dragon_platform/bg.png';
 
-const performLoad = async (url: string) => {
+const performLoad = (url: string) => {
     if (currentBgUrl === url && cachedDragonBg) return;
     if (bgLoadAttempted && currentBgUrl === url) return;
 
     bgLoadAttempted = true;
     currentBgUrl = url;
 
-    try {
-        const response = await fetch(url);
-        const blob = await response.blob();
-        // createImageBitmap is much more efficient for Canvas rendering as it prepares the texture on GPU
-        // preventing main thread jank during large image decoding (15MB!)
-        const bitmap = await createImageBitmap(blob);
-        cachedDragonBg = bitmap;
-        // console.log('[RenderSystem] Dragon Platform BG Loaded (Bitmap):', url);
-    } catch (e) {
-        console.error('[RenderSystem] Failed to load Dragon BG (Bitmap):', e);
-        // Fallback to standard image if fetch/bitmap fails
-        const img = new Image();
-        img.decoding = 'async'; // Explicitly request async decoding
-        img.src = url;
-        img.onload = () => { cachedDragonBg = img; };
-    }
+    // Use standard Image() loading - more robust for large files (15MB+)
+    // fetch + createImageBitmap fails with ERR_FAILED on very large images
+    const img = new Image();
+    img.decoding = 'async';
+    img.crossOrigin = 'anonymous'; // Needed if served from CDN
+    img.src = url;
+
+    img.onload = () => {
+        cachedDragonBg = img;
+        console.log('[RenderSystem] Dragon Platform BG Loaded:', url);
+    };
+
+    img.onerror = (err) => {
+        console.error('[RenderSystem] Dragon BG load failed:', err, url);
+    };
 };
 
 if (typeof window !== 'undefined' && !cachedDragonBg && !bgLoadAttempted) {

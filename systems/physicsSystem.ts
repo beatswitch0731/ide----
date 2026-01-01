@@ -201,7 +201,8 @@ export const updatePlayerMovement = (
 
         // Edge check allowed if on boat (to trigger map transition)
         // If NOT on boat, strictly bound to map
-        if (!player.onBoat) {
+        // [FIX] Training Grid has no bounds
+        if (!player.onBoat && currentMapType !== MapType.TRAINING_GRID) {
             if (tileX < 0 || tileX >= MAP_WIDTH || tileY < 0 || tileY >= MAP_HEIGHT) collides = true;
         }
 
@@ -216,8 +217,9 @@ export const updatePlayerMovement = (
             } else {
                 // --- ROGUE MODE TILE COLLISION ---
                 // [FLYING MODE] Bypass terrain collision on combat maps
-                if (player.flyingMode && isFlyingModeEffective(currentMapType)) {
-                    // No collision checks - fly over everything
+                // [TRAINING GRID] Infinite movement
+                if ((player.flyingMode && isFlyingModeEffective(currentMapType)) || currentMapType === MapType.TRAINING_GRID) {
+                    // No collision checks - fly over everything / infinite grid
                 } else {
                     const tile = map[tileY]?.[tileX];
 

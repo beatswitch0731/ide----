@@ -23,7 +23,7 @@ export const drawDevilBoy = (ctx: CanvasRenderingContext2D, entity: Entity, time
     const scale = 3.8;
     ctx.scale(scale, scale);
 
-    const mods = entity.modifiers as any;
+    const mods = (entity.modifiers || {}) as any;
     const isPhase2 = entity.isPhase2;
     const hover = Math.sin(time * 0.005) * (isPhase2 ? 10 : 4);
     ctx.translate(0, hover - 25);

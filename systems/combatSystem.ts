@@ -21,6 +21,7 @@ export interface CombatContext {
     lastShotTime: number;
     setLastShotTime: (t: number) => void;
     zoom?: number;
+    noCooldown?: boolean; // [NEW] Support for Sandbox Mode
 }
 
 // [NEW] Centralized Damage Multiplier Calculation
@@ -295,7 +296,7 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
 
     const now = Date.now();
     const readyAt = player.cooldowns?.[skill.id] || 0;
-    if (now < readyAt) return;
+    if (now < readyAt && !ctx.noCooldown) return; // [SANDBOX] Check No Cooldown
 
     if (characterClass === CharacterClass.SAMURAI && slotIndex === 1) {
         const activeSwords = projectiles.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.element).length;
@@ -924,7 +925,8 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
 
     if (player.buffs?.['rapidfire'] && player.buffs['rapidfire'] > now) rate /= 2.5;
 
-    if (now - lastShotTime < rate) return;
+    // [SANDBOX] Bypass fire rate limit if noCooldown is active
+    if (now - lastShotTime < rate && !ctx.noCooldown) return;
 
     if (characterClass === CharacterClass.SAMURAI) {
         if (now - lastShotTime > 1200) {

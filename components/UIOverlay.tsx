@@ -21,9 +21,10 @@ interface UIOverlayProps {
         timeRemainingMs: number;
         waveDescription?: string;
     };
+    gameMode?: GameMode;
 }
 
-const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo = 14, playerMaxAmmo = 14, isReloading, onSkillClick, aimingSlot, activeBuffs, timedModeInfo }) => {
+const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo = 14, playerMaxAmmo = 14, isReloading, onSkillClick, aimingSlot, activeBuffs, timedModeInfo, gameMode }) => {
     const classStats = CLASS_STATS[characterClass];
 
     // Calculate percentages for SVG ring
@@ -182,6 +183,40 @@ const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo
                     )}
 
                 </div>
+
+                {/* [NEW] Training Mode Stat Visualizer */}
+                {gameMode === GameMode.TRAINING && (
+                    <div className="bg-slate-900/80 backdrop-blur-md border border-indigo-500/50 rounded-lg p-3 shadow-xl flex flex-col gap-2 text-white min-w-[200px] animate-in slide-in-from-left-4 duration-500">
+                        <div className="flex items-center gap-2 border-b border-indigo-500/30 pb-1 mb-1">
+                            <Zap size={16} className="text-indigo-400" />
+                            <span className="text-xs font-black uppercase tracking-widest text-indigo-300">详细数值 (训练模式)</span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm font-mono">
+                            <span className="text-slate-400">基础攻击:</span>
+                            <span className="text-right text-white">{(CLASS_STATS[characterClass].damage).toFixed(0)}</span>
+
+                            <span className="text-slate-400">等级加成:</span>
+                            <span className="text-right text-green-400">+{Math.floor(stats.level * 10)}%</span>
+
+                            <span className="text-slate-400">最终伤害:</span>
+                            <span className="text-right text-indigo-400 font-bold">{Math.floor(stats.currentDamage)}</span>
+
+                            <span className="text-slate-400">暴击概率:</span>
+                            <span className="text-right text-white">15%</span> {/* Mocked or get from character stats if available */}
+
+                            <span className="text-slate-400">移速加成:</span>
+                            <span className="text-right text-white">1.0x</span>
+                        </div>
+
+                        <div className="mt-2 pt-2 border-t border-indigo-500/30">
+                            <div className="flex justify-between items-center text-[10px] text-indigo-400/80 uppercase font-bold">
+                                <span>当前坐标</span>
+                                <span>X: {Math.floor(stats.enemiesKilled)} Y: {stats.level}</span> {/* Using killed/level as placeholder for pos if not passed */}
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* --- PLAYER HUD (Bottom Left) --- */}

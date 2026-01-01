@@ -130,6 +130,16 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                   </div>
                 </div>
 
+                <div className="group relative cursor-pointer" onClick={() => onSelectClass(activeClass, GameMode.TRAINING)}>
+                  <div className="w-24 h-24 border-4 border-[#b91c1c] rounded-full flex items-center justify-center transform -rotate-3 transition-transform duration-300 group-hover:rotate-0 group-hover:scale-110 bg-[#f2f0e6]">
+                    <div className="absolute inset-1 border border-[#b91c1c] rounded-full opacity-50"></div>
+                    <span className="text-5xl font-black text-[#b91c1c]" style={{ fontFamily: '"Noto Serif SC", serif' }}>练</span>
+                  </div>
+                  <div className="absolute -right-12 top-8 writing-vertical-rl text-[#b91c1c] text-xs font-bold tracking-widest opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    训练模式
+                  </div>
+                </div>
+
                 <div className="mt-8 text-right text-xs text-slate-400 writing-vertical-rl h-24 tracking-widest opacity-60">
                   请选取印章以开始
                 </div>

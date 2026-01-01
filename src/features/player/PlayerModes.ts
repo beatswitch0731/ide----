@@ -19,7 +19,7 @@ export const FLYING_MODE_CONFIG = {
      * Maps where Flying Mode is effective.
      * Does NOT apply to Dragon Platform (tutorial/hub area).
      */
-    effectiveMaps: ['GRASSLAND', 'ICE_WORLD', 'EAST_SEA'] as const,
+    effectiveMaps: ['GRASSLAND', 'ICE_WORLD', 'EAST_SEA', 'TRAINING'] as const,
 };
 
 /**

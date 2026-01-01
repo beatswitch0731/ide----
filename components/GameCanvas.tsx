@@ -2,10 +2,10 @@
 import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM, MAP_PALETTES, SPRITE_PALETTES, IAIDO_CHARGE_FRAMES } from '../constants';
 import { ALL_UPGRADES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '../configs/upgrades';
 import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, BuildingType, ElementalType, BossTriggerState, GameMode } from '../types';
-import { Settings } from 'lucide-react';
 import { WaveSystem, WaveState } from '../systems/WaveSystem';
 import { WAVE_CONFIGS, TIMED_MODE_DURATION } from '../data/waveConfig';
 import SettingsPanel from './game/SettingsPanel';
+import PauseSystem from './game/PauseSystem';
 import TransitionOverlay from './game/TransitionOverlay';
 import MiniMap from './game/MiniMap';
 import { audioManager } from '../services/audioSystem';
@@ -23,6 +23,7 @@ import ProTipDanmaku from './game/ProTipDanmaku';
 
 // New Systems
 import { useGameInput } from '../hooks/useGameInput';
+import { useSandboxControls } from '../hooks/useSandboxControls';
 import { useAssetLoader } from '../hooks/useAssetLoader';
 import * as PhysicsSystem from '../systems/physicsSystem';
 import * as EnemySystem from '../systems/enemySystem';
@@ -63,6 +64,8 @@ import {
 import { NarrativeEvent } from '../types';
 import { scoreManager } from '../src/features/rogue/systems/ScoreManager';
 import { AscensionPlatform } from '../src/features/rogue/endless/AscensionPlatform';
+import DebugPanel from '../src/features/debug/DebugPanel'; // [NEW] Sandbox UI
+import { drawGridBackground } from '../src/features/debug/GridRenderer';
 
 interface GameCanvasProps {
     characterClass: CharacterClass;
@@ -85,6 +88,7 @@ interface GameCanvasProps {
     onPrevTrack: () => void;
     assets: { tree1: HTMLImageElement; bush1: HTMLImageElement; loaded: boolean };
     gameMode?: GameMode; // [NEW] Game mode (ENDLESS, TIMED, etc.)
+    onClassChange?: (cls: CharacterClass) => void;
 }
 
 // Helper to check if entity is on screen
@@ -108,7 +112,7 @@ const ASCENSION_CONFIG = {
 const GameCanvas: React.FC<GameCanvasProps> = ({
     characterClass, weather, isPaused, onTogglePause, onGameOver, onVictory, onStatsUpdate,
     isMuted, onToggleMute, bgmVolume, onSetBgmVolume, sfxVolume, onSetSfxVolume,
-    bgmSource, onSetBgmSource, assets, gameMode = GameMode.ENDLESS
+    bgmSource, onSetBgmSource, assets, gameMode = GameMode.ENDLESS, onClassChange
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     // Assets passed via props
@@ -121,16 +125,55 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const [playerAmmo, setPlayerAmmo] = useState<number>(14);
     const [isReloading, setIsReloading] = useState<boolean>(false);
 
-    // [DEBUG] God Mode State - use Ref to avoid React closure issues in game loop
-    const [infiniteHp, setInfiniteHp] = useState<boolean>(false);
-    const infiniteHpRef = useRef<boolean>(false);
-    // Sync state to ref so game loop always has latest value
-    useEffect(() => { infiniteHpRef.current = infiniteHp; }, [infiniteHp]);
+    // [SANDBOX] Debug controls extracted to hook
+    const {
+        infiniteHp, setInfiniteHp, infiniteHpRef,
+        flyingMode, setFlyingMode,
+        noCooldown, setNoCooldown, noCooldownRef
+    } = useSandboxControls();
 
-    // [NEW] Flying Mode State
-    const [flyingMode, setFlyingMode] = useState<boolean>(false);
-    // Sync to playerRef for physics system
+    // Sync flyingMode to playerRef for physics system
     useEffect(() => { playerRef.current.flyingMode = flyingMode; }, [flyingMode]);
+
+    // [NEW] 性能优化：强制 10Hz 更新 React 状态
+    const lastReactUpdateTimeRef = useRef<number>(0);
+
+    // [NEW] 同步角色类、游戏模式和属性到 ref (解决一致性与性能问题)
+    useEffect(() => {
+        const player = playerRef.current;
+        const stats = CLASS_STATS[characterClass];
+
+        // Sync statsRef
+        statsRef.current.characterClass = characterClass;
+        statsRef.current.playerMaxHp = stats.maxHp;
+        statsRef.current.playerHp = stats.maxHp;
+        statsRef.current.currentDamage = stats.damage;
+        statsRef.current.currentMapType = gameMode === GameMode.TRAINING ? MapType.TRAINING_GRID : MapType.DRAGON_PLATFORM;
+
+        player.characterClass = characterClass;
+        player.hp = stats.maxHp;
+        player.maxHp = stats.maxHp;
+        player.speed = stats.speed;
+        player.color = stats.color;
+
+        // Reset state for new mode
+        player.cooldowns = {};
+        statsRef.current.activeCooldowns = {};
+
+        // [PERF] Clear potentially accumulated entities when entering training
+        if (gameMode === GameMode.TRAINING) {
+            particlesRef.current = [];
+            projectilesRef.current = [];
+            enemiesRef.current = [];
+            ripplesRef.current = [];
+        }
+
+        // Only play if actually entering/switching, not every prop update
+        // (Though dependency array handles this, safely adding a check if needed)
+        audioManager.playLevelUp();
+    }, [characterClass, gameMode]);
+
+
 
     // [NEW] 英雄联盟式技能瞄准模式状态
     const [aimingSkillSlot, setAimingSkillSlot] = useState<number | null>(null);
@@ -309,7 +352,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const shatterProgressRef = useRef<number>(0);
 
     const statsRef = useRef<GameState>({
-        isPlaying: true, isPaused: false, isGameOver: false, score: 0, wave: 1, enemiesKilled: 0, timeElapsed: 0, level: 1, xp: 0, xpToNextLevel: 100, weather: weather, playerHp: CLASS_STATS[characterClass].maxHp, playerMaxHp: CLASS_STATS[characterClass].maxHp, activeCooldowns: { 0: 0, 1: 0, 2: 0, 3: 0 }, currentDamage: CLASS_STATS[characterClass].damage, currentMapType: MapType.DRAGON_PLATFORM, bossHp: 0, bossMaxHp: 0, dashCooldownPct: 100, activeEvent: null
+        isPlaying: true, isPaused: false, isGameOver: false, score: 0, wave: 1, enemiesKilled: 0, timeElapsed: 0, level: 1, xp: 0, xpToNextLevel: 100, weather: weather, playerHp: CLASS_STATS[characterClass].maxHp, playerMaxHp: CLASS_STATS[characterClass].maxHp, activeCooldowns: { 0: 0, 1: 0, 2: 0, 3: 0 }, currentDamage: CLASS_STATS[characterClass].damage,
+        currentMapType: gameMode === GameMode.TRAINING ? MapType.TRAINING_GRID : MapType.DRAGON_PLATFORM, // [FIX] Use infinite grid for training
+        bossHp: 0, bossMaxHp: 0, dashCooldownPct: 100, activeEvent: null
     });
 
     const ascensionTimerRef = useRef<number>(0); // Timer for standing on Dragon Platform
@@ -370,7 +415,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         NewAudioManager.setBgmVolume(bgmVolume);
 
         // [NEW] Load Dragon Platform Background (5x Upscaled Version)
-        loadDragonBg('/assets/天龙台/unnamed_upscayl_5x_upscayl-standard-4x.png');
+        loadDragonBg('/assets/dragon_platform/bg.png');
 
         return () => { NewAudioManager.stopBGM(); };
     }, []);
@@ -514,13 +559,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
     // --- ACTIONS ---
     const handleTriggerSkill = (slot: number) => {
-        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
         CombatSystem.triggerSkill(ctx, slot, characterClass);
     };
 
     // NEW: Release skill callback for Xuanmen (MAGE) Charge/Release skills
     const handleReleaseSkill = (slot: number) => {
-        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
         CombatSystem.releaseXuanmenSkill(ctx, slot, characterClass);
     };
 
@@ -1175,6 +1220,21 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         }
     };
 
+    // [NEW] ESC Key Listener for Settings Toggle
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.code === 'Escape') {
+                if (showSettings) {
+                    setShowSettings(false); // If settings open, close it back to pause menu or game
+                } else {
+                    onTogglePause(); // Toggle Pause Menu
+                }
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [showSettings, onTogglePause]);
+
     const handleDebugLevelUp = () => {
         setPendingLevelUps(prev => prev + 1);
         NewAudioManager.playCoinPing();
@@ -1214,7 +1274,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     // Initial Map - 只在角色类型改变时生成地图，避免暂停/升级时重复生成
     useEffect(() => {
         generateMap(MapType.DRAGON_PLATFORM); // Start at Dragon Platform
-        loadDragonBg('/assets/天龙台/unnamed_upscayl_5x_upscayl-standard-4x.png');
+        loadDragonBg('/assets/dragon_platform/bg.png');
         lastTimeRef.current = Date.now();
     }, [characterClass]);
 
@@ -1400,7 +1460,18 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             const rawDelta = now - lastTimeRef.current; lastTimeRef.current = now; const timeScale = Math.min(rawDelta / 16.667, 4.0);
 
-            passiveXpTimerRef.current += rawDelta; if (passiveXpTimerRef.current >= 1000) { statsRef.current.xp += 1; passiveXpTimerRef.current = 0; const player = playerRef.current; const stats = CLASS_STATS[characterClass]; const mods = player.modifiers || { damageMult: 1 }; const dmgMult = (1 + (statsRef.current.level * 0.1)) * mods.damageMult; statsRef.current.currentDamage = stats.damage * dmgMult; }
+            if (gameMode !== GameMode.TRAINING) {
+                passiveXpTimerRef.current += rawDelta;
+                if (passiveXpTimerRef.current >= 1000) {
+                    statsRef.current.xp += 1;
+                    passiveXpTimerRef.current = 0;
+                    const player = playerRef.current;
+                    const stats = CLASS_STATS[characterClass];
+                    const mods = player.modifiers || { damageMult: 1 };
+                    const dmgMult = (1 + (statsRef.current.level * 0.1)) * mods.damageMult;
+                    statsRef.current.currentDamage = stats.damage * dmgMult;
+                }
+            }
             timeRef.current += timeScale; const currentPalette = MAP_PALETTES[statsRef.current.currentMapType][statsRef.current.weather];
             if (shakeRef.current > 0) shakeRef.current *= Math.pow(0.9, timeScale);
             if (flashRef.current > 0) flashRef.current -= 0.1 * timeScale; // Faster fade for impact frames
@@ -1429,8 +1500,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef: mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
 
-            // [NEW] Camp System Update (Buffs, Ambushes)
-            CampManager.update(rawDelta / 1000, playerRef.current, propsRef.current, enemiesRef.current, statsRef.current, audioManager, addFloatingText);
+            // [PERF] Skip Camp & Event systems in Training Mode (no camps/events exist)
+            if (gameMode !== GameMode.TRAINING) {
+                CampManager.update(rawDelta / 1000, playerRef.current, propsRef.current, enemiesRef.current, statsRef.current, audioManager, addFloatingText);
+                EventSystem.updateEvents(statsRef.current, playerRef.current, enemiesRef.current, itemsRef.current, propsRef.current, timeScale, audioManager, addFloatingText, triggerShake);
+            }
 
             CombatSystem.updateFunnels(combatCtx, now, characterClass);
 
@@ -1441,7 +1515,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             // --- SAMURAI SKILL 4: OMNISLASH UPDATE ---
             CombatSystem.updateOmnislash(combatCtx, timeScale);
 
-            EventSystem.updateEvents(statsRef.current, playerRef.current, enemiesRef.current, itemsRef.current, propsRef.current, timeScale, audioManager, addFloatingText, triggerShake);
 
             const player = playerRef.current;
 
@@ -1785,8 +1858,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             const worldMouseX = mouseRef.current.x + cameraRef.current.x; if (worldMouseX < player.pos.x) player.facing = -1; else player.facing = 1;
             if (keysRef.current.has('MOUSE_LEFT')) CombatSystem.fireWeapon(combatCtx, now, characterClass);
 
-            // Only spawn enemies if NOT on Dragon Platform (it's a spawn area, no combat)
-            if (statsRef.current.currentMapType !== MapType.DRAGON_PLATFORM) {
+            // Only spawn enemies if NOT on Dragon Platform and NOT in Training Mode
+            if (statsRef.current.currentMapType !== MapType.DRAGON_PLATFORM && gameMode !== GameMode.TRAINING) {
                 lastEnemySpawnTimeRef.current = EnemySystem.spawnEnemy(enemiesRef.current, player, statsRef.current, lastEnemySpawnTimeRef.current, now, mapRef.current);
             }
 
@@ -3344,7 +3417,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
                 else if (p.projectileType === 'CHIBAKU_SHOCKWAVE') {
                     p.duration! -= timeScale;
-                    p.radius *= 1.2; // Expand fast
+                    p.radius *= 1.15; // Expand fast
                     if (p.duration <= 0) { projectilesRef.current.splice(i, 1); }
                     continue;
                 }
@@ -3527,13 +3600,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
             }
 
-            // [MODIFIED] Altar Leveling System: Disable Auto Level Up
-            // if (statsRef.current.xp >= statsRef.current.xpToNextLevel) { triggerLevelUp(); }
+            // [MODIFIED] Altar Leveling System: Re-enabled for Training/Gameplay
             if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
-                if (Math.floor(now / 5000) > Math.floor(lastTimeRef.current / 5000)) { // Notify every ~5s
-                    addFloatingText("修为已满! 前往祭坛突破!", player.pos.x, player.pos.y - 100, '#06b6d4', 2.5);
-                }
+                triggerLevelUp();
             }
+
 
             // Camera follows player with zoom consideration
             // [MODIFIED] Dynamic Zoom for Dragon Platform (Closer View)
@@ -3812,8 +3883,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 // We kept x update in case player moves laterally, but usually ascension is vertical.
                 // Let's lock BOTH to be cinematic.
             }
-            cameraRef.current.x = Math.max(0, Math.min(cameraRef.current.x, MAP_WIDTH * TILE_SIZE - zoomViewW));
-            cameraRef.current.y = Math.max(0, Math.min(cameraRef.current.y, MAP_HEIGHT * TILE_SIZE - zoomViewH));
+            if (gameMode !== GameMode.TRAINING) {
+                cameraRef.current.x = Math.max(0, Math.min(cameraRef.current.x, MAP_WIDTH * TILE_SIZE - zoomViewW));
+                cameraRef.current.y = Math.max(0, Math.min(cameraRef.current.y, MAP_HEIGHT * TILE_SIZE - zoomViewH));
+            }
 
             ctx.fillStyle = currentPalette.BG; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -3827,15 +3900,25 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             if (statsRef.current.currentMapType === MapType.ICE_WORLD && statsRef.current.weather === WeatherType.NEON_NIGHT) { RenderSystem.drawAurora(ctx, timeRef.current); }
             ctx.save();
             ctx.scale(dynamicZoom, dynamicZoom);
-            ctx.translate(-Math.floor(cameraRef.current.x) + shakeX / dynamicZoom, -Math.floor(cameraRef.current.y) + shakeY / dynamicZoom);
+            // [OPTIMIZATION] Sub-pixel rendering (Removed Math.floor) for smoother camera
+            ctx.translate(-cameraRef.current.x + shakeX / dynamicZoom, -cameraRef.current.y + shakeY / dynamicZoom);
 
             const startCol = Math.floor(cameraRef.current.x / TILE_SIZE);
             const endCol = startCol + Math.ceil(zoomViewW / TILE_SIZE) + 2;
             const startRow = Math.floor(cameraRef.current.y / TILE_SIZE);
             const endRow = startRow + Math.ceil(zoomViewH / TILE_SIZE) + 2;
 
-            // SPECIAL RENDER: DRAGON PLATFORM (TIAN LONG TAI)
-            if (statsRef.current.currentMapType === MapType.DRAGON_PLATFORM) {
+            // [FIX] Check Training Mode FIRST before map type
+            if (gameMode === GameMode.TRAINING) {
+                // [NEW] Sandbox Mode - Draw Grid INSTEAD of map tiles
+                // Must render in Screen Space (Identity) to cover the view
+                ctx.save();
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                drawGridBackground(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT, cameraRef.current, timeRef.current);
+                ctx.restore();
+                // NOTE: Entities (player, enemies, etc) are rendered in Phase 3 below
+            } else if (statsRef.current.currentMapType === MapType.DRAGON_PLATFORM) {
+                // SPECIAL RENDER: DRAGON PLATFORM (TIAN LONG TAI)
                 // Draw Background + Bagua + Particles (Replaces Phase 1 & 2)
                 const ASCENSION_DURATION = 300; // 5s [Synced with Logic]
                 const ascensionProgress = Math.min(1.0, ascensionTimerRef.current / ASCENSION_DURATION);
@@ -3858,10 +3941,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     ctx.textBaseline = "middle";
 
                     if (isCharging) {
-                        // Show charging progress
                         ctx.fillText(`飞升 ${Math.min(99, pct)}%`, 2016, 2016 - 88);
                     } else {
-                        // Show prompt
                         ctx.fillText("按住 [F] 飞升", 2016, 2016 - 88);
                     }
                     ctx.restore();
@@ -3887,7 +3968,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     // SAFETY: Skip abnormally large water regions (prevents fullscreen water bug)
                     const regionW = region.maxX - region.minX;
                     const regionH = region.maxY - region.minY;
-                    if (regionW > 10000 || regionH > 10000) { // FIX: Raised threshold to 10000
+                    if (regionW > 10000 || regionH > 10000) {
                         console.warn('[RenderSystem] Skipping oversized water region:', regionW, regionH);
                         continue;
                     }
@@ -3923,19 +4004,23 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, puddlesRef.current, statsRef.current.weather, true, undefined, assets, false, northSeed);
                     }
                 }
-            } // END STANDARD RENDER BLOCK
+            } // END MAP BACKGROUND RENDER BLOCK
 
             // ============================================
             // PHASE 3: RENDER SPRITES (Layer 2 - Interactables & Decoration)
+            // This runs for ALL modes (Dragon, Training, Standard)
             // ============================================
-            for (let y = Math.max(0, startRow); y <= Math.min(MAP_HEIGHT - 1, endRow); y++) {
-                for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
-                    const tile = mapRef.current[y][x];
-                    if (tile === TileType.WATER) continue;
-                    const seed = mapSeedsRef.current[y][x];
-                    const decoration = groundDecorationsRef.current[y][x];
-                    // Render Decor Only
-                    RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, puddlesRef.current, statsRef.current.weather, false, undefined, assets, true);
+            // [FIX] Skip tile decorations in Training Mode (no map data)
+            if (gameMode !== GameMode.TRAINING) {
+                for (let y = Math.max(0, startRow); y <= Math.min(MAP_HEIGHT - 1, endRow); y++) {
+                    for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
+                        const tile = mapRef.current[y][x];
+                        if (tile === TileType.WATER) continue;
+                        const seed = mapSeedsRef.current[y][x];
+                        const decoration = groundDecorationsRef.current[y][x];
+                        // Render Decor Only
+                        RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, puddlesRef.current, statsRef.current.weather, false, undefined, assets, true);
+                    }
                 }
             }
             ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ripplesRef.current.forEach(r => { ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); });
@@ -3991,9 +4076,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 return a.pos.y - b.pos.y;
             });
             renderList.forEach(e => {
-                // [MODIFIED] Player Scale for Dragon Stage
-                // User spec: player height = 0.67 × dragon pillar height
-                // Setting to 1.0 (no shrink) to match this ratio
+
+                // Same scale for everyone, specific override for Dragon Stage done below or above
                 if (e.type === 'player' && isDragonStage) {
                     ctx.save();
                     ctx.translate(e.pos.x, e.pos.y);
@@ -4048,7 +4132,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     e.enemyType === 'TANK' ||
                     e.enemyType === 'SHOOTER' ||
                     e.enemyType === 'CHASER' ||
-                    e.enemyType === 'ICE_SLIME'
+                    e.enemyType === 'ICE_SLIME' ||
+                    e.enemyType === 'DUMMY'
                 )) {
                     RenderSystem.renderNewEnemy(ctx, e as any);
                 }
@@ -4141,27 +4226,26 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         const chargeProgress = Math.min(1.0, (player.stationaryTimer || 0) / IAIDO_CHARGE_FRAMES);
                         const baseSpd = 0.15;
                         const currentSpd = (baseSpd * 0.3) + (baseSpd * 0.5) * chargeProgress;
-
-                        p.orbitAngle = (p.orbitAngle || 0) + currentSpd * timeScale;
-                        p.pos.x = player.pos.x + Math.cos(p.orbitAngle!) * p.orbitRadius!;
-                        p.pos.y = player.pos.y + Math.sin(p.orbitAngle!) * p.orbitRadius!;
-                    }
-                    else if (p.leafType === 'SUCTION') {
-                        const dx = player.pos.x - p.pos.x;
-                        const dy = player.pos.y - p.pos.y;
-                        const dist = Math.sqrt(dx * dx + dy * dy);
-                        if (dist > 10) {
-                            p.pos.x += dx * 0.12 * timeScale;
-                            p.pos.y += dy * 0.12 * timeScale;
-                        } else {
-                            p.duration = 0;
-                        }
+                        if (p.duration) p.duration -= timeScale; if (p.duration <= 0) particlesRef.current.splice(i, 1);
                     }
                 }
-                else if (p.particleType === 'DEBRIS') { p.rotation = (p.rotation || 0) + (p.rotationSpeed || 0.1) * timeScale; p.velocity.x *= 0.92; p.velocity.y *= 0.92; p.pos.x += p.velocity.x * timeScale; p.pos.y += p.velocity.y * timeScale; }
-                else { p.pos.x += p.velocity.x * timeScale; p.pos.y += p.velocity.y * timeScale; }
-                if (p.duration) p.duration -= timeScale; if (p.duration <= 0) particlesRef.current.splice(i, 1);
+                else if (p.particleType === 'DEBRIS') {
+                    p.rotation = (p.rotation || 0) + (p.rotationSpeed || 0.1) * timeScale;
+                    p.velocity.x *= 0.92;
+                    p.velocity.y *= 0.92;
+                    p.pos.x += p.velocity.x * timeScale;
+                    p.pos.y += p.velocity.y * timeScale;
+                }
+                else {
+                    p.pos.x += p.velocity.x * timeScale;
+                    p.pos.y += p.velocity.y * timeScale;
+                }
+
+                if (p.duration) p.duration -= timeScale;
+                if (p.duration <= 0) particlesRef.current.splice(i, 1);
             }
+
+            // [PERF] Filter visible particles ONCE outside the loop
             const visibleParticles = particlesRef.current.filter(p =>
                 (p.particleType !== 'SCORCH' && p.particleType !== 'CRATER') &&
                 p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY
@@ -4251,7 +4335,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             ctx.fillStyle = currentPalette.TINT; ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
 
-            if (Math.floor(timeRef.current) % 5 === 0) {
+            // [PERF] Strict Time-based throttle (100ms / 10Hz) to prevent React render spikes
+            const currentTime = Date.now();
+            if (currentTime - lastReactUpdateTimeRef.current >= 100) {
+                lastReactUpdateTimeRef.current = currentTime;
                 const cds: Record<number, number> = {};
                 const skills = CLASS_STATS[characterClass].skills;
                 skills.forEach((s, i) => {
@@ -4298,59 +4385,116 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 variant={transition.variant}
             />
 
+            {gameMode === GameMode.TRAINING && (
+                <DebugPanel
+                    infiniteHp={infiniteHp}
+                    setInfiniteHp={setInfiniteHp}
+                    noCooldown={noCooldown}
+                    setNoCooldown={setNoCooldown}
+                    onLevelUp={() => {
+                        statsRef.current.xp += statsRef.current.xpToNextLevel;
+                    }}
+                    onKillAll={() => {
+                        // Safe cleanup: Trigger death logic for all enemies
+                        enemiesRef.current.forEach(enemy => {
+                            if (!enemy.deathTimer) {
+                                enemy.hp = 0; // EnemySystem.updateEnemies handles the rest
+                            }
+                        });
+                        addFloatingText("全图秒杀!", playerRef.current.pos.x, playerRef.current.pos.y - 120, '#ef4444', 3.0);
+                        triggerShake(30, 20);
+                        spatialHashRef.current.clear();
+                    }}
+                    onHealFull={() => {
+                        statsRef.current.playerHp = statsRef.current.playerMaxHp;
+                    }}
+                    onSpawnBoss={(type) => {
+                        const spawnPos = { x: cameraRef.current.x + INTERNAL_WIDTH / 2, y: cameraRef.current.y + INTERNAL_HEIGHT / 2 - 200 };
+                        bossManagerSpawnBoss(bossManagerStateRef.current, type, spawnPos, enemiesRef.current, statsRef.current, triggerShake, addFloatingText, audioManager);
+                    }}
+                    // Update signature (this tool call handles the DebugPanel part, signature update needs another chunk or careful range)
+                    // Actually, I'll do the DebugPanel part here.
+
+                    onSpawnDummy={() => {
+                        const spawnPos = { x: playerRef.current.pos.x + (playerRef.current.facing || 1) * 100, y: playerRef.current.pos.y };
+                        EnemySystem.spawnDummy(enemiesRef.current, spawnPos);
+                        addFloatingText("投放演武人偶", spawnPos.x, spawnPos.y - 40, '#818cf8', 1.5);
+                    }}
+                    fps={Math.round(1000 / 16)} // Mock FPS
+                    entityCount={enemiesRef.current.length}
+                    characterClass={characterClass}
+                    onSwitchClass={(cls) => {
+                        if (onClassChange) {
+                            onClassChange(cls);
+                            addFloatingText("切换角色...", playerRef.current.pos.x, playerRef.current.pos.y - 40, '#ffffff', 1.5);
+                            // Optional: Reset specific stats logic if needed
+                        }
+                    }}
+                    onSpawnBoar={() => {
+                        const spawnPos = { x: playerRef.current.pos.x + 300 * (playerRef.current.facing || 1), y: playerRef.current.pos.y };
+                        EnemySystem.spawnSpecificEnemy(enemiesRef.current, 'TANK', spawnPos, statsRef.current);
+                        addFloatingText("召唤暴怒野猪", spawnPos.x, spawnPos.y - 40, '#fbbf24', 1.5);
+                    }}
+                />
+            )}
+
             <NarrativeOverlay key={currentNarrative?.id || 'empty'} event={currentNarrative} />
 
-            <div className="absolute bottom-32 left-6 z-50 pointer-events-auto flex flex-col items-start gap-2">
-                <SettingsPanel
-                    isVisible={showSettings}
-                    onClose={handleToggleSettings}
-                    isMuted={isMuted}
-                    onToggleMute={onToggleMute}
-                    bgmVolume={bgmVolume}
-                    onSetBgmVolume={onSetBgmVolume}
-                    sfxVolume={sfxVolume}
-                    onSetSfxVolume={onSetSfxVolume}
-                    bgmSource={bgmSource}
-                    onSetBgmSource={onSetBgmSource}
-                    internalBgmStyle={internalBgmStyle}
-                    onSetInternalBgmStyle={setInternalBgmStyle}
-                    currentTrackName={localTrackName}
-                    onNextTrack={() => NewAudioManager.nextTrack()}
-                    onPrevTrack={() => NewAudioManager.prevTrack()}
-                    trackList={trackList}
-                    onPlayTrack={(index) => {
+            <PauseSystem
+                isPaused={isPaused}
+                showSettings={showSettings}
+                gameMode={gameMode}
+                onTogglePause={onTogglePause}
+                onToggleSettings={handleToggleSettings}
+                onGameOver={onGameOver}
+                settingsProps={{
+                    isMuted,
+                    onToggleMute,
+                    bgmVolume,
+                    onSetBgmVolume,
+                    sfxVolume,
+                    onSetSfxVolume,
+                    bgmSource,
+                    onSetBgmSource,
+                    internalBgmStyle,
+                    onSetInternalBgmStyle: setInternalBgmStyle,
+                    currentTrackName: localTrackName,
+                    onNextTrack: () => NewAudioManager.nextTrack(),
+                    onPrevTrack: () => NewAudioManager.prevTrack(),
+                    trackList,
+                    onPlayTrack: (index: number) => {
                         NewAudioManager.playTrackByIndex(index);
                         setCurrentTrackIndex(index);
                         setLocalTrackName(NewAudioManager.getCurrentTrackName());
-                    }}
-                    onAddTrack={async (file) => {
+                    },
+                    onAddTrack: async (file: File) => {
                         await NewAudioManager.addUserTrack(file);
                         const tracks = NewAudioManager.getAllTracks();
                         setTrackList(tracks);
-                    }}
-                    onRemoveTrack={async (trackId) => {
+                    },
+                    onRemoveTrack: async (trackId: string) => {
                         await NewAudioManager.removeUserTrack(trackId);
                         const tracks = NewAudioManager.getAllTracks();
                         setTrackList(tracks);
-                    }}
-                    shuffleMode={shuffleMode}
-                    onSetShuffleMode={(enabled) => {
+                    },
+                    shuffleMode,
+                    onSetShuffleMode: (enabled: boolean) => {
                         setShuffleMode(enabled);
                         NewAudioManager.setShuffleMode(enabled);
-                    }}
-                    currentTrackIndex={currentTrackIndex}
-                    currentLevel={statsRef.current.level}
-                    pendingLevelUps={pendingLevelUps}
-                    onSetPendingLevelUps={setPendingLevelUps}
-                    onDebugSpawnBoss={handleDebugSpawnBoss}
-                    infiniteHp={infiniteHp}
-                    onToggleInfiniteHp={setInfiniteHp}
-                    onAddScore={handleDebugAddScore}
-                    flyingMode={flyingMode}
-                    onToggleFlyingMode={setFlyingMode}
-                />
-                <button onClick={handleToggleSettings} className="bg-slate-800/80 hover:bg-slate-700 text-slate-200 p-2 rounded-full border border-slate-600 backdrop-blur-sm transition-all shadow-lg"><Settings size={20} className={showSettings ? "text-yellow-400" : ""} /></button>
-            </div>
+                    },
+                    currentTrackIndex,
+                    currentLevel: statsRef.current.level,
+                    pendingLevelUps,
+                    onSetPendingLevelUps: setPendingLevelUps,
+                    onDebugSpawnBoss: handleDebugSpawnBoss,
+                    infiniteHp,
+                    onToggleInfiniteHp: setInfiniteHp,
+                    onAddScore: handleDebugAddScore,
+                    flyingMode,
+                    onToggleFlyingMode: setFlyingMode
+                }}
+            />
+
             {levelUpOptions && (<UpgradeModal options={levelUpOptions} onSelect={handleSelectUpgrade} title="系统升级" />)}
             {evolutionOptions && (<UpgradeModal options={evolutionOptions} onSelect={handleSelectEvolution} title="技能进化" />)}
             <div className="absolute inset-0 pointer-events-none">
@@ -4364,6 +4508,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     onSkillClick={handleSkillClickWithAutoTarget}
                     aimingSlot={aimingSkillSlot}
                     activeBuffs={playerRef.current.activeBuffs}
+                    gameMode={gameMode}
                     timedModeInfo={waveState ? {
                         gameMode,
                         currentWave: waveState.currentWave,

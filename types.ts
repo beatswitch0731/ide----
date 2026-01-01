@@ -9,7 +9,8 @@ export type EnemyType =
     | 'BOSS_ICE'
     | 'ELITE_KNIGHT'
     | 'MIST_STALKER'
-    | 'THUNDER_DRUMMER';
+    | 'THUNDER_DRUMMER'
+    | 'DUMMY';
 
 // BuffType - Buff 类型定义
 export enum BuffType {
@@ -30,7 +31,8 @@ export enum GameMode {
     ROGUE = 'ROGUE',      // Legacy/Default (maps to ENDLESS for backwards compatibility)
     STORY = 'STORY',
     ENDLESS = 'ENDLESS',  // [NEW] Endless survival mode
-    TIMED = 'TIMED'       // [NEW] 20-minute timed challenge
+    TIMED = 'TIMED',       // [NEW] 20-minute timed challenge
+    TRAINING = 'TRAINING'  // [NEW] Debug Model Viewer
 }
 
 export enum CharacterClass {
@@ -50,7 +52,8 @@ export enum WeatherType {
 export enum MapType {
     GRASSLAND = 'GRASSLAND',
     ICE_WORLD = 'ICE_WORLD',
-    DRAGON_PLATFORM = 'DRAGON_PLATFORM'
+    DRAGON_PLATFORM = 'DRAGON_PLATFORM',
+    TRAINING_GRID = 'TRAINING_GRID' // [NEW] Infinite movement for Training
 }
 
 export enum TileType {

@@ -154,7 +154,8 @@ export const spawnBoss = (
         facing: 1,
         deathTimer: 0,
         specialAttackTimer: 2000,
-        alpha: 1
+        alpha: 1,
+        modifiers: {} as any // [FIX] Initialize modifiers to prevent render crash
     });
 
     state.bossSpawned = true;

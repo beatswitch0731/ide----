@@ -1,0 +1,49 @@
+{
+    "manifest_version": "1.1",
+    "project_overview": {
+        "name": "Tianya Guoke Duxing (天涯过客独行)",
+        "description": "Roguelike/Survival game built with React + Canvas."
+    },
+    "authoritative_sources": {
+        "documentation": {
+            "rules": ".agent/rules/",
+            "role_definition": "AGENTS.md",
+            "specs": "openspec/"
+        },
+        "code": {
+            "types": "./types.ts",
+            "entry_point": "./index.tsx",
+            "main_loop": "./components/GameCanvas.tsx"
+        }
+    },
+    "architecture_guidelines": {
+        "preferred_structure": "MODULAR",
+        "directories": {
+            "src/features": {
+                "status": "PREFERRED",
+                "description": "New entities, bosses, and isolated systems. Follows {config, logic, render} pattern."
+            },
+            "systems": {
+                "status": "LEGACY_DISPATCHER",
+                "description": "Legacy monoliths. DO NOT add new logic. Only import+re-export."
+            },
+            "components": {
+                "status": "UI_AND_GLUE",
+                "description": "React UI components and the main GameCanvas loop."
+            },
+            "hooks": {
+                "status": "PREFERRED",
+                "description": "Reusable React hooks. Use for state extraction from GameCanvas."
+            }
+        }
+    },
+    "extracted_hooks": {
+        "useSandboxControls": "Debug flags (God Mode, Flying Mode, No Cooldown)",
+        "useBGMManager": "Background music state and switching (Not yet integrated into GameCanvas)"
+    },
+    "known_risks_and_mitigations": {
+        "renderSystem.ts": "LEGACY DISPATCHER (~4000 lines). See header comment. Use grep_search for specific functions.",
+        "GameCanvas.tsx": "LARGE (~4500 lines). Use useSandboxControls hook for debug state. PauseSystem is extracted.",
+        "types_confusion": "Use ./types.ts as the source of truth. ./types/ directory is partial/experimental."
+    }
+}

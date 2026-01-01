@@ -161,6 +161,53 @@ export const spawnBoss = (
     });
 };
 
+export const spawnDummy = (
+    enemies: Entity[],
+    pos: { x: number, y: number }
+) => {
+    enemies.push({
+        id: `DUMMY_${Date.now()}_${Math.random()}`,
+        type: 'enemy',
+        enemyType: 'DUMMY' as any,
+        pos: { ...pos },
+        velocity: { x: 0, y: 0 },
+        radius: 30,
+        color: '#78350f',
+        hp: 99999,
+        maxHp: 99999,
+        facing: 1,
+        deathTimer: 0,
+        hitFlash: 0
+    });
+};
+
+export const spawnSpecificEnemy = (
+    enemies: Entity[],
+    type: string,
+    pos: { x: number, y: number },
+    stats: GameState
+) => {
+    // Basic stats based on level
+    const hp = 50 + (stats.level * 10);
+    const damage = 10 + (stats.level * 2);
+
+    enemies.push({
+        id: `${type}_${Date.now()}_${Math.random()}`,
+        type: 'enemy',
+        enemyType: type as any,
+        pos: { ...pos },
+        velocity: { x: 0, y: 0 },
+        radius: 25,
+        color: type === 'TANK' ? '#ef4444' : '#818cf8',
+        hp: hp,
+        maxHp: hp,
+        facing: 1,
+        deathTimer: 0,
+        hitFlash: 0,
+        damage: damage
+    });
+};
+
 // --- NAVIGATION HELPERS ---
 
 // AABB-based Repulsion: Pushes enemy away from the nearest point on a blocking tile
@@ -343,7 +390,11 @@ export const updateEnemies = (
             const baseSpeed = 0.5 + (stats.level * 0.05);
             let goalX = 0; let goalY = 0;
 
-            if (e.enemyType === 'SHOOTER') {
+            if ((e.enemyType as string) === 'DUMMY') {
+                // [SANDBOX] Training Dummy stays in place and has infinite HP
+                e.hp = e.maxHp;
+                goalX = 0; goalY = 0;
+            } else if (e.enemyType === 'SHOOTER') {
                 const desiredDist = 250;
                 if (dist < desiredDist) { goalX = -dx / dist; goalY = -dy / dist; }
                 else if (dist > desiredDist + 50) { goalX = dx / dist; goalY = dy / dist; }
@@ -448,30 +499,17 @@ export const updateEnemies = (
 
                         // Impact check? If hit player, done.
                         if (dist < e.radius + player.radius) {
-                            // Skill 1: Lightning Strike (Target Player)
-                            // Play Thunder Sound (Use Explosion for louder impact if Thunder is quiet)
-                            audioManager.playExplosion();
+                            // Skill 1: Charge Impact (Physical)
+                            // Play Heavy Impact Sound
+                            audioManager.playShoot('MELEE');
 
-                            addFloatingText("落雷!", player.pos.x, player.pos.y - 60, '#facc15', 1.5);
-                            triggerShake(5, 10);
+                            addFloatingText("撞击!", player.pos.x, player.pos.y - 60, '#ffffff', 1.5);
+                            triggerShake(10, 5);
 
-                            // Visual Warning (Optional, but good)
-                            spawnParticle(player.pos, '#facc15', 10, 2);
+                            // Visual Impact (Dust)
+                            spawnParticle(player.pos, '#e2e8f0', 12, 4);
 
-                            projectiles.push({
-                                id: Math.random().toString(),
-                                type: 'projectile',
-                                projectileType: 'LIGHTNING_STRIKE',
-                                owner: 'enemy',
-                                pos: { ...player.pos }, // Target locked at cast time
-                                velocity: { x: 0, y: 0 },
-                                radius: 40,
-                                color: '#facc15',
-                                hp: 1,
-                                maxHp: 1,
-                                damage: e.damage || 15,
-                                duration: 80 // 60 frames warning + 20 frames impact
-                            });
+                            // Logic handled by standard collision damage + knockback
                             e.specialAttackTimer = 300; // Reset CD
                             e.customState = 'CHASE'; // End charge on hit
                         }
