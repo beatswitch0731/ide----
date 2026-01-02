@@ -1,10 +1,10 @@
 
 
-import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '../constants';
-import { Entity, GameState, MapType, ItemType, TileType } from '../types';
-import { AudioSystem } from '../services/audioSystem';
-import { CampManager } from '../src/features/camp/CampManager';
-import { scoreManager } from '../src/features/rogue/systems/ScoreManager';
+import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '@/constants';
+import { Entity, GameState, MapType, ItemType, TileType } from '@/types';
+import { AudioSystem } from '@/services/audioSystem';
+import { CampManager } from '@/src/features/camp/CampManager';
+import { scoreManager } from '@/src/features/rogue/systems/ScoreManager';
 
 const isTileBlocking = (tile: TileType) => {
     return tile === TileType.WATER || tile === TileType.MOUNTAIN;

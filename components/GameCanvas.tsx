@@ -1,51 +1,51 @@
 ﻿import React, { useRef, useEffect, useState } from 'react';
-import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM, MAP_PALETTES, SPRITE_PALETTES, IAIDO_CHARGE_FRAMES } from '../constants';
-import { ALL_UPGRADES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '../configs/upgrades';
-import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, BuildingType, ElementalType, BossTriggerState, GameMode } from '../types';
-import { WaveSystem, WaveState } from '../systems/WaveSystem';
-import { WAVE_CONFIGS, TIMED_MODE_DURATION } from '../data/waveConfig';
+import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM, MAP_PALETTES, SPRITE_PALETTES, IAIDO_CHARGE_FRAMES } from '@/constants';
+import { ALL_UPGRADES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '@/configs/upgrades';
+import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, BuildingType, ElementalType, BossTriggerState, GameMode } from '@/types';
+import { WaveSystem, WaveState } from '@/systems/WaveSystem';
+import { WAVE_CONFIGS, TIMED_MODE_DURATION } from '@/data/waveConfig';
 import SettingsPanel from './game/SettingsPanel';
 import PauseSystem from './game/PauseSystem';
 import TransitionOverlay from './game/TransitionOverlay';
 import MiniMap from './game/MiniMap';
-import { audioManager } from '../services/audioSystem';
-import { drawDragonPlatform, loadDragonBg } from '../src/features/environment/DragonRenderer';
-import NewAudioManager from '../services/AudioManager';
+import { audioManager } from '@/services/audioSystem';
+import { drawDragonPlatform, loadDragonBg } from '@/src/features/environment/DragonRenderer';
+import NewAudioManager from '@/services/AudioManager';
 import UpgradeModal from './UpgradeModal';
-import { generateMapData } from '../systems/mapSystem';
-import { SpatialHash } from '../systems/spatialHash';
-import * as RenderSystem from '../systems/renderSystem';
-import * as CombatSystem from '../systems/combatSystem';
-import { handleWindEndures } from '../systems/combatSystem';
+import { generateMapData } from '@/systems/mapSystem';
+import { SpatialHash } from '@/systems/spatialHash';
+import * as RenderSystem from '@/systems/renderSystem';
+import * as CombatSystem from '@/systems/combatSystem';
+import { handleWindEndures } from '@/systems/combatSystem';
 import UIOverlay from './UIOverlay';
 import TutorialOverlay from './TutorialOverlay';
 import ProTipDanmaku from './game/ProTipDanmaku';
 
 // New Systems
-import { useGameInput } from '../hooks/useGameInput';
-import { useSandboxControls } from '../hooks/useSandboxControls';
-import { useAssetLoader } from '../hooks/useAssetLoader';
-import * as PhysicsSystem from '../systems/physicsSystem';
-import * as EnemySystem from '../systems/enemySystem';
-import * as LootSystem from '../systems/lootSystem';
-import * as BossSystem from '../src/features/bosses/core/BossSystem';
+import { useGameInput } from '@/hooks/useGameInput';
+import { useSandboxControls } from '@/hooks/useSandboxControls';
+import { useAssetLoader } from '@/hooks/useAssetLoader';
+import * as PhysicsSystem from '@/systems/physicsSystem';
+import * as EnemySystem from '@/systems/enemySystem';
+import * as LootSystem from '@/systems/lootSystem';
+import * as BossSystem from '@/src/features/bosses/core/BossSystem';
 
 // [NEW] Modular Feature Renderers
-import { renderCampfire, isCampfire } from '../src/features/props/CampfireRenderer';
-import { CampManager } from '../src/features/camp/CampManager';
-import CampFloatingUI from '../src/features/camp/CampFloatingUI';
-import { renderLevelAltar, renderBossAltar, isLevelAltar, isBossAltar } from '../src/features/props/AltarRenderer';
-import { renderWater, drawEastSea } from '../src/features/environment/WaterRenderer';
-import { getCachedTree, renderDeadTree, renderIceCrystal, TreeType } from '../src/features/environment/TreeRenderer';
-import { renderMountain, renderCliff, renderRuinPillar } from '../src/features/environment/MountainRenderer';
-import { renderSlash, renderVoidSlash, renderInkSlash } from '../src/features/effects/SlashRenderer';
-import { renderImpactBurst, renderDebris, renderLeaf } from '../src/features/effects/ParticlesRenderer';
-import { renderBullet, renderMagicProjectile, renderElectroBlast, renderTornado } from '../src/features/projectiles/ProjectilesRenderer';
-import { renderDamageNumber, renderHealthBar, renderCooldownIndicator, renderAimLine } from '../src/features/combat/CombatRenderer';
-import { renderPlayerHealthBar, renderSkillSlot, renderExpBar, renderLevelIndicator } from '../src/features/ui/HudRenderer';
+import { renderCampfire, isCampfire } from '@/src/features/props/CampfireRenderer';
+import { CampManager } from '@/src/features/camp/CampManager';
+import CampFloatingUI from '@/src/features/camp/CampFloatingUI';
+import { renderLevelAltar, renderBossAltar, isLevelAltar, isBossAltar } from '@/src/features/props/AltarRenderer';
+import { renderWater, drawEastSea } from '@/src/features/environment/WaterRenderer';
+import { getCachedTree, renderDeadTree, renderIceCrystal, TreeType } from '@/src/features/environment/TreeRenderer';
+import { renderMountain, renderCliff, renderRuinPillar } from '@/src/features/environment/MountainRenderer';
+import { renderSlash, renderVoidSlash, renderInkSlash } from '@/src/features/effects/SlashRenderer';
+import { renderImpactBurst, renderDebris, renderLeaf } from '@/src/features/effects/ParticlesRenderer';
+import { renderBullet, renderMagicProjectile, renderElectroBlast, renderTornado } from '@/src/features/projectiles/ProjectilesRenderer';
+import { renderDamageNumber, renderHealthBar, renderCooldownIndicator, renderAimLine } from '@/src/features/combat/CombatRenderer';
+import { renderPlayerHealthBar, renderSkillSlot, renderExpBar, renderLevelIndicator } from '@/src/features/ui/HudRenderer';
 
-import * as EventSystem from '../systems/eventSystem'; // Import Event System
-import { getBossForMap } from '../data/bosses/bossData';
+import * as EventSystem from '@/systems/eventSystem'; // Import Event System
+import { getBossForMap } from '@/data/bosses/bossData';
 
 // Narrative
 import NarrativeOverlay from './game/NarrativeOverlay';

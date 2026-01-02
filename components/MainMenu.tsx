@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { CharacterClass, GameMode } from '../types';
+import { CharacterClass, GameMode } from '@/types';
 import { Sword, Crosshair, Flame, Wind, Scroll, Shield, Mail, MessageCircle, User } from 'lucide-react';
 import './RetroTV.css';
 
