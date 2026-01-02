@@ -1330,9 +1330,25 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             if (landingRef.current.active) {
                 const ls = landingRef.current;
                 ls.timer += 16;
+
+                // [FIX] Find Reception Altar to center physics/spawns
+                // This ensures visually perfect alignment even if player drifted
+                let landingCenterX = playerRef.current.pos.x;
+                let landingCenterY = playerRef.current.pos.y;
+                const receptionAltar = propsRef.current.find(p => p.subtype === DecorationType.RECEPTION_ALTAR);
+                if (receptionAltar) {
+                    landingCenterX = receptionAltar.pos.x;
+                    landingCenterY = receptionAltar.pos.y;
+                }
+
                 if (ls.timer < ls.duration) {
                     const progress = Math.min(1, ls.timer / ls.duration);
                     const eased = easeOutQuart(progress);
+
+                    // [FIX] Lock X to Altar during descent for precision
+                    if (receptionAltar) {
+                        playerRef.current.pos.x = landingCenterX;
+                    }
                     // Interpolate Y
                     playerRef.current.pos.y = ls.startY + (ls.targetY - ls.startY) * eased;
 
@@ -1346,28 +1362,23 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     });
 
                 } else if (!ls.dustSpawned) {
-                    // IMPACT PHASE: 2.8s reached (Stutter Stop)
+                    // IMPACT PHASE: 2.8s reached
                     ls.dustSpawned = true;
                     ls.active = false; // Release control
 
-                    // 1. Spawn Dust Wave (Ground)
-                    for (let i = 0; i < 24; i++) {
-                        const angle = (i / 24) * Math.PI * 2;
-                        const speed = 2 + Math.random() * 3;
-                        particlesRef.current.push({
-                            id: `dust_${Date.now()}_${i}`,
-                            type: 'particle',
-                            particleType: 'DUST',
-                            pos: { x: playerRef.current.pos.x, y: playerRef.current.pos.y + 10 },
-                            velocity: { x: Math.cos(angle) * speed * 2, y: Math.sin(angle) * speed * 0.5 },
-                            radius: 5 + Math.random() * 5,
-                            color: '#e7e5e4',
-                            hp: 0, maxHp: 0, duration: 40,
-                            alpha: 0.8
-                        });
+                    // [FIX] Snap player to final center
+                    if (receptionAltar) {
+                        playerRef.current.pos.x = landingCenterX;
+                        playerRef.current.pos.y = landingCenterY;
                     }
 
-                    // 2. Spawn Flying Leaves (Wind Gust)
+                    // 1. Spawn Dust Wave -> REMOVED "Rough White Circle" (User Request)
+                    // Replaced with a few subtle impact sparks instead of a crude ring
+                    for (let i = 0; i < 8; i++) {
+                        spawnParticle({ x: landingCenterX, y: landingCenterY }, '#ffffff', 1, 5 + Math.random() * 5, 2);
+                    }
+
+                    // 2. Spawn Flying Leaves (Wind Gust) -> [FIX] Center on Altar
                     for (let i = 0; i < 15; i++) {
                         const angle = Math.random() * Math.PI * 2;
                         const dist = 30 + Math.random() * 40;
@@ -1376,7 +1387,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                             id: `leaf_impact_${Date.now()}_${i}`,
                             type: 'particle',
                             particleType: 'LEAF',
-                            leafType: 'ORBIT', // Reusing ORBIT for swirl look, or just standard
+                            leafType: 'ORBIT',
+                            // [FIX] Follow Character (User Request)
                             pos: { x: playerRef.current.pos.x + Math.cos(angle) * 10, y: playerRef.current.pos.y + Math.sin(angle) * 10 },
                             velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed - 5 }, // Fly out and UP
                             radius: 3,
@@ -1389,7 +1401,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }
 
                     // 3. Heavy Stutter Impact
-                    triggerShake(40, 150); // Harder shake (40 intensity, 150ms)
+                    triggerShake(40, 150); // Harder shake
                     audioManager.playEarthRupture();
                 }
             }
@@ -3601,8 +3613,18 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             // [MODIFIED] Altar Leveling System: Re-enabled for Training/Gameplay
-            if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
-                triggerLevelUp();
+            // [MODIFIED] Altar Leveling System:
+            // ROGUE/ENDLESS: Must use Altar (User Request)
+            // TRAINING/TIMED: Auto-level for convenience/pacing
+            if (gameMode === GameMode.TRAINING || gameMode === GameMode.TIMED) {
+                if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
+                    triggerLevelUp();
+                }
+            } else if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
+                // [OPTIONAL] Visual cue for full XP?
+                if (Math.floor(timeRef.current) % 120 === 0) {
+                    addFloatingText("前往祭坛突破!", player.pos.x, player.pos.y - 60, '#22d3ee', 1.0);
+                }
             }
 
 
@@ -3797,16 +3819,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     const grindProgress = Math.min(1.0, ascensionTimerRef.current / ASCENSION_CHARGE_DURATION);
                     NewAudioManager.updateAscensionGrind(grindProgress);
 
-                    // Visual Feedback: Charging Particles
-                    if (Math.random() > 0.7) {
-                        const angle = Math.random() * Math.PI * 2;
-                        const dist = 60 + Math.random() * 40;
-                        particlesRef.current.push({
-                            id: `asc_${Date.now()}_${Math.random()}`, type: 'particle', particleType: 'LEAF', leafType: 'SUCTION',
-                            pos: { x: player.pos.x + Math.cos(angle) * dist, y: player.pos.y + Math.sin(angle) * dist },
-                            velocity: { x: 0, y: 0 }, radius: 3, color: '#fcd34d', hp: 0, maxHp: 0, duration: 40
-                        });
-                    }
+                    // Visual Feedback: Charging Particles - REMOVED (User Request)
+                    // (Clean visual, no leaf particles)
 
                     // Progress Feedback: Removed periodic floating text, now shown in HUD
 
@@ -4150,6 +4164,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 const ls = landingRef.current;
                 const { CYAN, GOLD } = ASCENSION_CONFIG.COLORS;
 
+                // [FIX] Follow Player (User Request)
+                // Removed Altar locking to ensure visuals track character exactly
+                let visualCenter = { x: player.pos.x, y: player.pos.y };
+
                 ctx.save();
 
                 // 1. BEAM DOWN (During Descent)
@@ -4159,33 +4177,49 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
                     // Outer Cyan
                     ctx.fillStyle = `rgba(34, 211, 238, ${0.3 * alpha})`;
-                    ctx.fillRect(player.pos.x - 70, cameraRef.current.y, 140, INTERNAL_HEIGHT);
+                    ctx.fillRect(visualCenter.x - 70, cameraRef.current.y, 140, INTERNAL_HEIGHT);
 
                     // Core White
                     ctx.fillStyle = `rgba(255, 255, 255, ${0.6 * alpha})`;
-                    ctx.fillRect(player.pos.x - 30, cameraRef.current.y, 60, INTERNAL_HEIGHT);
+                    ctx.fillRect(visualCenter.x - 30, cameraRef.current.y, 60, INTERNAL_HEIGHT);
 
                     ctx.globalCompositeOperation = 'source-over';
                 }
-                // 2. IMPACT SHOCKWAVE
+                // 2. IMPACT SHOCKWAVE (High Fidelity Spirit Ripple)
                 else if (ls.dustSpawned) {
                     const impactTime = ls.timer - ls.duration;
-                    const waveAlpha = Math.max(0, 1 - impactTime / 600);
-                    const waveRadius = 20 + impactTime * 1.5;
+                    const waveAlpha = Math.max(0, 1 - impactTime / 800);
+                    // Reduced max radius as requested ("Too big")
+                    const waveR = 20 + impactTime * 0.8;
 
                     if (waveAlpha > 0) {
                         ctx.save();
+                        // Flatten perspective
+                        ctx.translate(visualCenter.x, visualCenter.y);
+                        ctx.scale(1, 0.5);
+
+                        // Main Ring Gradient
+                        const grad = ctx.createRadialGradient(0, 0, waveR * 0.8, 0, 0, waveR);
+                        grad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+                        grad.addColorStop(0.5, `rgba(34, 211, 238, ${waveAlpha * 0.5})`);
+                        grad.addColorStop(1, `rgba(255, 255, 255, ${waveAlpha})`);
+
                         ctx.beginPath();
-                        ctx.arc(player.pos.x, player.pos.y, waveRadius, 0, Math.PI * 2);
-                        ctx.strokeStyle = `rgba(34, 211, 238, ${waveAlpha})`; // Cyan Ripple
-                        ctx.lineWidth = 20 * waveAlpha;
+                        ctx.arc(0, 0, waveR, 0, Math.PI * 2);
+                        ctx.strokeStyle = `rgba(255, 255, 255, ${waveAlpha})`;
+                        ctx.lineWidth = 2 * waveAlpha;
                         ctx.stroke();
+
+                        // Fill
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+
                         ctx.restore();
                     }
                 }
 
                 // 3. WIND LINES (Gold/Cyan)
-                ctx.translate(player.pos.x, player.pos.y);
+                ctx.translate(visualCenter.x, visualCenter.y);
                 ls.windParticles.forEach(p => {
                     const localY = p.y - 300;
                     const alpha = Math.min(1, Math.max(0, 1 - Math.abs(localY) / 300));
@@ -4212,9 +4246,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (p.type === 'player') { if (p.duration) p.duration -= timeScale; if (p.alpha) p.alpha -= 0.05 * timeScale; }
                 else if (p.particleType === 'LEAF') {
                     if (p.leafType === 'ORBIT') {
+                        // [User Request] Leaves follow player, not Altar
+                        let centerX = player.pos.x;
+                        let centerY = player.pos.y;
+
                         p.orbitAngle = (p.orbitAngle || 0) + (p.orbitSpeed || 0.05) * timeScale;
-                        p.pos.x = player.pos.x + Math.cos(p.orbitAngle) * (p.orbitRadius || 40);
-                        p.pos.y = player.pos.y + Math.sin(p.orbitAngle) * (p.orbitRadius || 40);
+                        p.pos.x = centerX + Math.cos(p.orbitAngle) * (p.orbitRadius || 40);
+                        p.pos.y = centerY + Math.sin(p.orbitAngle) * (p.orbitRadius || 40);
                     }
                     else if (p.leafType === 'CHARGE_ORBIT') {
                         const minR = 65; // Larger radius to clear character model
