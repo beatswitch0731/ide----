@@ -49,6 +49,7 @@ description: 项目结构强制规则，防止 Agent 写错位置
 - ❌ **不得** 在 `systems/renderSystem.ts` 中添加新的渲染函数（超过 50 行）
 - ❌ **不得** 在根目录创建新的 `.ts` 文件（除非是配置文件）
 - ❌ **不得** 在 `components/` 目录创建渲染逻辑（仅放 React 组件）
+- ❌ **不得** 在新代码中从 `systems/` 导入内容 (除了遗留维护)
 
 ---
 
@@ -88,6 +89,10 @@ src/features/characters/mage/
 
 3. **模块内部导入**：使用相对路径
    - ✅ `import { PALETTE } from './constants'`
+
+4. **禁止反向依赖**：
+   - ❌ **禁止** `src/features/` 依赖 `systems/` (这会导致循环依赖和架构混乱)
+   - ✅ 应直接引用其他 `src/features/` 模块
 
 ---
 
