@@ -5,6 +5,7 @@ import { Entity, CharacterClass, GameState, Vector2, ElementalType, PropType } f
 import { AudioSystem } from '../services/audioSystem';
 import { inputManager } from '@/src/features/input/InputManager'; // [NEW] Input Singleton
 import NewAudioManager from '../services/AudioManager'; // [RESTORED]
+import { calculateDamageMultiplier } from '@/src/features/combat/DamageLogic';
 
 export interface CombatContext {
     player: Entity;
@@ -26,34 +27,7 @@ export interface CombatContext {
 }
 
 // [NEW] Centralized Damage Multiplier Calculation
-export const calculateDamageMultiplier = (player: Entity, stats: GameState): number => {
-    const mods = player.modifiers || {} as any;
-    let modMult = (mods.damageMult || 1);
-
-    // 1. Buffs (Camp System)
-    if (player.activeBuffs && player.activeBuffs['VIOLENCE']) {
-        modMult += 0.5; // +50% Damage from Violence Buff
-    }
-
-    // 2. Class Passives / Logic
-    // Mantra Chanting (Stationary Buff)
-    if (mods.hasMantraChanting && player.stationaryTimer && player.stationaryTimer > 60) {
-        modMult += 0.5; // +50% Damage while channeled
-    }
-    // Five Elements Cycle
-    if (mods.hasFiveElements && player.fiveElementsPhase !== undefined) {
-        if (player.fiveElementsPhase === 0) modMult += 0.2; // Metal: Sharpness
-        if (player.fiveElementsPhase === 3) modMult += 0.3; // Fire: Explosion
-    }
-    // Soul Harvest
-    if (mods.hasSoulHarvest && mods.soulCount) {
-        const soulBonus = Math.min(0.5, Math.floor(mods.soulCount / 10) * 0.01);
-        modMult += soulBonus;
-    }
-
-    // 3. Global Level Scaling
-    return (1 + (stats.level * 0.1)) * modMult;
-};
+// [MIGRATED] calculateDamageMultiplier → src/features/combat/DamageLogic.ts
 
 const spawnParticle = (particles: Entity[], pos: Vector2, color: string, count: number, speed: number, size: number = 3) => {
 

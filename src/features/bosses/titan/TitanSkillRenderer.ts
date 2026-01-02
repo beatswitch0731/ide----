@@ -144,4 +144,103 @@ export const renderVenomBomb = (
 };
 
 // 向后兼容导出
+// 向后兼容导出
 export const drawVenomBomb = renderVenomBomb;
+
+// ============================================================
+// [MIGRATED] Volumetric Spore
+// ============================================================
+export const drawVolumetricSpore = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, time: number) => {
+    // 3D Spherical Illusion with Gradient
+    const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    grad.addColorStop(0, '#a3e635'); // Lite Green
+    grad.addColorStop(0.5, '#4d7c0f'); // Dark Green
+    grad.addColorStop(1, '#1a2e05'); // Almost Black
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pulsing Veins
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2 + time * 0.05;
+        const vr = r * (0.6 + Math.sin(time * 0.1 + i) * 0.1);
+        const vx = x + Math.cos(angle) * vr;
+        const vy = y + Math.sin(angle) * vr;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#15803d'; // Dark Green
+    ctx.stroke();
+
+    // Highlights
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#4ade80'; // Neon Green
+    ctx.stroke();
+};
+
+// ============================================================
+// [MIGRATED] Shockwave
+// ============================================================
+export const drawShockwave = (ctx: CanvasRenderingContext2D, p: Entity) => {
+    const maxDur = 60;
+    const progress = 1 - (p.duration! / maxDur);
+    // SAFETY: Clamp radius
+    const maxRadius = Math.min(p.radius * progress, 250);
+    const r = maxRadius;
+    const isEnraged = p.color === '#ef4444'; // Default red from Phase 2
+
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    ctx.scale(1, 0.6); // 3D perspective
+
+    // CHROMATIC ABERRATION (Simulate RGB split)
+    // We draw 3 layers with slight offsets in 'screen' mode
+    const layers = 3;
+    const colorChannels = isEnraged
+        ? ['#ff0000', '#ff4d00', '#ff8800'] // Red/Orange split
+        : ['#00ff00', '#00ff88', '#00ffcc']; // Green/Teal split
+
+    for (let i = 0; i < layers; i++) {
+        const offset = (i - 1) * 4; // -4, 0, 4 px shift
+        ctx.globalCompositeOperation = 'screen';
+
+        const lr = r - i * 5 + offset * 0.5;
+        if (lr < 0) continue;
+
+        ctx.beginPath();
+        ctx.arc(offset, 0, lr, 0, Math.PI * 2);
+
+        ctx.strokeStyle = colorChannels[i];
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = (0.8 - i * 0.2) * (1 - progress);
+        ctx.stroke();
+
+        // Inner fill
+        ctx.fillStyle = colorChannels[i];
+        ctx.globalAlpha = 0.2 * (1 - progress);
+        ctx.globalCompositeOperation = 'lighter'; // Extra glow
+        ctx.fill();
+    }
+
+    // Reset Composite
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Internal Dust Particles
+    const dustCount = 8;
+    ctx.fillStyle = isEnraged ? '#fee2e2' : '#dcfce7';
+    for (let k = 0; k < dustCount; k++) {
+        const a = (k / dustCount) * Math.PI * 2 + progress * 2;
+        const dr = r * 0.8;
+        ctx.globalAlpha = 0.5 * (1 - progress);
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * dr, Math.sin(a) * dr, 4, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+};

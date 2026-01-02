@@ -5,7 +5,12 @@
  * 特性: 程序化生成、缓存优化、2.5D 立体效果
  */
 
-import { MapType } from '@/types';
+import { MapType, Entity, DecorationType } from '@/types';
+import { drawBuilding } from '@/src/features/props/BuildingRenderer';
+import {
+    renderRuinPillar as _renderRuinPillar,
+    renderCorruptedHeart as _renderCorruptedHeart
+} from '@/src/features/environment/DecorRenderer';
 
 // 树木类型枚举
 export enum TreeType {
@@ -311,4 +316,121 @@ export const renderAssetTree = (
  */
 export const clearTreeCache = (): void => {
     treeCache.clear();
+};
+
+/**
+ * 绘制详细树木 (Migrated from renderSystem.ts)
+ */
+export const drawDetailedTree = (
+    ctx: CanvasRenderingContext2D,
+    t: Entity,
+    palette: any,
+    time: number,
+    mapType: MapType,
+    assets?: { tree1: HTMLImageElement, bush1: HTMLImageElement, hollowTree?: HTMLImageElement, cherry1?: HTMLImageElement, cherry2?: HTMLImageElement }
+) => {
+    // --- SPECIAL SNOW MAP OBJECTS ---
+    if (t.subtype === DecorationType.ICE_CRYSTAL) {
+        renderIceCrystal(ctx, t.pos, time, t.scale);
+        return;
+    }
+    if (t.subtype === DecorationType.RUIN_PILLAR) {
+        _renderRuinPillar(ctx, t.pos, t.scale);
+        return;
+    }
+    if (t.subtype === DecorationType.DEAD_TREE) {
+        renderDeadTree(ctx, t.pos, t.scale);
+        return;
+    }
+    if (t.subtype === DecorationType.CORRUPTED_HEART) {
+        _renderCorruptedHeart(ctx, t, time);
+        return;
+    }
+
+    // --- NEW: HOLLOW TREE ASSET ---
+    if (t.treeType === TreeType.HOLLOW_TREE && assets?.hollowTree) {
+        renderAssetTree(ctx, t.pos, assets.hollowTree, t.scale);
+        return;
+    }
+
+    // --- NEW: CHERRY BLOSSOM ASSETS ---
+    if (t.treeType === TreeType.CHERRY_BLOSSOM_1 && assets?.cherry1) {
+        renderAssetTree(ctx, t.pos, assets.cherry1, t.scale);
+        return;
+    }
+    if (t.treeType === TreeType.CHERRY_BLOSSOM_2 && assets?.cherry2) {
+        renderAssetTree(ctx, t.pos, assets.cherry2, t.scale);
+        return;
+    }
+
+    // --- NEW: BUILDING RENDERER ---
+    if (t.subtype === DecorationType.BUILDING) {
+        drawBuilding(ctx, t, time);
+        return;
+    }
+
+    // --- NEW: SPIRIT CONSOLE RENDERER ---
+    if (t.subtype === DecorationType.SPIRIT_CONSOLE) {
+        drawBuilding(ctx, t, time); // drawBuilding now handles SPIRIT_CONSOLE dispatch
+        return;
+    }
+
+    // ==========================================
+    // SPRITE TREE (Using Tree1a.png)
+    // ==========================================
+    if (assets && assets.tree1 && assets.tree1.complete && assets.tree1.naturalWidth > 0) {
+        ctx.save();
+        ctx.translate(t.pos.x, t.pos.y);
+
+        // Deterministic Variations based on position
+        const treeSeed = t.pos.x * 13 + t.pos.y * 37;
+        const isFlipped = (treeSeed % 100 > 50);
+        const scaleVar = 0.9 + (treeSeed % 20) * 0.01; // 0.9 - 1.1
+        const finalScale = (t.scale || 1) * scaleVar;
+
+        // Wind Animation (Sway)
+        const windForce = Math.sin(time * 0.002 + t.pos.x * 0.005) * 0.03 + Math.sin(time * 0.01) * 0.01;
+
+        ctx.transform(isFlipped ? -finalScale : finalScale, 0, windForce, finalScale, 0, 0);
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.beginPath();
+        // Counter-transform shadow to stay flat on ground? 
+        // Simply drawing it before transform is easier, but here we are already transformed.
+        // We want shadow to scale but not necessarily rotate.
+        // Let's draw shadow "flat" relative to the skew.
+        ctx.ellipse(0, 5, 20, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Draw Image (Tree1a.png)
+        // Adjust height to match game scale (approx 160-180px)
+        const targetH = 180;
+        const ratio = assets.tree1.width / assets.tree1.height;
+        const targetW = targetH * ratio;
+
+        // Anchor at bottom center (trunk base)
+        ctx.drawImage(assets.tree1, -targetW / 2, -targetH + 15, targetW, targetH);
+
+        ctx.restore();
+        return;
+    }
+
+    // Default Tree (Fallback to Procedural)
+    const cachedCanvas = getCachedTree(palette, mapType, t.treeType); // Uses new TreeType logic
+
+    // Wind Effect Calculation: Slower, more natural sway
+    const windForce = Math.sin(time * 0.003 + t.pos.x * 0.01) * 0.1 + Math.sin(time * 0.01) * 0.05;
+    const scale = t.scale || 1;
+
+    ctx.save();
+    ctx.translate(t.pos.x, t.pos.y);
+
+    // Apply Skew Transform for "Bending" effect (Roots fixed, canopy moves)
+    ctx.transform(1, 0, windForce, 1, 0, 0);
+
+    ctx.scale(scale, scale);
+    // Draw offset to align base with pivot (0,0)
+    ctx.drawImage(cachedCanvas, -100, -170);
+    ctx.restore();
 };

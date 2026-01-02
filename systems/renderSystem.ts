@@ -38,7 +38,7 @@ import { drawCampfire as _drawCampfire } from '@/src/features/props/CampfireRend
 import { drawMountain as _drawMountain, drawCliff as _drawCliff } from '@/src/features/environment/MountainRenderer';
 import { drawHanLiSprite as _drawHanLiSprite } from '@/src/features/player/PlayerRenderer';
 import { drawGunnerSprite as _drawGunnerSprite } from '@/src/features/player/GunnerRenderer';
-import { getCachedTree as _getCachedTree, renderDeadTree as _renderDeadTree, renderIceCrystal as _renderIceCrystal, renderAssetTree as _renderAssetTree } from '@/src/features/environment/TreeRenderer';
+import { getCachedTree as _getCachedTree, renderDeadTree as _renderDeadTree, renderIceCrystal as _renderIceCrystal, renderAssetTree as _renderAssetTree, drawDetailedTree } from '@/src/features/environment/TreeRenderer';
 import { drawFiveElementsSpirit as _drawFiveElementsSpirit } from '@/src/features/effects/SpiritRenderer';
 import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderCorruptedHeart } from '@/src/features/environment/DecorRenderer';
 import { renderBoatSprite as _renderBoatSprite } from '@/src/features/props/VehicleRenderer';
@@ -47,7 +47,7 @@ import { drawTornado as _drawTornado, drawMagneticField as _drawMagneticField, d
 import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
 import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawNebulaField as _drawNebulaField, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
-import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb } from '@/src/features/effects/ToxicEffectRenderer';
+import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave } from '@/src/features/bosses/titan/TitanSkillRenderer';
 import { drawDetailedBullet as _drawDetailedBullet, drawMuzzleFlash as _drawMuzzleFlash, drawHighNoonTarget as _drawHighNoonTarget, drawHighNoonImpact as _drawHighNoonImpact, drawTNTBarrel as _drawTNTBarrel, drawElectroBlast as _drawElectroBlast, drawTeslaDetonation as _drawTeslaDetonation, drawElectroLasso as _drawElectroLasso } from '@/src/features/characters/gunner/GunnerSkillRenderer';
 export { renderNewEnemy } from '@/src/features/enemies/EnemyRenderer'; // New Enemy Renderer Export
 import { renderLightningStrike, renderMushroomSpore } from '@/src/features/projectiles/ProjectilesRenderer';
@@ -211,112 +211,7 @@ export { drawTileDetail } from '../src/features/environment/TileRenderer';
 
 // [MIGRATED] drawCorruptedHeart → src/features/environment/DecorRenderer.ts
 
-export const drawDetailedTree = (ctx: CanvasRenderingContext2D, t: Entity, palette: any, time: number, mapType: MapType, assets?: { tree1: HTMLImageElement, bush1: HTMLImageElement, hollowTree?: HTMLImageElement, cherry1?: HTMLImageElement, cherry2?: HTMLImageElement }) => {
-    // --- SPECIAL SNOW MAP OBJECTS ---
-    if (t.subtype === DecorationType.ICE_CRYSTAL) {
-        _renderIceCrystal(ctx, t.pos, time, t.scale);
-        return;
-    }
-    if (t.subtype === DecorationType.RUIN_PILLAR) {
-        _renderRuinPillar(ctx, t.pos, t.scale);
-        return;
-    }
-    if (t.subtype === DecorationType.DEAD_TREE) {
-        _renderDeadTree(ctx, t.pos, t.scale);
-        return;
-    }
-    if (t.subtype === DecorationType.CORRUPTED_HEART) {
-        _renderCorruptedHeart(ctx, t, time);
-        return;
-    }
-
-    // --- NEW: HOLLOW TREE ASSET ---
-    if (t.treeType === TreeType.HOLLOW_TREE && assets?.hollowTree) {
-        _renderAssetTree(ctx, t.pos, assets.hollowTree, t.scale);
-        return;
-    }
-
-    // --- NEW: CHERRY BLOSSOM ASSETS ---
-    if (t.treeType === TreeType.CHERRY_BLOSSOM_1 && assets?.cherry1) {
-        _renderAssetTree(ctx, t.pos, assets.cherry1, t.scale);
-        return;
-    }
-    if (t.treeType === TreeType.CHERRY_BLOSSOM_2 && assets?.cherry2) {
-        _renderAssetTree(ctx, t.pos, assets.cherry2, t.scale);
-        return;
-    }
-
-    // --- NEW: BUILDING RENDERER ---
-    if (t.subtype === DecorationType.BUILDING) {
-        drawBuilding(ctx, t, time);
-        return;
-    }
-
-    // --- NEW: SPIRIT CONSOLE RENDERER ---
-    if (t.subtype === DecorationType.SPIRIT_CONSOLE) {
-        drawBuilding(ctx, t, time); // drawBuilding now handles SPIRIT_CONSOLE dispatch
-        return;
-    }
-
-    // ==========================================
-    // SPRITE TREE (Using Tree1a.png)
-    // ==========================================
-    if (assets && assets.tree1 && assets.tree1.complete && assets.tree1.naturalWidth > 0) {
-        ctx.save();
-        ctx.translate(t.pos.x, t.pos.y);
-
-        // Deterministic Variations based on position
-        const treeSeed = t.pos.x * 13 + t.pos.y * 37;
-        const isFlipped = (treeSeed % 100 > 50);
-        const scaleVar = 0.9 + (treeSeed % 20) * 0.01; // 0.9 - 1.1
-        const finalScale = (t.scale || 1) * scaleVar;
-
-        // Wind Animation (Sway)
-        const windForce = Math.sin(time * 0.002 + t.pos.x * 0.005) * 0.03 + Math.sin(time * 0.01) * 0.01;
-
-        ctx.transform(isFlipped ? -finalScale : finalScale, 0, windForce, finalScale, 0, 0);
-
-        // Shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.2)';
-        ctx.beginPath();
-        // Counter-transform shadow to stay flat on ground? 
-        // Simply drawing it before transform is easier, but here we are already transformed.
-        // We want shadow to scale but not necessarily rotate.
-        // Let's draw shadow "flat" relative to the skew.
-        ctx.ellipse(0, 5, 20, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Draw Image (Tree1a.png)
-        // Adjust height to match game scale (approx 160-180px)
-        const targetH = 180;
-        const ratio = assets.tree1.width / assets.tree1.height;
-        const targetW = targetH * ratio;
-
-        // Anchor at bottom center (trunk base)
-        ctx.drawImage(assets.tree1, -targetW / 2, -targetH + 15, targetW, targetH);
-
-        ctx.restore();
-        return;
-    }
-
-    // Default Tree (Fallback to Procedural)
-    const cachedCanvas = _getCachedTree(palette, mapType, t.treeType); // Uses new TreeType logic
-
-    // Wind Effect Calculation: Slower, more natural sway
-    const windForce = Math.sin(time * 0.003 + t.pos.x * 0.01) * 0.1 + Math.sin(time * 0.01) * 0.05;
-    const scale = t.scale || 1;
-
-    ctx.save();
-    ctx.translate(t.pos.x, t.pos.y);
-
-    // Apply Skew Transform for "Bending" effect (Roots fixed, canopy moves)
-    ctx.transform(1, 0, windForce, 1, 0, 0);
-
-    ctx.scale(scale, scale);
-    // Draw offset to align base with pivot (0,0)
-    ctx.drawImage(cachedCanvas, -100, -170);
-    ctx.restore();
-};
+// [MIGRATED] drawDetailedTree → src/features/environment/TreeRenderer.ts
 
 // [MIGRATED] drawShrine → src/features/props/ShrineRenderer.ts
 export { drawShrine } from '../src/features/props/ShrineRenderer';
@@ -633,89 +528,6 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     ctx.restore();
 };
 
-// --- NEW BOSS VFX RENDERERS ---
-
-const drawVolumetricSpore = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    const radius = p.radius || 14;
-
-    // Dynamic Scale & Rotation - Pulsating like a living cell
-    const scalePulse = 1 + Math.sin(time * 0.15) * 0.1;
-    ctx.scale(scalePulse, scalePulse);
-    ctx.rotate(time * 0.05);
-
-    // Color Palette
-    const isEnraged = p.color === '#ef4444';
-    const cCore = isEnraged ? '#b91c1c' : '#15803d'; // Dark Red / Dark Green
-    const cMembrane = isEnraged ? '#ef4444' : '#4ade80'; // Bright Red / Bright Green
-    const cGlow = isEnraged ? '#fecaca' : '#bbf7d0'; // Pale Red / Pale Green
-
-    // 1. Trail (Droplets) - Replaces simple circles with randomized "slime balls"
-    for (let i = 0; i < 3; i++) {
-        const tOffset = (time * 0.1 + i * 2) % 5;
-        const dist = 14 + tOffset * 6; // Further out
-        const size = (7 - tOffset) * scalePulse;
-        if (size <= 0) continue;
-
-        ctx.fillStyle = cMembrane;
-        ctx.globalAlpha = 0.5 * (1 - tOffset / 5);
-        ctx.beginPath();
-        const angle = (time * 0.05 + i * 2 + p.id.charCodeAt(0));
-        // Oval shapes for trail
-        const trailX = -Math.cos(angle) * dist;
-        const trailY = -Math.sin(angle) * dist;
-        ctx.ellipse(trailX, trailY, size, size * 0.6, angle, 0, Math.PI * 2);
-        ctx.fill();
-    }
-    ctx.globalAlpha = 1.0;
-
-    // 2. Main Membrane (Irregular Cell)
-    // Draw a wobbly polygon + curve instead of a perfect circle
-    ctx.fillStyle = cMembrane;
-    ctx.beginPath();
-    const spikes = 12;
-    for (let i = 0; i <= spikes; i++) {
-        const theta = (i / spikes) * Math.PI * 2;
-        // Perlin-ish noise via sin stacking
-        const rVar = Math.sin(theta * 3 + time * 0.2) * 1.5 + Math.cos(theta * 5 - time * 0.3) * 1.0;
-        const rFinal = radius + rVar;
-        const x = Math.cos(theta) * rFinal;
-        const y = Math.sin(theta) * rFinal;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-
-    // Glow
-    ctx.shadowColor = cGlow;
-    ctx.shadowBlur = 20;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // 3. Nucleus (Dark Core)
-    ctx.fillStyle = cCore;
-    ctx.beginPath();
-    // Offset nucleus slightly for 3D depth feel
-    const nX = Math.sin(time * 0.1) * 2;
-    const nY = Math.cos(time * 0.1) * 2;
-    ctx.arc(nX, nY, radius * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 4. Surface Bubbles/Pores (Highlight)
-    ctx.fillStyle = '#fff';
-    ctx.globalAlpha = 0.4;
-    // Highlight bubble 1
-    ctx.beginPath();
-    ctx.ellipse(-radius * 0.3 + nX, -radius * 0.3 + nY, radius * 0.2, radius * 0.15, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-    // Highlight bubble 2 (smaller)
-    ctx.beginPath();
-    ctx.arc(radius * 0.3 + nX, -radius * 0.1 + nY, radius * 0.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-};
 
 
 
@@ -749,65 +561,6 @@ const drawVineSim = (ctx: CanvasRenderingContext2D, time: number, h: number, w: 
 
 
 
-
-const drawShockwave = (ctx: CanvasRenderingContext2D, p: Entity) => {
-    const maxDur = 60;
-    const progress = 1 - (p.duration! / maxDur);
-    // SAFETY: Clamp radius
-    const maxRadius = Math.min(p.radius * progress, 250);
-    const r = maxRadius;
-    const isEnraged = p.color === '#ef4444'; // Default red from Phase 2
-
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    ctx.scale(1, 0.6); // 3D perspective
-
-    // CHROMATIC ABERRATION (Simulate RGB split)
-    // We draw 3 layers with slight offsets in 'screen' mode
-    const layers = 3;
-    const colorChannels = isEnraged
-        ? ['#ff0000', '#ff4d00', '#ff8800'] // Red/Orange split
-        : ['#00ff00', '#00ff88', '#00ffcc']; // Green/Teal split
-
-    for (let i = 0; i < layers; i++) {
-        const offset = (i - 1) * 4; // -4, 0, 4 px shift
-        ctx.globalCompositeOperation = 'screen';
-
-        const lr = r - i * 5 + offset * 0.5;
-        if (lr < 0) continue;
-
-        ctx.beginPath();
-        ctx.arc(offset, 0, lr, 0, Math.PI * 2);
-
-        ctx.strokeStyle = colorChannels[i];
-        ctx.lineWidth = 4;
-        ctx.globalAlpha = (0.8 - i * 0.2) * (1 - progress);
-        ctx.stroke();
-
-        // Inner fill
-        ctx.fillStyle = colorChannels[i];
-        ctx.globalAlpha = 0.2 * (1 - progress);
-        ctx.globalCompositeOperation = 'lighter'; // Extra glow
-        ctx.fill();
-    }
-
-    // Reset Composite
-    ctx.globalCompositeOperation = 'source-over';
-
-    // Internal Dust Particles
-    const dustCount = 8;
-    ctx.fillStyle = isEnraged ? '#fee2e2' : '#dcfce7';
-    for (let k = 0; k < dustCount; k++) {
-        const a = (k / dustCount) * Math.PI * 2 + progress * 2;
-        const dr = r * 0.8;
-        ctx.globalAlpha = 0.5 * (1 - progress);
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * dr, Math.sin(a) * dr, 4, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    ctx.restore();
-};
 
 function drawBoar(ctx: CanvasRenderingContext2D, t: Entity, time: number) {
     ctx.save();
@@ -958,14 +711,7 @@ function drawBigYeti(ctx: CanvasRenderingContext2D, t: Entity, time: number) {
     ctx.restore();
 };
 
-// [MIGRATED] drawBioMissile → src/features/effects/ToxicEffectRenderer.ts
-export { drawBioMissile } from '../src/features/effects/ToxicEffectRenderer';
 
-// [MIGRATED] drawVenomBomb → src/features/effects/ToxicEffectRenderer.ts
-export { drawVenomBomb } from '../src/features/effects/ToxicEffectRenderer';
-
-// [MIGRATED] drawCataclysmNova → src/features/effects/ProjectileEffectRenderer.ts
-export { drawCataclysmNova } from '../src/features/effects/ProjectileEffectRenderer';
 
 function drawEliteKnight(ctx: CanvasRenderingContext2D, t: Entity, time: number) {
     ctx.save();
@@ -3988,3 +3734,4 @@ export const drawAtmosphere = (ctx: CanvasRenderingContext2D, width: number, hei
 
     ctx.restore();
 };
+
