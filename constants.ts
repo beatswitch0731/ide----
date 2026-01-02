@@ -14,6 +14,12 @@ export const CAMERA_ZOOM = 1.2; // Camera zoom factor (1.0 = normal, higher = cl
 
 export const IAIDO_CHARGE_FRAMES = 180; // 3.0 seconds at 60fps
 
+// [V3.3] Ascension Visual Config
+export const ASCENSION_CONFIG = {
+  COLORS: { CYAN: '#22d3ee', GOLD: '#fbbf24', BEAM_CORE: '#ffffff' },
+  DURATIONS: { DEPARTURE: 2500, ARRIVAL: 2000 }
+};
+
 // Rebalanced Stats
 export const CLASS_STATS: Record<CharacterClass, PlayerStats> = {
   [CharacterClass.SAMURAI]: {

@@ -22,7 +22,7 @@ import TutorialOverlay from './TutorialOverlay';
 import ProTipDanmaku from './game/ProTipDanmaku';
 
 // New Systems
-import { useGameInput } from '@/hooks/useGameInput';
+import { inputManager } from '@/src/features/input/InputManager'; // [NEW] Input Manager
 import { useSandboxControls } from '@/hooks/useSandboxControls';
 import { useAssetLoader } from '@/hooks/useAssetLoader';
 import * as PhysicsSystem from '@/systems/physicsSystem';
@@ -43,6 +43,11 @@ import { renderImpactBurst, renderDebris, renderLeaf } from '@/src/features/effe
 import { renderBullet, renderMagicProjectile, renderElectroBlast, renderTornado } from '@/src/features/projectiles/ProjectilesRenderer';
 import { renderDamageNumber, renderHealthBar, renderCooldownIndicator, renderAimLine } from '@/src/features/combat/CombatRenderer';
 import { renderPlayerHealthBar, renderSkillSlot, renderExpBar, renderLevelIndicator } from '@/src/features/ui/HudRenderer';
+import { RenderPipeline, RenderState } from '@/src/features/core/RenderPipeline';
+
+// [NEW] Ascension Feature (Refactored)
+import { updateLanding, updateDeparture, AscensionContext } from '@/src/features/ascension/AscensionLogic';
+import { renderLanding } from '@/src/features/ascension/AscensionRenderer';
 
 import * as EventSystem from '@/systems/eventSystem'; // Import Event System
 import { getBossForMap } from '@/data/bosses/bossData';
@@ -103,11 +108,7 @@ const isEntityOnScreen = (e: Entity, camera: Vector2) => {
 let _entityIdCounter = 0;
 const nextId = () => `e${++_entityIdCounter}`;
 
-// [V3.3] Ascension Visual Config
-const ASCENSION_CONFIG = {
-    COLORS: { CYAN: '#22d3ee', GOLD: '#fbbf24', BEAM_CORE: '#ffffff' },
-    DURATIONS: { DEPARTURE: 2500, ARRIVAL: 2000 }
-};
+// [V3.3] Ascension Visual Config (Moved to @/constants)
 
 const GameCanvas: React.FC<GameCanvasProps> = ({
     characterClass, weather, isPaused, onTogglePause, onGameOver, onVictory, onStatsUpdate,
@@ -559,13 +560,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
     // --- ACTIONS ---
     const handleTriggerSkill = (slot: number) => {
-        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
         CombatSystem.triggerSkill(ctx, slot, characterClass);
     };
 
     // NEW: Release skill callback for Xuanmen (MAGE) Charge/Release skills
     const handleReleaseSkill = (slot: number) => {
-        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
         CombatSystem.releaseXuanmenSkill(ctx, slot, characterClass);
     };
 
@@ -577,10 +578,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
         const dashSpeed = 15;
         let dirX = 0; let dirY = 0;
-        if (keysRef.current.has('KeyW') || keysRef.current.has('ArrowUp')) dirY -= 1;
-        if (keysRef.current.has('KeyS') || keysRef.current.has('ArrowDown')) dirY += 1;
-        if (keysRef.current.has('KeyA') || keysRef.current.has('ArrowLeft')) dirX -= 1;
-        if (keysRef.current.has('KeyD') || keysRef.current.has('ArrowRight')) dirX += 1;
+        if (inputManager.isKeyDown('KeyW') || inputManager.isKeyDown('ArrowUp')) dirY -= 1;
+        if (inputManager.isKeyDown('KeyS') || inputManager.isKeyDown('ArrowDown')) dirY += 1;
+        if (inputManager.isKeyDown('KeyA') || inputManager.isKeyDown('ArrowLeft')) dirX -= 1;
+        if (inputManager.isKeyDown('KeyD') || inputManager.isKeyDown('ArrowRight')) dirX += 1;
 
         if (dirX === 0 && dirY === 0) dirX = player.facing || 1;
         else { const len = Math.sqrt(dirX * dirX + dirY * dirY); dirX /= len; dirY /= len; }
@@ -1001,11 +1002,76 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     // --- USE HOOKS ---
-    const { keysRef, mouseRef } = useGameInput(
-        canvasRef, isPaused, levelUpOptions, evolutionOptions, onTogglePause, characterClass, playerRef,
-        addFloatingText, audioManager, handleTriggerSkill, handleTriggerDash, handleInteract, cameraRef,
-        handleReleaseSkill // NEW: For Xuanmen Charge/Release
-    );
+    // [NEW] Input System & Bindings
+    useEffect(() => {
+        if (canvasRef.current) inputManager.init(canvasRef.current);
+        inputManager.setPaused(isPaused);
+
+        // Define Bindings
+        const unbindDown = inputManager.onKeyDown((code) => {
+            // Escape handled in separate effect (Line 1224) - but we can consolidate if we want?
+            // Existing handler at 1224 handles 'Escape'. We can leave it or merge. 
+            // Let's leave escape to the existing listener to avoid conflict/duplication for now.
+            // Wait, useGameInput handled Escape? Yes. And GameCanvas at 1224 ALSO handles Escape? (Step 5152)
+            // Line 1224: window.addEventListener('keydown', handleKeyDown) checks Escape.
+            // So duplicate escape handling? 
+            // useGameInput called onTogglePause.
+            // 1224 calls onTogglePause OR setShowSettings(false).
+            // It seems redundant. I will skip Escape here.
+
+            if (isPaused || levelUpOptions || evolutionOptions) return;
+
+            // Reload
+            if (code === 'KeyR' && characterClass === 'GUNNER') {
+                const player = playerRef.current;
+                if (player.ammo! < player.maxAmmo! && !player.reloading) {
+                    player.reloading = true;
+                    const isFastReload = player.quickReloadBuffTimer && player.quickReloadBuffTimer > 0;
+                    player.reloadTimer = isFastReload ? 1000 : 2000;
+                    if (isFastReload) addFloatingText("快速装填!", player.pos.x, player.pos.y - 70, '#38bdf8', 1.2);
+                    else addFloatingText("装弹中...", player.pos.x, player.pos.y - 50, '#9ca3af', 1.2);
+                }
+            }
+
+            // Skills
+            if (code === 'Digit1') handleTriggerSkill(0);
+            if (code === 'Digit2') handleTriggerSkill(1);
+            if (code === 'Digit3') handleTriggerSkill(2);
+            if (code === 'Digit4') handleTriggerSkill(3);
+            if (code === 'KeyQ') handleTriggerSkill(3);
+
+            // Dash
+            if (code === 'ShiftLeft' || code === 'ShiftRight') handleTriggerDash();
+
+            // Interact
+            if ((code === 'KeyE' || code === 'KeyF') && typeof handleInteract === 'function') handleInteract();
+
+            // Parry
+            if (code === 'Space') {
+                if (characterClass === 'MAGE' && (!playerRef.current.parryCooldown || playerRef.current.parryCooldown <= 0)) {
+                    NewAudioManager.playTaijiParry();
+                }
+            }
+        });
+
+        const unbindUp = inputManager.onKeyUp((code) => {
+            // Mage Release
+            if (characterClass === 'MAGE') {
+                if (code === 'Digit1') handleReleaseSkill(0);
+                if (code === 'Digit2') handleReleaseSkill(1);
+            }
+        });
+
+        return () => {
+            unbindDown();
+            unbindUp();
+            inputManager.cleanup();
+        };
+    }, [isPaused, levelUpOptions, evolutionOptions, characterClass, showSettings]); // Removed onTogglePause dependency if not using escape here
+
+    // Shim for Refs (Legacy Support)
+    const keysRef = { current: inputManager.keys };
+    const mouseRef = { current: inputManager.mouse };
 
     const triggerLevelUp = () => {
         audioManager.playLevelUp(); statsRef.current.isPaused = true;
@@ -1292,118 +1358,38 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             // [V3.3] Ascension Departure Update
+            // [V3.3] Ascension Departure Update (Modular)
             if (departureRef.current.active) {
-                const dr = departureRef.current;
-                dr.timer += 16;
-
-                if (dr.phase === 'LAUNCH') {
-                    // Lock player velocity
-                    playerRef.current.velocity = { x: 0, y: 0 };
-                    // Fly Up Physics (Accelerate faster)
-                    const speed = 15 + (dr.timer / 500) * 50;
-                    playerRef.current.pos.y -= speed;
-
-                    // Trigger Whiteout sooner (600ms instead of 1000ms)
-                    if (dr.timer > 600) {
-                        dr.phase = 'WHITEOUT';
-                        dr.timer = 0; // Reset timer for fade-in
-                        setTransition({ active: true, opacity: 0, text: '', variant: 'CELESTIAL' });
-                    }
-                }
-                else if (dr.phase === 'WHITEOUT') {
-                    // Fade to White (faster)
-                    const opacity = Math.min(1, dr.timer / 300);
-                    setTransition(prev => ({ ...prev, opacity }));
-
-                    // Switch Map immediately when white (400ms instead of 800ms)
-                    if (dr.timer > 400) {
-                        departureRef.current.active = false;
-                        ascensionTimerRef.current = 0;
-                        // Call performMapTransition (Silent + Fast)
-                        scoreManager.reset(statsRef.current.level > 1 ? Math.floor(statsRef.current.level / 5) + 1 : 1); // Reset Score for new run
-                        performMapTransition(MapType.GRASSLAND, { x: 0, y: 0 }, 100, true);
-                    }
-                }
+                updateDeparture({
+                    player: playerRef.current,
+                    landingState: landingRef.current, // Not used by departure but satisfies context if unified, or we split context
+                    departureState: departureRef.current,
+                    props: propsRef.current,
+                    particles: particlesRef.current,
+                    triggerShake,
+                    audioManager,
+                    setTransition,
+                    performMapTransition,
+                    scoreManager,
+                    stats: statsRef.current
+                });
             }
 
-            // [V3.3] Cinematic Landing Update
+            // [V3.3] Cinematic Landing Update (Modular)
             if (landingRef.current.active) {
-                const ls = landingRef.current;
-                ls.timer += 16;
-
-                // [FIX] Find Reception Altar to center physics/spawns
-                // This ensures visually perfect alignment even if player drifted
-                let landingCenterX = playerRef.current.pos.x;
-                let landingCenterY = playerRef.current.pos.y;
-                const receptionAltar = propsRef.current.find(p => p.subtype === DecorationType.RECEPTION_ALTAR);
-                if (receptionAltar) {
-                    landingCenterX = receptionAltar.pos.x;
-                    landingCenterY = receptionAltar.pos.y;
-                }
-
-                if (ls.timer < ls.duration) {
-                    const progress = Math.min(1, ls.timer / ls.duration);
-                    const eased = easeOutQuart(progress);
-
-                    // [FIX] Lock X to Altar during descent for precision
-                    if (receptionAltar) {
-                        playerRef.current.pos.x = landingCenterX;
-                    }
-                    // Interpolate Y
-                    playerRef.current.pos.y = ls.startY + (ls.targetY - ls.startY) * eased;
-
-                    // Wind Logic
-                    ls.windParticles.forEach(p => {
-                        p.y -= p.speed;
-                        if (p.y < 0) {
-                            p.y = 600;
-                            p.x = (Math.random() - 0.5) * 100;
-                        }
-                    });
-
-                } else if (!ls.dustSpawned) {
-                    // IMPACT PHASE: 2.8s reached
-                    ls.dustSpawned = true;
-                    ls.active = false; // Release control
-
-                    // [FIX] Snap player to final center
-                    if (receptionAltar) {
-                        playerRef.current.pos.x = landingCenterX;
-                        playerRef.current.pos.y = landingCenterY;
-                    }
-
-                    // 1. Spawn Dust Wave -> REMOVED "Rough White Circle" (User Request)
-                    // Replaced with a few subtle impact sparks instead of a crude ring
-                    for (let i = 0; i < 8; i++) {
-                        spawnParticle({ x: landingCenterX, y: landingCenterY }, '#ffffff', 1, 5 + Math.random() * 5, 2);
-                    }
-
-                    // 2. Spawn Flying Leaves (Wind Gust) -> [FIX] Center on Altar
-                    for (let i = 0; i < 15; i++) {
-                        const angle = Math.random() * Math.PI * 2;
-                        const dist = 30 + Math.random() * 40;
-                        const speed = 4 + Math.random() * 6;
-                        particlesRef.current.push({
-                            id: `leaf_impact_${Date.now()}_${i}`,
-                            type: 'particle',
-                            particleType: 'LEAF',
-                            leafType: 'ORBIT',
-                            // [FIX] Follow Character (User Request)
-                            pos: { x: playerRef.current.pos.x + Math.cos(angle) * 10, y: playerRef.current.pos.y + Math.sin(angle) * 10 },
-                            velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed - 5 }, // Fly out and UP
-                            radius: 3,
-                            color: Math.random() > 0.5 ? '#fcd34d' : '#fbbf24', // Gold leaves
-                            hp: 0, maxHp: 0,
-                            duration: 50 + Math.random() * 20,
-                            rotation: Math.random() * Math.PI * 2,
-                            rotationSpeed: 0.2
-                        });
-                    }
-
-                    // 3. Heavy Stutter Impact
-                    triggerShake(40, 150); // Harder shake
-                    audioManager.playEarthRupture();
-                }
+                updateLanding({
+                    player: playerRef.current,
+                    landingState: landingRef.current,
+                    departureState: departureRef.current,
+                    props: propsRef.current,
+                    particles: particlesRef.current,
+                    triggerShake,
+                    audioManager,
+                    setTransition,
+                    performMapTransition,
+                    scoreManager,
+                    stats: statsRef.current
+                });
             }
 
             // NEW BOSS SYSTEM: Check prop activation (50 kills)
@@ -1510,7 +1496,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             // PERFORMANCE: Cache SPIRIT_SWORD filter result for this frame (avoids 3x O(n) iterations)
             const activeSwordsCache = projectilesRef.current.filter(p => p.projectileType === 'SPIRIT_SWORD');
 
-            const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef: mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+            const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
 
             // [PERF] Skip Camp & Event systems in Training Mode (no camps/events exist)
             if (gameMode !== GameMode.TRAINING) {
@@ -3902,344 +3888,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 cameraRef.current.y = Math.max(0, Math.min(cameraRef.current.y, MAP_HEIGHT * TILE_SIZE - zoomViewH));
             }
 
-            ctx.fillStyle = currentPalette.BG; ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // --- START WORLD RENDER ---
-
-            // 1. INK DOMAIN OVERLAY (Before World but over BG)
-            if (inkDomain) {
-                RenderSystem.drawInkDomain(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT, timeRef.current);
-            }
-
-            if (statsRef.current.currentMapType === MapType.ICE_WORLD && statsRef.current.weather === WeatherType.NEON_NIGHT) { RenderSystem.drawAurora(ctx, timeRef.current); }
-            ctx.save();
-            ctx.scale(dynamicZoom, dynamicZoom);
-            // [OPTIMIZATION] Sub-pixel rendering (Removed Math.floor) for smoother camera
-            ctx.translate(-cameraRef.current.x + shakeX / dynamicZoom, -cameraRef.current.y + shakeY / dynamicZoom);
-
-            const startCol = Math.floor(cameraRef.current.x / TILE_SIZE);
-            const endCol = startCol + Math.ceil(zoomViewW / TILE_SIZE) + 2;
-            const startRow = Math.floor(cameraRef.current.y / TILE_SIZE);
-            const endRow = startRow + Math.ceil(zoomViewH / TILE_SIZE) + 2;
-
-            // [FIX] Check Training Mode FIRST before map type
-            if (gameMode === GameMode.TRAINING) {
-                // [NEW] Sandbox Mode - Draw Grid INSTEAD of map tiles
-                // Must render in Screen Space (Identity) to cover the view
-                ctx.save();
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
-                drawGridBackground(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT, cameraRef.current, timeRef.current);
-                ctx.restore();
-                // NOTE: Entities (player, enemies, etc) are rendered in Phase 3 below
-            } else if (statsRef.current.currentMapType === MapType.DRAGON_PLATFORM) {
-                // SPECIAL RENDER: DRAGON PLATFORM (TIAN LONG TAI)
-                // Draw Background + Bagua + Particles (Replaces Phase 1 & 2)
-                const ASCENSION_DURATION = 300; // 5s [Synced with Logic]
-                const ascensionProgress = Math.min(1.0, ascensionTimerRef.current / ASCENSION_DURATION);
-                drawDragonPlatform(ctx, timeRef.current, ascensionProgress);
-
-                // [NEW] UI Prompt "Hold F" in World Space
-                if (Math.hypot(player.pos.x - 2016, player.pos.y - 2016) < 100) {
-                    const pct = Math.floor((ascensionTimerRef.current / ASCENSION_DURATION) * 100);
-                    const isCharging = ascensionTimerRef.current > 0;
-
-                    ctx.save();
-                    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
-                    ctx.beginPath();
-                    ctx.roundRect(2016 - 70, 2016 - 105, 140, 35, 5);
-                    ctx.fill();
-
-                    ctx.fillStyle = isCharging ? "#fbbf24" : "#ffffff";
-                    ctx.font = "bold 16px sans-serif";
-                    ctx.textAlign = "center";
-                    ctx.textBaseline = "middle";
-
-                    if (isCharging) {
-                        ctx.fillText(`飞升 ${Math.min(99, pct)}%`, 2016, 2016 - 88);
-                    } else {
-                        ctx.fillText("按住 [F] 飞升", 2016, 2016 - 88);
-                    }
-                    ctx.restore();
-                }
-            } else {
-                // STANDARD RENDER (Grassland / Snow)
-
-                // ============================================
-                // PHASE 1: RENDER WATER BODIES AS UNIFIED REGIONS
-                // PERFORMANCE: Use cached waterRegions instead of per-frame BFS
-                // ============================================
-                const camMinX = cameraRef.current.x - 100;
-                const camMaxX = cameraRef.current.x + INTERNAL_WIDTH + 100;
-                const camMinY = cameraRef.current.y - 100;
-                const camMaxY = cameraRef.current.y + INTERNAL_HEIGHT + 100;
-
-                // Draw visible water regions from cache
-                for (let i = 0; i < waterRegionsRef.current.length; i++) {
-                    const region = waterRegionsRef.current[i];
-                    // Quick AABB visibility check
-                    if (region.maxX < camMinX || region.minX > camMaxX || region.maxY < camMinY || region.minY > camMaxY) continue;
-
-                    // SAFETY: Skip abnormally large water regions (prevents fullscreen water bug)
-                    const regionW = region.maxX - region.minX;
-                    const regionH = region.maxY - region.minY;
-                    if (regionW > 10000 || regionH > 10000) {
-                        console.warn('[RenderSystem] Skipping oversized water region:', regionW, regionH);
-                        continue;
-                    }
-
-                    RenderSystem.drawEastSea(
-                        ctx,
-                        region.minX,
-                        region.minY,
-                        regionW,
-                        regionH,
-                        timeRef.current,
-                        statsRef.current.weather
-                    );
-                }
-
-                // ============================================
-                // PHASE 2: RENDER NON-WATER TILES (Layer 1 - Ground)
-                // ============================================
-                for (let y = Math.max(0, startRow); y <= Math.min(MAP_HEIGHT - 1, endRow); y++) {
-                    for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
-                        const tile = mapRef.current[y][x];
-                        if (tile === TileType.WATER) continue;
-                        const seed = mapSeedsRef.current[y][x];
-                        const decoration = groundDecorationsRef.current[y][x];
-
-                        // Check for Mountain to the North (for Cliff Overdraw)
-                        let northSeed = undefined;
-                        if (y > 0 && mapRef.current[y - 1][x] === TileType.MOUNTAIN && tile !== TileType.MOUNTAIN) {
-                            northSeed = mapSeedsRef.current[y - 1][x];
-                        }
-
-                        // Render Base Only (Ground)
-                        RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, puddlesRef.current, statsRef.current.weather, true, undefined, assets, false, northSeed);
-                    }
-                }
-            } // END MAP BACKGROUND RENDER BLOCK
-
-            // ============================================
-            // PHASE 3: RENDER SPRITES (Layer 2 - Interactables & Decoration)
-            // This runs for ALL modes (Dragon, Training, Standard)
-            // ============================================
-            // [FIX] Skip tile decorations in Training Mode (no map data)
-            if (gameMode !== GameMode.TRAINING) {
-                for (let y = Math.max(0, startRow); y <= Math.min(MAP_HEIGHT - 1, endRow); y++) {
-                    for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
-                        const tile = mapRef.current[y][x];
-                        if (tile === TileType.WATER) continue;
-                        const seed = mapSeedsRef.current[y][x];
-                        const decoration = groundDecorationsRef.current[y][x];
-                        // Render Decor Only
-                        RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, puddlesRef.current, statsRef.current.weather, false, undefined, assets, true);
-                    }
-                }
-            }
-            ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ripplesRef.current.forEach(r => { ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); });
-
-            // --- PERFORMANCE: Use for loops instead of filter() to avoid GC pressure ---
-            const viewBuffer = 150 / dynamicZoom; // Adjust buffer for zoom
-            const minX = cameraRef.current.x - viewBuffer; const maxX = cameraRef.current.x + zoomViewW + viewBuffer; const minY = cameraRef.current.y - viewBuffer; const maxY = cameraRef.current.y + zoomViewH + viewBuffer;
-
-            // Build render list directly with for loops (no intermediate arrays)
-            const renderList: Entity[] = [player];
-            if (portalRef.current) renderList.push(portalRef.current);
-
-            for (let i = 0; i < enemiesRef.current.length; i++) {
-                const e = enemiesRef.current[i];
-                if (e.pos.x > minX && e.pos.x < maxX && e.pos.y > minY && e.pos.y < maxY) renderList.push(e);
-            }
-            for (let i = 0; i < decorationsRef.current.length; i++) {
-                const e = decorationsRef.current[i];
-                if (e.pos.x > minX && e.pos.x < maxX && e.pos.y > minY && e.pos.y < maxY) renderList.push(e);
-            }
-            for (let i = 0; i < itemsRef.current.length; i++) {
-                const e = itemsRef.current[i];
-                if (e.pos.x > minX && e.pos.x < maxX && e.pos.y > minY && e.pos.y < maxY) renderList.push(e);
-            }
-            for (let i = 0; i < shrinesRef.current.length; i++) {
-                const e = shrinesRef.current[i];
-                if (!e.shrineUsed && e.pos.x > minX && e.pos.x < maxX && e.pos.y > minY && e.pos.y < maxY) renderList.push(e);
-            }
-            for (let i = 0; i < propsRef.current.length; i++) {
-                const e = propsRef.current[i];
-                if (e.propActive && e.pos.x > minX && e.pos.x < maxX && e.pos.y > minY && e.pos.y < maxY) renderList.push(e);
-            }
-            for (let i = 0; i < boatsRef.current.length; i++) {
-                const e = boatsRef.current[i];
-                if (e.pos.x > minX && e.pos.x < maxX && e.pos.y > minY && e.pos.y < maxY) renderList.push(e);
-            }
-            for (let i = 0; i < particlesRef.current.length; i++) { if (particlesRef.current[i].type === 'player') renderList.push(particlesRef.current[i]); }
-
-            // [NEW] Render Ground Decals (Scorch/Crater) BEFORE Entities
-            // Using simpler filter for ground layer
-            const groundParticles = particlesRef.current.filter(p =>
-                (p.particleType === 'SCORCH' || p.particleType === 'CRATER') &&
-                p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY
-            );
-            if (groundParticles.length > 0) {
-                RenderSystem.batchRenderParticles(ctx, groundParticles, timeRef.current);
-            }
-
-            renderList.sort((a, b) => {
-                if (Math.abs(a.pos.y - b.pos.y) < 0.1) {
-                    return a.id.localeCompare(b.id);
-                }
-                return a.pos.y - b.pos.y;
-            });
-            renderList.forEach(e => {
-
-                // Same scale for everyone, specific override for Dragon Stage done below or above
-                if (e.type === 'player' && isDragonStage) {
-                    ctx.save();
-                    ctx.translate(e.pos.x, e.pos.y);
-                    ctx.scale(0.85, 0.85); // Adjusted scale
-                    ctx.translate(-e.pos.x, -e.pos.y);
-                }
-
-                if (e.type === 'tree') RenderSystem.drawDetailedTree(ctx, e, currentPalette, timeRef.current, statsRef.current.currentMapType, assets);
-                else if (e.type === 'shrine') RenderSystem.drawShrine(ctx, e, timeRef.current);
-                else if (e.type === 'player' && inkDomain) {
-                    // --- VOID FORM RENDER ---
-                    if ((player.dashTimer && player.dashTimer > 0) || player.omnislash?.active) {
-                        RenderSystem.drawVoidDash(ctx, player, timeRef.current);
-                    } else {
-                        RenderSystem.drawVoidPresence(ctx, player, timeRef.current);
-                    }
-                }
-                // NEW: Five Elements Spirit Guardian (Render Behind Player)
-                else if (e.type === 'player' && player.modifiers?.hasFiveElements) {
-                    RenderSystem.drawFiveElementsSpirit(ctx, e, timeRef.current, player.fiveElementsPhase || 0);
-                    RenderSystem.drawPixelSprite(ctx, e, currentPalette, timeRef.current, characterClass);
-                }
-                else if (e.type === 'prop' && (e.subtype === DecorationType.LANTERN_POLE || e.subtype === DecorationType.CAMPFIRE_SAFE)) {
-                    // [NEW] Campfire Rendering (Monster Camps)
-                    // Use new renderer that respects locked/unlocked state
-                    renderCampfire({ ctx, time: timeRef.current, camera: { x: 0, y: 0 }, zoom: 1 }, e as any);
-                }
-                else if (e.type === 'prop' && e.subtype === DecorationType.LEVEL_ALTAR) {
-                    // [NEW] Level Up Altar Rendering
-                    RenderSystem.drawLevelAltar(ctx, e.pos.x, e.pos.y, timeRef.current);
-                }
-                else if (e.type === 'prop' && e.subtype === DecorationType.RECEPTION_ALTAR) {
-                    RenderSystem.renderReceptionAltar({ ctx, time: timeRef.current, camera: cameraRef.current, zoom: 1 }, e as any);
-                }
-                else if (e.type === 'prop' && e.subtype === DecorationType.ASCENSION_ALTAR) {
-                    RenderSystem.renderAscensionAltar({ ctx, time: timeRef.current, camera: cameraRef.current, zoom: 1 }, e as any);
-                }
-                else if (e.subtype === DecorationType.BOSS_ALTAR ||
-                    e.subtype === DecorationType.TOXIC_REACTOR ||
-                    e.subtype === DecorationType.SHOGUN_SHRINE ||
-                    e.subtype === DecorationType.HELLFIRE_TOTEM ||
-                    e.subtype === DecorationType.GLACIAL_CORE) {
-                    const bossState = bossManagerStateRef.current;
-                    // Active = Vulnerable (Unlocked + Not Boss Spawned + No Intro)
-                    const isVulnerable = bossState.propActivated && !bossState.bossSpawned && !bossState.introActive;
-                    const isBroken = bossState.bossSpawned || e.hp <= 0;
-                    RenderSystem.drawBossAltar(ctx, e.pos.x, e.pos.y, timeRef.current, isVulnerable, isBroken);
-                }
-                else if (e.type === 'enemy' && (
-                    e.enemyType === 'MIST_STALKER' ||
-                    e.enemyType === 'THUNDER_DRUMMER' ||
-                    e.enemyType === 'TANK' ||
-                    e.enemyType === 'SHOOTER' ||
-                    e.enemyType === 'CHASER' ||
-                    e.enemyType === 'ICE_SLIME' ||
-                    e.enemyType === 'DUMMY'
-                )) {
-                    RenderSystem.renderNewEnemy(ctx, e as any);
-                }
-                else RenderSystem.drawPixelSprite(ctx, e, currentPalette, timeRef.current, characterClass);
-
-                // Restore context if we scaled the player
-                if (e.type === 'player' && isDragonStage) {
-                    ctx.restore();
-                }
-            });
-
-            // [V3.3] Cinematic Landing Visuals (Wind & Beam)
-            if (landingRef.current.active) {
-                const ls = landingRef.current;
-                const { CYAN, GOLD } = ASCENSION_CONFIG.COLORS;
-
-                // [FIX] Follow Player (User Request)
-                // Removed Altar locking to ensure visuals track character exactly
-                let visualCenter = { x: player.pos.x, y: player.pos.y };
-
-                ctx.save();
-
-                // 1. BEAM DOWN (During Descent)
-                if (ls.timer < ls.duration) {
-                    const alpha = Math.min(1, ls.timer / 500); // Fade in
-                    ctx.globalCompositeOperation = 'lighter'; // Additive Glow
-
-                    // Outer Cyan
-                    ctx.fillStyle = `rgba(34, 211, 238, ${0.3 * alpha})`;
-                    ctx.fillRect(visualCenter.x - 70, cameraRef.current.y, 140, INTERNAL_HEIGHT);
-
-                    // Core White
-                    ctx.fillStyle = `rgba(255, 255, 255, ${0.6 * alpha})`;
-                    ctx.fillRect(visualCenter.x - 30, cameraRef.current.y, 60, INTERNAL_HEIGHT);
-
-                    ctx.globalCompositeOperation = 'source-over';
-                }
-                // 2. IMPACT SHOCKWAVE (High Fidelity Spirit Ripple)
-                else if (ls.dustSpawned) {
-                    const impactTime = ls.timer - ls.duration;
-                    const waveAlpha = Math.max(0, 1 - impactTime / 800);
-                    // Reduced max radius as requested ("Too big")
-                    const waveR = 20 + impactTime * 0.8;
-
-                    if (waveAlpha > 0) {
-                        ctx.save();
-                        // Flatten perspective
-                        ctx.translate(visualCenter.x, visualCenter.y);
-                        ctx.scale(1, 0.5);
-
-                        // Main Ring Gradient
-                        const grad = ctx.createRadialGradient(0, 0, waveR * 0.8, 0, 0, waveR);
-                        grad.addColorStop(0, 'rgba(34, 211, 238, 0)');
-                        grad.addColorStop(0.5, `rgba(34, 211, 238, ${waveAlpha * 0.5})`);
-                        grad.addColorStop(1, `rgba(255, 255, 255, ${waveAlpha})`);
-
-                        ctx.beginPath();
-                        ctx.arc(0, 0, waveR, 0, Math.PI * 2);
-                        ctx.strokeStyle = `rgba(255, 255, 255, ${waveAlpha})`;
-                        ctx.lineWidth = 2 * waveAlpha;
-                        ctx.stroke();
-
-                        // Fill
-                        ctx.fillStyle = grad;
-                        ctx.fill();
-
-                        ctx.restore();
-                    }
-                }
-
-                // 3. WIND LINES (Gold/Cyan)
-                ctx.translate(visualCenter.x, visualCenter.y);
-                ls.windParticles.forEach(p => {
-                    const localY = p.y - 300;
-                    const alpha = Math.min(1, Math.max(0, 1 - Math.abs(localY) / 300));
-                    ctx.globalAlpha = alpha * 0.8;
-                    // Mix Cyan and Gold based on random index
-                    ctx.fillStyle = Math.random() > 0.5 ? GOLD : CYAN;
-                    ctx.fillRect(p.x, localY, 2 + Math.random(), p.len);
-                });
-                ctx.restore();
-            }
-
-            // Build visible projectiles with for loop
-            const visibleProjectiles: Entity[] = [];
-            for (let i = 0; i < projectilesRef.current.length; i++) {
-                const p = projectilesRef.current[i];
-                if ((p.projectileType !== 'INK_DOMAIN' && p.projectileType !== 'FINALE_TRIGGER') && (p.projectileType === 'BEAM' || (p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY))) {
-                    visibleProjectiles.push(p);
-                }
-            }
-            RenderSystem.batchRenderProjectiles(ctx, visibleProjectiles, timeRef.current, cameraRef.current);
+            // [RenderPipeline] World Rendering delegation
+            // ... Logic moved to RenderPipeline.renderFrame ...
 
             for (let i = particlesRef.current.length - 1; i >= 0; i--) {
                 const p = particlesRef.current[i];
@@ -4284,94 +3934,65 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             // [PERF] Filter visible particles ONCE outside the loop
-            const visibleParticles = particlesRef.current.filter(p =>
-                (p.particleType !== 'SCORCH' && p.particleType !== 'CRATER') &&
-                p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY
-            );
-            RenderSystem.batchRenderParticles(ctx, visibleParticles, timeRef.current);
+            // [RenderPipeline] Batch Render & Highlights delegation
 
-            if (weatherParticlesRef.current.length > 0) { ctx.fillStyle = statsRef.current.weather === WeatherType.NEON_NIGHT ? 'rgba(56, 189, 248, 0.6)' : 'rgba(255, 255, 255, 0.4)'; const windX = statsRef.current.weather === WeatherType.NEON_NIGHT ? 0.2 : -1.5; weatherParticlesRef.current.forEach(wp => { wp.y += wp.speed * timeScale * 0.1; wp.x += windX * timeScale; if (wp.y > INTERNAL_HEIGHT) { wp.y = -10; wp.x = Math.random() * INTERNAL_WIDTH; } if (wp.x < -10) wp.x = INTERNAL_WIDTH + 10; if (statsRef.current.weather === WeatherType.NEON_NIGHT) { const alpha = 0.5 + Math.sin(timeRef.current * 0.05 + wp.offset) * 0.5; ctx.globalAlpha = alpha; ctx.fillRect(wp.x, wp.y, 2, 2); } else { ctx.beginPath(); ctx.moveTo(wp.x, wp.y); ctx.lineTo(wp.x + windX * 5, wp.y + wp.len); ctx.stroke(); } ctx.globalAlpha = 1.0; }); }
-            if (player.dashCooldownTimer && player.dashCooldownTimer > 0) { const w = 40; const h = 4; const pct = 1 - (player.dashCooldownTimer / 45); ctx.fillStyle = '#1e293b'; ctx.fillRect(player.pos.x - w / 2, player.pos.y + 35, w, h); ctx.fillStyle = '#bae6fd'; ctx.fillRect(player.pos.x - w / 2, player.pos.y + 35, w * pct, h); }
-            // --- INTERACTION HIGHLIGHTS ---
-            const pTx = Math.floor(player.pos.x / TILE_SIZE);
-            const pTy = Math.floor(player.pos.y / TILE_SIZE);
-            for (let oy = -4; oy <= 4; oy++) {
-                for (let ox = -4; ox <= 4; ox++) {
-                    const tx = pTx + ox; const ty = pTy + oy;
-                    if (tx >= 0 && tx < MAP_WIDTH && ty >= 0 && ty < MAP_HEIGHT) {
-                        const d = groundDecorationsRef.current[ty][tx];
-                        if (d && (d.subtype === DecorationType.BUILDING || d.type === DecorationType.BOSS_ALTAR)) {
-                            const dist = Math.hypot(player.pos.x - d.pos.x, player.pos.y - d.pos.y);
-                            if (dist < 80) {
-                                const bounce = Math.sin(timeRef.current * 0.005) * 5;
-                                ctx.save();
-                                ctx.translate(d.pos.x, d.pos.y - 65 + bounce);
-                                ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
-                                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8, -12); ctx.lineTo(8, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
-
-                                ctx.textAlign = 'center'; ctx.font = '900 20px sans-serif';
-                                ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
-                                ctx.strokeText("!", 0, -20); ctx.fillText("!", 0, -20);
-                                ctx.restore();
-                            }
-                        }
-                    }
-                }
-            }
-
-            // [RESTORED] Floating Text (Simple & Robust)
-            ctx.font = '900 24px "Arial Black", sans-serif';
-            ctx.textAlign = 'center';
+            // Update Floating Texts (Logic retained in GameCanvas, Render moved)
             textsRef.current.forEach(t => {
-                ctx.globalAlpha = Math.min(1.0, t.life / 20);
-
-                // Simple Hard Shadow
-                ctx.fillStyle = 'black';
-                ctx.fillText(t.text, t.x + 2, t.y + 2);
-
-                ctx.fillStyle = t.color;
-                ctx.fillText(t.text, t.x, t.y);
-
-                ctx.globalAlpha = 1.0;
-
                 t.life -= timeScale;
                 t.x += t.velocity.x * timeScale;
                 t.y += t.velocity.y * timeScale;
             });
             textsRef.current = textsRef.current.filter(t => t.life > 0);
 
-            ctx.restore();
+            // --- UNIFIED RENDER PIPELINE ---
+            const renderState: RenderState = {
+                time: timeRef.current,
+                camera: cameraRef.current,
+                stats: statsRef.current,
 
-            // --- AFTER WORLD RENDER (Screen Space Effects) ---
-            if (statsRef.current.currentMapType === MapType.DRAGON_PLATFORM) {
-                RenderSystem.drawAtmosphere(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT);
-            } else {
-                // Keep existing lighting for other maps
-                if (RenderSystem.drawAtmosphericLight) {
-                    RenderSystem.drawAtmosphericLight(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT, timeRef.current, statsRef.current.weather);
-                }
-            }
+                // Entities
+                player,
+                enemies: enemiesRef.current,
+                projectiles: projectilesRef.current,
+                particles: particlesRef.current,
+                items: itemsRef.current,
+                shrines: shrinesRef.current,
+                props: propsRef.current,
+                boats: boatsRef.current,
+                portal: portalRef.current,
 
-            // CINEMATIC VFX V2 (Vignette & Glitch)
-            if (statsRef.current.bossHp > 0) {
-                RenderSystem.drawCinematicOverlay(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT, statsRef.current);
-            }
+                // Map Data
+                map: mapRef.current,
+                mapSeeds: mapSeedsRef.current,
+                groundDecorations: groundDecorationsRef.current,
+                decorations: decorationsRef.current,
+                waterRegions: waterRegionsRef.current,
+                ripples: ripplesRef.current,
+                puddles: puddlesRef.current,
 
-            // BOSS INTRO OVERLAY (fullscreen)
-            renderBossIntro(ctx, bossManagerStateRef.current, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+                // Environment
+                weatherParticles: weatherParticlesRef.current,
+                floatingTexts: textsRef.current,
 
-            // 2. SHATTER EFFECT (Finale) - Screen Space
-            if (shatterProgressRef.current > 0) {
-                RenderSystem.drawScreenShatter(ctx, INTERNAL_WIDTH, INTERNAL_HEIGHT, shatterProgressRef.current);
-            }
+                // Context
+                gameMode,
+                characterClass,
+                currentPalette,
+                assets,
+                inkDomain,
+                isDragonStage,
 
-            // --- END WORLD RENDER ---
-            if (flashRef.current > 0) {
-                ctx.fillStyle = `rgba(255, 255, 255, ${flashRef.current})`;
-                ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
-            }
-
-            ctx.fillStyle = currentPalette.TINT; ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+                // Dynamic
+                ascensionTimer: ascensionTimerRef.current,
+                departureState: departureRef.current,
+                landingState: landingRef.current,
+                bossState: bossManagerStateRef.current,
+                shatterProgress: shatterProgressRef.current,
+                flashIntensity: flashRef.current,
+                shakeX,
+                shakeY
+            };
+            RenderPipeline.renderFrame(ctx, renderState);
 
             // [PERF] Strict Time-based throttle (100ms / 10Hz) to prevent React render spikes
             const currentTime = Date.now();

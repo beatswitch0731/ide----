@@ -3,7 +3,8 @@ import React from 'react';
 import { CLASS_STATS, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '../constants';
 import { Entity, CharacterClass, GameState, Vector2, ElementalType, PropType } from '../types';
 import { AudioSystem } from '../services/audioSystem';
-import NewAudioManager from '../services/AudioManager'; // Import the new singleton
+import { inputManager } from '@/src/features/input/InputManager'; // [NEW] Input Singleton
+import NewAudioManager from '../services/AudioManager'; // [RESTORED]
 
 export interface CombatContext {
     player: Entity;
@@ -13,7 +14,7 @@ export interface CombatContext {
     props: Entity[]; // Added props
     stats: GameState;
     mouse: Vector2;
-    mouseRef?: React.MutableRefObject<Vector2>;
+    // mouseRef?: React.MutableRefObject<Vector2>; // Removed in favor of InputManager
     camera: Vector2;
     audioManager: AudioSystem;
     addFloatingText: (text: string, x: number, y: number, color: string, scale?: number) => void;
@@ -362,7 +363,11 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                     NewAudioManager.playGatlingShot();
 
                     let currentAngle = baseAngle;
-                    if (ctx.mouseRef && ctx.mouseRef.current) { const mx = (ctx.mouseRef.current.x / zoom) + camera.x; const my = (ctx.mouseRef.current.y / zoom) + camera.y; currentAngle = Math.atan2(my - player.pos.y, mx - player.pos.x); }
+                    if (true) { // cleaned up check
+                        const mx = (inputManager.mouse.x / zoom) + camera.x;
+                        const my = (inputManager.mouse.y / zoom) + camera.y;
+                        currentAngle = Math.atan2(my - player.pos.y, mx - player.pos.x);
+                    }
                     for (let k = 0; k < shotsPerTick; k++) {
                         if (shotIndex >= totalShots) break;
                         const cyclePos = shotIndex % 14;
