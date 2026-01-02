@@ -169,9 +169,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             ripplesRef.current = [];
         }
 
-        // Only play if actually entering/switching, not every prop update
-        // (Though dependency array handles this, safely adding a check if needed)
-        audioManager.playLevelUp();
     }, [characterClass, gameMode]);
 
 
@@ -3609,7 +3606,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             } else if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
                 // [OPTIONAL] Visual cue for full XP?
                 if (Math.floor(timeRef.current) % 120 === 0) {
-                    addFloatingText("前往祭坛突破!", player.pos.x, player.pos.y - 60, '#22d3ee', 1.0);
+
                 }
             }
 

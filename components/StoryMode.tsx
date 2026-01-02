@@ -15,6 +15,8 @@ import { saveManager } from '@/services/saveManager';
 import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, CLASS_STATS, MAP_PALETTES, SPRITE_PALETTES } from '@/constants';
 import { CAMPAIGN_STEPS, LOCATIONS } from '@/data/storyCampaign';
 import { Play, Scroll, Clock, Sun, Moon, Loader2, Save, Trash2, Pause, LogOut, ChevronRight, ZoomIn } from 'lucide-react';
+import { drawDetailedTree } from '@/src/features/environment/TreeRenderer';
+import { drawTileDetail } from '@/src/features/environment/TileRenderer';
 
 // --- STORY MODE SPECIFIC BALANCING ---
 const STORY_STATS = {
@@ -555,7 +557,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
                     // Skip drawing tiles if in the sea area (handled by drawEastSea)
                     if (x >= SEA_START_TILE_X) continue;
 
-                    RenderSystem.drawTileDetail(ctx, x, y, mapRef.current[y][x], mapSeedsRef.current[y][x], groundDetailsRef.current[y][x], palette, timeRef.current, [], statsRef.current.weather, true);
+                    drawTileDetail(ctx, x, y, mapRef.current[y][x], mapSeedsRef.current[y][x], groundDetailsRef.current[y][x], palette, timeRef.current, [], statsRef.current.weather, true);
                 }
             }
 
@@ -609,7 +611,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             });
 
             // 1. Draw Floor Layer
-            floorLayer.forEach(e => RenderSystem.drawDetailedTree(ctx, e, palette, timeRef.current, MapType.GRASSLAND));
+            floorLayer.forEach(e => drawDetailedTree(ctx, e, palette, timeRef.current, MapType.GRASSLAND));
 
             // 2. Draw Main Layer (Sorted)
             const renderList = [
@@ -624,7 +626,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
 
             renderList.forEach(e => {
                 if (e.type === 'tree') {
-                    RenderSystem.drawDetailedTree(ctx, e, palette, timeRef.current, MapType.GRASSLAND);
+                    drawDetailedTree(ctx, e, palette, timeRef.current, MapType.GRASSLAND);
                 }
                 else if (e.type === 'npc') {
                     if (e.visualType === 'TANK') RenderSystem.drawPixelSprite(ctx, { ...e, enemyType: 'TANK' } as Entity, SPRITE_PALETTES.ENEMY_TANK, timeRef.current, CharacterClass.MAGE);
@@ -654,7 +656,7 @@ const StoryMode: React.FC<StoryModeProps> = ({ characterClass, onExit }) => {
             });
 
             // 3. Draw Roof Layer (Foreground)
-            roofLayer.forEach(e => RenderSystem.drawDetailedTree(ctx, e, palette, timeRef.current, MapType.GRASSLAND));
+            roofLayer.forEach(e => drawDetailedTree(ctx, e, palette, timeRef.current, MapType.GRASSLAND));
 
             RenderSystem.batchRenderProjectiles(ctx, projectilesRef.current, timeRef.current, cameraRef.current);
             RenderSystem.batchRenderParticles(ctx, particlesRef.current, timeRef.current);

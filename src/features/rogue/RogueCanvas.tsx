@@ -24,6 +24,8 @@ import * as LootSystem from '@/systems/lootSystem';
 import * as BossSystem from '@/src/features/bosses/core/BossSystem';
 import * as EventSystem from '@/systems/eventSystem'; // Import Event System
 import { getBossForMap } from '@/data/bosses/bossData';
+import { drawDetailedTree } from '@/src/features/environment/TreeRenderer';
+import { drawTileDetail } from '@/src/features/environment/TileRenderer';
 
 interface RogueCanvasProps {
     characterClass: CharacterClass;
@@ -195,13 +197,13 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
 
     // --- ACTIONS ---
     const handleTriggerSkill = (slot: number) => {
-        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
         CombatSystem.triggerSkill(ctx, slot, characterClass);
     };
 
     // NEW: Release skill callback for Xuanmen (MAGE) Charge/Release skills
     const handleReleaseSkill = (slot: number) => {
-        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
         CombatSystem.releaseXuanmenSkill(ctx, slot, characterClass);
     };
 
@@ -627,10 +629,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
     useEffect(() => {
         generateMap(MapType.GRASSLAND);
         lastTimeRef.current = Date.now();
-        // [NEW] Start-up Notification
-        setTimeout(() => {
-            addFloatingText("提示: 经验值满后需前往祭坛提升等级", playerRef.current.pos.x, playerRef.current.pos.y - 100, '#facc15', 5.0);
-        }, 3000);
+        // [NEW] Start-up Notification - REMOVED
     }, [characterClass]);
 
     useEffect(() => {
@@ -654,7 +653,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
 
             spatialHashRef.current.clear(); for (const enemy of enemiesRef.current) { spatialHashRef.current.insert(enemy); }
 
-            const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, mouseRef: mouseRef, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+            const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
             CombatSystem.updateFunnels(combatCtx, now, characterClass);
             CombatSystem.updateElementalSwords(combatCtx, now);
 
@@ -1269,7 +1268,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
             // if (statsRef.current.xp >= statsRef.current.xpToNextLevel) { triggerLevelUp(); }
             if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
                 if (Math.floor(now / 5000) > Math.floor(lastTimeRef.current / 5000)) { // Notify every ~5s
-                    addFloatingText("修为已满! 前往祭坛突破!", player.pos.x, player.pos.y - 100, '#06b6d4', 2.5);
+
                 }
             }
 
@@ -1361,7 +1360,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                     const seed = mapSeedsRef.current[y][x];
                     const decoration = groundDecorationsRef.current[y][x];
                     // Render Base Only
-                    RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, puddlesRef.current, statsRef.current.weather, true, undefined, assets, false);
+                    drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, timeRef.current, [], statsRef.current.weather, true);
                 }
             }
 
@@ -1393,7 +1392,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
             for (let i = 0; i < particlesRef.current.length; i++) { if (particlesRef.current[i].type === 'player') renderList.push(particlesRef.current[i]); }
             renderList.sort((a, b) => a.pos.y - b.pos.y);
             renderList.forEach(e => {
-                if (e.type === 'tree') RenderSystem.drawDetailedTree(ctx, e, currentPalette, timeRef.current, statsRef.current.currentMapType, assets);
+                if (e.type === 'tree') drawDetailedTree(ctx, e, currentPalette, timeRef.current, statsRef.current.currentMapType, assets);
                 else if (e.type === 'shrine') RenderSystem.drawShrine(ctx, e, timeRef.current);
                 else if (e.type === 'prop' && e.subtype === DecorationType.LEVEL_ALTAR) {
                     // [NEW] Level Up Altar Rendering

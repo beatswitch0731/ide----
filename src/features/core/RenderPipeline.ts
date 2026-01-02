@@ -12,6 +12,9 @@ import { BossManagerState } from '@/src/features/bosses/core/BossManager';
 
 // Renderers
 import * as RenderSystem from '@/systems/renderSystem';
+import { drawDetailedTree } from '@/src/features/environment/TreeRenderer';
+import { renderNewEnemy } from '@/src/features/enemies/EnemyRenderer';
+import { drawTileDetail } from '@/src/features/environment/TileRenderer';
 import { drawDragonPlatform } from '@/src/features/environment/DragonRenderer';
 import { renderCampfire } from '@/src/features/props/CampfireRenderer';
 import { renderBossIntro } from '@/src/features/bosses/core/BossManager';
@@ -187,7 +190,7 @@ export class RenderPipeline {
                         northSeed = mapSeeds[y - 1][x];
                     }
 
-                    RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, time, puddles, stats.weather, true, undefined, assets, false, northSeed);
+                    drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, time, puddles, stats.weather, true, undefined, assets, false, northSeed);
                 }
             }
         }
@@ -269,7 +272,7 @@ export class RenderPipeline {
                 ctx.translate(-e.pos.x, -e.pos.y);
             }
 
-            if (e.type === 'tree') RenderSystem.drawDetailedTree(ctx, e, currentPalette, time, stats.currentMapType, assets);
+            if (e.type === 'tree') drawDetailedTree(ctx, e, currentPalette, time, stats.currentMapType, assets);
             else if (e.type === 'shrine') RenderSystem.drawShrine(ctx, e, time);
             else if (e.type === 'player' && inkDomain) {
                 const p = e as Player;
@@ -315,7 +318,7 @@ export class RenderPipeline {
                 e.enemyType === 'ICE_SLIME' ||
                 e.enemyType === 'DUMMY'
             )) {
-                RenderSystem.renderNewEnemy(ctx, e as any);
+                renderNewEnemy(ctx, e as any);
             }
             else RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
 

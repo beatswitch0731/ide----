@@ -10,7 +10,7 @@ export interface ProTip {
 // General Tips (shown to all players)
 const GENERAL_TIPS: ProTip[] = [
     { text: "🎮 【操作指南】 WASD 移动 | 数字键 1-2-3-4 释放技能 | Shift 闪避", color: '#fbbf24', isSlowTip: true }, // [NEW] Controls Tip
-    { text: "🏛️ 经验满级后需前往【圣坛】突破等级! (按M查看地图)", color: '#22d3ee', isSlowTip: true }, // [NEW] Altar Tip
+
     { text: "💡 设置面板可切换外部BGM播放器，支持自定义歌单!", color: '#60a5fa' },
     { text: "🎰 【勇敢者转盘】 每波结束后出现，消耗生命值抽取强力属性!", color: '#a78bfa' }, // [NEW] Roulette Tip
     { text: "🪓 【探险技能】 按 F 键可开山伐木，开辟捷径或寻找隐藏资源!", color: '#84cc16' }, // [NEW] Interaction Tip
