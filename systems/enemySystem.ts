@@ -5,6 +5,7 @@ import { Entity, GameState, MapType, ItemType, TileType } from '@/types';
 import { AudioSystem } from '@/services/audioSystem';
 import { CampManager } from '@/src/features/camp/CampManager';
 import { scoreManager } from '@/src/features/rogue/systems/ScoreManager';
+import { EnemyRegistry } from '@/src/features/enemies/EnemyRegistry';
 
 const isTileBlocking = (tile: TileType) => {
     return tile === TileType.WATER || tile === TileType.MOUNTAIN;
@@ -69,57 +70,19 @@ export const spawnEnemy = (
     if (!validPosition) return lastSpawnTime;
 
     const typeRoll = Math.random();
-    let type: 'CHASER' | 'SHOOTER' | 'TANK' | 'ICE_SLIME' | 'YETI' = 'CHASER';
+    let type: string = 'CHASER';
     const isIce = stats.currentMapType === MapType.ICE_WORLD;
-    const difficultyTier = Math.floor(stats.level / 3);
-    const scaleMult = 1 + (difficultyTier * 0.4);
-
-    let hp = 90 * scaleMult;
-    let radius = 24;
-    let baseColor = '#5d4037';
-    let attackTimer = 0;
 
     if (isIce) {
-        baseColor = '#3b82f6';
-        if (typeRoll > 0.85) { type = 'YETI'; hp = 300 * scaleMult; radius = 35; baseColor = '#cbd5e1'; }
-        else { type = 'ICE_SLIME'; hp = 110 * scaleMult; }
+        if (typeRoll > 0.85) { type = 'YETI'; }
+        else { type = 'ICE_SLIME'; }
     } else {
-        if (typeRoll > 0.85) { type = 'TANK'; hp = 400 * scaleMult; radius = 35; baseColor = '#334155'; }
-        else if (typeRoll > 0.65) { type = 'SHOOTER'; hp = 60 * scaleMult; baseColor = '#166534'; attackTimer = Math.random() * 100; }
+        if (typeRoll > 0.85) { type = 'TANK'; }
+        else if (typeRoll > 0.65) { type = 'SHOOTER'; }
     }
 
-    let isElite = false;
-    let eliteAffix: 'SPEED' | 'TANK' | 'EXPLOSIVE' | undefined;
-    if (Math.random() < 0.05 && stats.level > 2) {
-        isElite = true;
-        hp *= 2.5;
-        const affixRoll = Math.random();
-        if (affixRoll < 0.33) eliteAffix = 'SPEED';
-        else if (affixRoll < 0.66) eliteAffix = 'TANK';
-        else eliteAffix = 'EXPLOSIVE';
-
-        if (eliteAffix === 'TANK') { hp *= 1.5; radius *= 1.3; }
-        if (isElite) baseColor = eliteAffix === 'SPEED' ? '#3b82f6' : eliteAffix === 'EXPLOSIVE' ? '#ef4444' : '#facc15';
-    }
-
-    enemies.push({
-        id: Math.random().toString(),
-        type: 'enemy',
-        enemyType: type,
-        pos: { x, y },
-        velocity: { x: 0, y: 0 },
-        radius,
-        color: baseColor,
-        hp,
-        maxHp: hp,
-        animFrame: Math.random() * 100,
-        hitFlash: 0,
-        facing: 1,
-        deathTimer: 0,
-        isElite,
-        eliteAffix,
-        specialAttackTimer: attackTimer
-    });
+    const enemy = EnemyRegistry.createEnemy(type, { x, y }, stats);
+    enemies.push(enemy);
 
     return now;
 };
