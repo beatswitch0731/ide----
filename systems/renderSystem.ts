@@ -43,8 +43,8 @@ import { drawFiveElementsSpirit as _drawFiveElementsSpirit } from '@/src/feature
 import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderCorruptedHeart } from '@/src/features/environment/DecorRenderer';
 import { renderBoatSprite as _renderBoatSprite } from '@/src/features/props/VehicleRenderer';
 import { drawShrine as _drawShrine } from '@/src/features/props/ShrineRenderer';
-import { drawTornado as _drawTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '@/src/features/effects/WeatherEffectRenderer';
-import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
+import { drawTornado as _drawWeatherTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '@/src/features/effects/WeatherEffectRenderer';
+import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
 import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawNebulaField as _drawNebulaField, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
 import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave } from '@/src/features/bosses/titan/TitanSkillRenderer';
@@ -54,6 +54,7 @@ import { renderLightningStrike, renderMushroomSpore } from '@/src/features/proje
 import { drawXuanmenSprite as _drawXuanmenSprite } from '@/src/features/characters/mage/MageRenderer';
 export { drawShadowClone } from '@/src/features/effects/ShadowCloneRenderer';
 export { drawInkRider } from '@/src/features/effects/InkRiderRenderer';
+import { renderThunderBurst as _renderThunderBurst } from '@/src/features/effects/ThunderEffectRenderer';
 
 // Helper for drawing rectangles
 const r = (ctx: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number) => {
@@ -2374,7 +2375,8 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'CATACLYSM_NOVA') _drawCataclysmNova(ctx, p, time);
         else if (p.projectileType === 'TOXIC_NOVA') drawShockwave(ctx, p);
         else if (p.projectileType === 'MUSHROOM_SPORE') renderMushroomSpore(ctx, p.pos, time, p.radius);
-        else if (p.projectileType === 'TORNADO') _drawTornado(ctx, p, time);
+        else if (p.projectileType === 'TORNADO') _drawSwordsmanTornado(ctx, p, time); // Use high-quality Swordsman renderer
+        else if (p.projectileType === 'THUNDER_BURST') _renderThunderBurst(ctx, p, time); // [NEW] Thunder God Burst
         // --- XUANMEN PROJECTILE RENDERING ---
         else if (p.projectileType === 'SPIRIT_TALISMAN') drawSpiritTalisman(ctx, p, time);
         else if (p.projectileType === 'SOUL_FIX_TALISMAN') drawSoulFixTalisman(ctx, p, time); // NEW: S1 Marking Talisman

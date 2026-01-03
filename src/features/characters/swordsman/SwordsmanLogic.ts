@@ -1,4 +1,4 @@
-import { CombatContext } from '@/systems/combatSystem';
+import { CombatContext, handleWindEndures } from '@/systems/combatSystem';
 import { Entity, CharacterClass, PlayerModifiers } from '@/types';
 import { inputManager } from '@/src/features/input/InputManager';
 import NewAudioManager from '@/services/AudioManager';
@@ -424,30 +424,188 @@ const handleSkill2 = (ctx: CombatContext, dt: number) => {
 // SKILL 3: DRAGON ASCENT (升龙)
 // =========================================================================
 const handleSkill3 = (ctx: CombatContext, dt: number) => {
-    const { player, projectiles, enemies, particles, stats } = ctx;
+    const { player, projectiles, enemies, particles, stats, audioManager, addFloatingText } = ctx;
     const s3 = player.swordsmanState?.skill3;
     const mods = (player.modifiers || {}) as PlayerModifiers;
     if (!s3 || !s3.active) return;
 
     if (s3.duration && s3.duration > 0) {
         s3.duration -= dt;
-        if (s3.duration <= 0) s3.active = false;
+        if (s3.duration <= 0) {
+            s3.active = false;
+            s3.tornadoId = undefined;
+            s3.isDashing = false;
+            player.isThunderDashing = false;
+        }
+    }
+
+    // ======================================================
+    // 雷神·降临: 冲刺帧更新逻辑 (Thunder Dash Update)
+    // ======================================================
+    if (s3.isDashing && s3.dashStartPos && s3.dashTargetPos) {
+        const dashSpeed = 0.08; // 进度增量 (约 12 帧完成冲刺)
+        s3.dashProgress = (s3.dashProgress || 0) + dashSpeed;
+
+        if (s3.dashProgress >= 1) {
+            // 冲刺完成
+            s3.dashProgress = 1;
+            player.pos.x = s3.dashTargetPos.x;
+            player.pos.y = s3.dashTargetPos.y;
+            s3.isDashing = false;
+            player.isThunderDashing = false;
+
+            // 终点雷爆伤害
+            const burstDamage = (stats.currentDamage || 10) * 3.0;
+            const burstRadius = s3.tornadoId === 'THUNDER_RESONANCE' ? 180 : 120;
+
+            enemies.forEach(e => {
+                if (e.deathTimer) return;
+                const dx = e.pos.x - player.pos.x;
+                const dy = e.pos.y - player.pos.y;
+                if (dx * dx + dy * dy < burstRadius * burstRadius) {
+                    e.hp -= burstDamage;
+                    e.hitFlash = 15;
+                    addFloatingText(Math.floor(burstDamage).toString(), e.pos.x, e.pos.y - 30, '#fbbf24', 1.5);
+                }
+            });
+
+            // 雷爆特效: 生成投射物用于渲染
+            projectiles.push({
+                id: Math.random().toString(),
+                type: 'projectile',
+                projectileType: 'THUNDER_BURST',
+                ownerId: player.id,
+                pos: { ...player.pos },
+                velocity: { x: 0, y: 0 },
+                radius: burstRadius,
+                color: '#fbbf24',
+                hp: 0, maxHp: 0,
+                duration: 20, // 短暂闪现
+                isResonance: s3.tornadoId === 'THUNDER_RESONANCE'
+            } as any);
+
+            // 共鸣状态：允许二段冲刺 (0.5s 内)
+            if (s3.tornadoId !== 'THUNDER_RESONANCE') {
+                s3.active = false;
+            }
+
+            ctx.triggerShake(8, 10);
+            NewAudioManager.playExplosion();
+        } else {
+            // 冲刺进行中: 插值移动
+            const progress = s3.dashProgress;
+            const easeProgress = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+            player.pos.x = s3.dashStartPos.x + (s3.dashTargetPos.x - s3.dashStartPos.x) * easeProgress;
+            player.pos.y = s3.dashStartPos.y + (s3.dashTargetPos.y - s3.dashStartPos.y) * easeProgress;
+
+            // 记录轨迹点 (用于渲染闪电轨迹)
+            if (!s3.dashTrailPoints) s3.dashTrailPoints = [];
+            s3.dashTrailPoints.push({ ...player.pos });
+            if (s3.dashTrailPoints.length > 30) s3.dashTrailPoints.shift(); // 限制长度
+
+            // 路径伤害: 穿透敌人
+            const trailDamage = (stats.currentDamage || 10) * 1.5;
+            const trailRadius = 50;
+            enemies.forEach(e => {
+                if (e.deathTimer) return;
+                const dx = e.pos.x - player.pos.x;
+                const dy = e.pos.y - player.pos.y;
+                if (dx * dx + dy * dy < trailRadius * trailRadius) {
+                    // 避免重复伤害：检查是否最近已被命中
+                    if (!(e as any).thunderHitCooldown) {
+                        e.hp -= trailDamage;
+                        e.hitFlash = 8;
+                        (e as any).thunderHitCooldown = 10; // 10 帧冷却
+                        addFloatingText(Math.floor(trailDamage).toString(), e.pos.x, e.pos.y - 30, '#fbbf24', 1.0);
+                    }
+                }
+                // 减少冷却
+                if ((e as any).thunderHitCooldown > 0) (e as any).thunderHitCooldown--;
+            });
+        }
+        return; // 冲刺期间跳过其他处理
     }
 
     if (mods.windGod || !mods.thunderGod) {
+        const timeScale = dt / 16.67;
         projectiles.forEach(p => {
             if (p.projectileType === 'TORNADO' && p.ownerId === player.id) {
-                const range = 200;
+                const isResonance = (p as any).isResonance;
+
+                // 共鸣龙卷吸附增强系数
+                const pullMult = isResonance ? 2.0 : 1.0;
+                const spinMult = isResonance ? 1.5 : 1.0;
+
+                // 吸附范围
+                const suctionRange = p.radius + 150;
+
                 enemies.forEach(e => {
+                    if (e.deathTimer) return;
                     const dx = p.pos.x - e.pos.x;
                     const dy = p.pos.y - e.pos.y;
                     const distSq = dx * dx + dy * dy;
-                    if (distSq < range * range && distSq > 100) {
+                    if (distSq < suctionRange * suctionRange) {
                         const dist = Math.sqrt(distSq);
-                        e.velocity.x += (dx / dist) * 2.0;
-                        e.velocity.y += (dy / dist) * 2.0;
+                        if (dist > 10) {
+                            // 1. 吸附效果 (Pull)
+                            const pullStrength = 0.8 * timeScale * pullMult;
+                            e.velocity.x += (dx / dist) * pullStrength;
+                            e.velocity.y += (dy / dist) * pullStrength;
+
+                            // 2. 旋转效果 (Spin)
+                            const spinStrength = 0.5 * timeScale * spinMult;
+                            e.velocity.x += (-dy / dist) * spinStrength;
+                            e.velocity.y += (dx / dist) * spinStrength;
+                        }
+
+                        // 3. 伤害判定
+                        if (dist < p.radius) {
+                            if (Math.random() < 0.25) {
+                                e.hp -= p.damage || 0;
+                                e.hitFlash = 5;
+                                if (Math.random() > 0.7) {
+                                    addFloatingText(Math.floor(p.damage || 0).toString(), e.pos.x, e.pos.y - 20, isResonance ? '#22d3ee' : '#f97316', 0.8);
+                                }
+                                handleWindEndures(player, e, stats, addFloatingText, particles, audioManager);
+                            }
+                        }
                     }
                 });
+
+                // ======================================================
+                // 风神·共鸣: 远程共鸣斩击 (Sword Resonance)
+                // 触发条件: 玩家攻击动画开始 (attackAnim === 1) 或 每45帧自动触发一次
+                // ======================================================
+                if (isResonance) {
+                    // 初始化共鸣计时器
+                    if (!(p as any).resonanceTimer) (p as any).resonanceTimer = 0;
+                    (p as any).resonanceTimer++;
+
+                    // 每45帧 (~0.75秒) 自动触发一次共鸣波 或 玩家攻击时触发
+                    const shouldTrigger = (p as any).resonanceTimer % 45 === 0 || player.attackAnim === 1;
+
+                    if (shouldTrigger) {
+                        NewAudioManager.playFlyingSwordAttack();
+
+                        // 共鸣伤害
+                        const resonanceDamage = (stats.currentDamage || 10) * 1.5;
+                        const resonanceRadius = p.radius * 1.2;
+
+                        enemies.forEach(e => {
+                            if (e.deathTimer) return;
+                            const dx = e.pos.x - p.pos.x;
+                            const dy = e.pos.y - p.pos.y;
+                            if (dx * dx + dy * dy < resonanceRadius * resonanceRadius) {
+                                e.hp -= resonanceDamage;
+                                e.hitFlash = 8;
+                                addFloatingText("共鸣!", e.pos.x, e.pos.y - 30, '#a855f7', 1.2);
+                            }
+                        });
+
+                        // 共鸣视觉: 仅使用屏幕震动和浮动文字，移除低级圆球粒子
+                        ctx.triggerShake(3, 5);
+                    }
+                }
             }
         });
     }
@@ -556,19 +714,185 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
         NewAudioManager.playSwordUnsheathe();
     } else if (slotIndex === 2) {
         const s3 = player.swordsmanState.skill3;
-        s3.active = true;
-        s3.duration = 4000;
-        NewAudioManager.playWindTornado();
-        addFloatingText("风卷!", player.pos.x, player.pos.y - 80, '#38bdf8', 2.0);
-        if (mods.windGod || !mods.thunderGod) {
-            projectiles.push({
-                id: Math.random().toString(), type: 'projectile', projectileType: 'TORNADO',
-                ownerId: player.id, pos: { x: player.pos.x, y: player.pos.y },
-                velocity: { x: 0, y: 0 }, radius: 60, color: '#38bdf8',
-                hp: 999, maxHp: 999, damage: stats.currentDamage * 0.5, duration: 4000
-            } as any);
+        const damageMult = calculateDamageMultiplier(player, stats);
+        const rangeMult = mods.rangeMult || 1.0;
+
+        // 风神·共鸣: 二段瞬移检测
+        if (s3.tornadoId) {
+            const tornado = projectiles.find(p => p.id === s3.tornadoId && p.projectileType === 'TORNADO');
+            if (tornado) {
+                // ... (执行瞬移，代码不变) ...
+                const originalPos = { ...player.pos };
+                player.pos.x = tornado.pos.x;
+                player.pos.y = tornado.pos.y;
+
+                addFloatingText("移形换影!", player.pos.x, player.pos.y - 80, '#22d3ee', 2.5);
+                ctx.triggerShake(12, 15);
+                NewAudioManager.playDash();
+
+                for (let i = 0; i < 15; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    particles.push({
+                        id: Math.random().toString(), type: 'particle',
+                        pos: { ...originalPos },
+                        velocity: { x: Math.cos(angle) * 4, y: Math.sin(angle) * 4 },
+                        radius: 5 + Math.random() * 5, color: '#22d3ee',
+                        hp: 0, maxHp: 0, duration: 30
+                    } as any);
+                }
+
+                const burstDamage = (stats.currentDamage || 10) * 4.0 * damageMult;
+                const burstRadius = tornado.radius * 2;
+                enemies.forEach(e => {
+                    if (e.deathTimer) return;
+                    const dx = e.pos.x - tornado.pos.x;
+                    const dy = e.pos.y - tornado.pos.y;
+                    if (dx * dx + dy * dy < burstRadius * burstRadius) {
+                        e.hp -= burstDamage;
+                        e.hitFlash = 15;
+                        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                        e.velocity.x += (dx / dist) * 15;
+                        e.velocity.y += (dy / dist) * 15;
+                        addFloatingText(Math.floor(burstDamage).toString(), e.pos.x, e.pos.y - 30, '#f43f5e', 1.5);
+                        spawnLeafParticles(particles, e.pos, 8);
+                    }
+                });
+
+                for (let i = 0; i < 30; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 5 + Math.random() * 10;
+                    particles.push({
+                        id: Math.random().toString(), type: 'particle',
+                        particleType: 'WIND_BLADE',
+                        pos: { ...tornado.pos },
+                        velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
+                        radius: 8 + Math.random() * 4, color: '#facc15',
+                        hp: 0, maxHp: 0, duration: 40, rotation: angle
+                    } as any);
+                }
+
+                tornado.duration = 0;
+                s3.tornadoId = undefined;
+                s3.active = false;
+                NewAudioManager.playExplosion();
+
+                if (!player.cooldowns) player.cooldowns = {};
+                player.cooldowns['s3'] = Date.now() + 500;
+                return;
+            } else {
+                // [FIX] ID存在但找不到实体 (可能存在Bug或被销毁)，重置ID并允许释放新技能
+                s3.tornadoId = undefined;
+            }
         }
-    } else if (slotIndex === 3) {
+
+        // 风神·共鸣: 一段释放
+        s3.active = true;
+        s3.duration = 5000;
+
+        // 分支判断: 风神 vs 雷神
+        if (mods.windGod) {
+            // 风神分支: 释放龙卷风
+            NewAudioManager.playWindTornado();
+            const worldMouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
+            const worldMouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
+            const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+
+            const isResonance = player.isIaidoCharged;
+            const tornadoSpeed = isResonance ? 2.0 : 7.3;
+            const tornadoRadius = isResonance ? 150 * rangeMult : 120 * rangeMult;
+            const tornadoDamage = isResonance ? (stats.currentDamage || 10) * 3.0 * damageMult : (stats.currentDamage || 10) * 2.1 * damageMult;
+            const tornadoDuration = isResonance ? 300 : 240;
+
+            const tornadoId = Math.random().toString();
+            projectiles.push({
+                id: tornadoId,
+                type: 'projectile',
+                projectileType: 'TORNADO',
+                ownerId: player.id,
+                pos: { x: player.pos.x, y: player.pos.y },
+                velocity: {
+                    x: Math.cos(angle) * tornadoSpeed,
+                    y: Math.sin(angle) * tornadoSpeed
+                },
+                radius: tornadoRadius,
+                color: isResonance ? '#22d3ee' : '#f97316',
+                hp: 999, maxHp: 999,
+                damage: tornadoDamage,
+                duration: tornadoDuration,
+                piercing: true,
+                isResonance: isResonance
+            } as any);
+
+            if (isResonance) {
+                s3.tornadoId = tornadoId;
+                player.isIaidoCharged = false;
+                player.stationaryTimer = 0;
+                addFloatingText("风神·共鸣!", player.pos.x, player.pos.y - 100, '#22d3ee', 2.5);
+                ctx.triggerShake(8, 10);
+                NewAudioManager.playChargeReady();
+
+                if (!player.cooldowns) player.cooldowns = {};
+                player.cooldowns['s3'] = Date.now() + 500;
+            } else {
+                addFloatingText("居合·龙卷!", player.pos.x, player.pos.y - 100, '#f97316', 2.0);
+                ctx.triggerShake(5, 8);
+            }
+        } else if (mods.thunderGod) {
+            // ======================================================
+            // 雷神·降临: 闪电冲刺穿透 (Thunder God Descent)
+            // ======================================================
+            const isResonance = player.isIaidoCharged;
+            const maxDashDistance = isResonance ? 600 : 400;
+
+            // 计算冲刺目标点
+            const worldMouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
+            const worldMouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
+            const dx = worldMouseX - player.pos.x;
+            const dy = worldMouseY - player.pos.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const clampedDist = Math.min(dist, maxDashDistance);
+            const angle = Math.atan2(dy, dx);
+
+            const targetX = player.pos.x + Math.cos(angle) * clampedDist;
+            const targetY = player.pos.y + Math.sin(angle) * clampedDist;
+
+            // 记录冲刺起点和轨迹
+            s3.active = true;
+            s3.isDashing = true;
+            s3.dashStartPos = { ...player.pos };
+            s3.dashTargetPos = { x: targetX, y: targetY };
+            s3.dashProgress = 0;
+            s3.dashTrailPoints = [{ ...player.pos }]; // 初始化轨迹点
+            s3.duration = 300; // 冲刺持续 ~0.3 秒 (约 18 帧)
+
+            // 角色进入"雷电化身"状态 (隐藏模型)
+            player.isThunderDashing = true;
+
+            // 消耗居合充能
+            if (isResonance) {
+                player.isIaidoCharged = false;
+                player.stationaryTimer = 0;
+                addFloatingText("雷神·共鸣!", player.pos.x, player.pos.y - 100, '#fbbf24', 2.5);
+
+                // 共鸣状态下记录二段冲刺ID
+                s3.tornadoId = 'THUNDER_RESONANCE';
+
+                if (!player.cooldowns) player.cooldowns = {};
+                player.cooldowns['s3'] = Date.now() + 500; // 0.5s后可二段
+            } else {
+                addFloatingText("雷神·降临!", player.pos.x, player.pos.y - 100, '#fbbf24', 2.0);
+            }
+
+            ctx.triggerShake(12, 15);
+            NewAudioManager.playExplosion();
+        } else {
+
+            // 无分支时的保底效果: 基础冲刺
+            addFloatingText("风刃·突进!", player.pos.x, player.pos.y - 100, '#94a3b8', 1.5);
+            ctx.triggerShake(3, 5);
+        }
+    }
+    else if (slotIndex === 3) {
         const s4 = player.swordsmanState.skill4;
         s4.active = true;
         s4.mode = mods.inkLandscape ? 'INK' : (mods.swordTomb ? 'TOMB' : undefined);

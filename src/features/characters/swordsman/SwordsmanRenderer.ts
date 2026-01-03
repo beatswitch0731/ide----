@@ -39,6 +39,11 @@ export interface IPlayerEntity {
  * @deprecated 使用 renderHanLi 代替
  */
 export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, palette: any, time: number) => {
+    // [雷神·降临] 冲刺期间隐藏角色模型 (化身雷电)
+    if ((entity as any).isThunderDashing) {
+        return; // Skip rendering - player is invisible during thunder dash
+    }
+
     // [V3.3 Scale Adjustment] Match Xuanmen Height (~85px)
     ctx.save();
     ctx.scale(1.4, 1.4);

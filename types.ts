@@ -541,6 +541,7 @@ export interface Entity {
     vampiricCharges?: number;
     funnelCooldowns?: number[];
     isIaidoCharged?: boolean;
+    isThunderDashing?: boolean; // [NEW] Thunder God dash invisibility state
     windEnduresCounter?: number;
     dashTimer?: number;
     dashCooldownTimer?: number;
@@ -674,7 +675,18 @@ export interface SwordsmanState {
         isCharging?: boolean;
         chargeProgress?: number; // [V5] Legacy charge ratio (0-1)
     };
-    skill3: { active: boolean; duration?: number }; // S3: Tornado/Dash
+    skill3: {
+        active: boolean;
+        duration?: number;
+        tornadoId?: string; // Wind God: Resonance Tornado ID
+        // Thunder God: Dash state
+        isDashing?: boolean;
+        dashStartPos?: Vector2;
+        dashTargetPos?: Vector2;
+        dashProgress?: number; // 0 to 1
+        dashTrailPoints?: Vector2[]; // For lightning trail rendering
+    }; // S3: Tornado/Dash + Resonance
+
     skill4: { active: boolean; mode?: 'INK' | 'TOMB'; targetPos?: Vector2 }; // S4: Ult
 }
 

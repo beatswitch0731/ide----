@@ -398,3 +398,182 @@ export const renderElementalSword = (ctx: CanvasRenderingContext2D, p: Entity, t
 
 // 向后兼容导出
 export const drawElementalSword = renderElementalSword;
+
+// ============================================================
+// 秘剑·风暴 (Wind God Tornado)
+// ============================================================
+
+/**
+ * 绘制秘剑·风暴龙卷风效果
+ * 包含螺旋上升的叶子粒子、旋转风带及3D深度排序
+ */
+export const renderTornado = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity,
+    time: number
+): void => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // 参数定义
+    const isResonance = (p as any).isResonance;
+    const height = 200; // 龙卷风高度
+    const maxRadius = p.radius * 1.5;
+    const minRadius = p.radius * 0.15;
+
+    // 渲染列表 (用于Z排序)
+    const renderList: {
+        z: number,
+        draw: (ctx: CanvasRenderingContext2D) => void
+    }[] = [];
+
+    // 粒子数量配置
+    const numBlades = 60; // 风刃粒子 (原落叶)
+    const numStrands = 25; // 能量风丝
+    const numDivineSparks = isResonance ? 30 : 0; // 神性粒子
+
+    // 1. 生成风刃粒子 (Replcing Leaves)
+    for (let i = 0; i < numBlades; i++) {
+        const speed = 0.0025;
+        const progress = (time * speed + (i / numBlades)) % 1.0;
+
+        // 核心半径计算 (抛物线形状)
+        const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 1.8);
+
+        // 螺旋运动
+        const spiralFreq = 18.0;
+        const angle = -time * 0.04 + progress * spiralFreq + (i * 132.5); // 增加随机性
+
+        // 3D 投影
+        const x = Math.cos(angle) * currentRadius;
+        const y = -progress * height;
+        const z = Math.sin(angle) * currentRadius;
+
+        // 颜色：风神青色渐变
+        let color = '#22d3ee'; // Default Cyan
+        let glowColor = 'rgba(34, 211, 238, 0.6)';
+        let size = 3;
+
+        if (isResonance) {
+            if (i % 5 === 0) { color = '#fef08a'; glowColor = 'rgba(254, 240, 138, 0.8)'; } // 金色神性
+            else if (i % 3 === 0) { color = '#cffafe'; glowColor = 'rgba(207, 250, 254, 0.5)'; } // 亮白高光
+        } else {
+            // 普通与原来保持一致或微调
+            color = '#fdba74';
+        }
+
+        renderList.push({
+            z: z,
+            draw: (c) => {
+                c.save();
+                c.translate(x, y);
+                // 缩放模拟透视
+                const scale = 0.5 + (z / maxRadius) * 0.5;
+                c.scale(scale, scale);
+                // 旋转跟随切线
+                c.rotate(angle + Math.PI / 2);
+
+                if (isResonance) {
+                    c.globalCompositeOperation = 'lighter';
+                    c.shadowColor = glowColor;
+                    c.shadowBlur = 10 * scale;
+                }
+
+                c.fillStyle = color;
+                c.beginPath();
+                // 绘制锐利的风刃形状
+                c.moveTo(0, -6);
+                c.quadraticCurveTo(3, 0, 0, 6);
+                c.quadraticCurveTo(-2, 0, 0, -6);
+                c.fill();
+
+                c.restore();
+            }
+        });
+    }
+
+    // 2. 生成能量风丝 (Replacing Dirt Strands)
+    for (let i = 0; i < numStrands; i++) {
+        const speed = 0.004;
+        const progress = (time * speed + (i / numStrands)) % 1.0;
+        const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 2);
+        const currentHeight = -progress * height;
+        const angle = -time * 0.05 + progress * 10.0 + (i * 7);
+        const z = Math.sin(angle) * currentRadius;
+
+        const strandAlpha = Math.sin(progress * Math.PI); // 两头淡中间浓
+        const strandColor = isResonance
+            ? `rgba(14, 165, 233, ${strandAlpha * 0.6})`
+            : `rgba(234, 88, 12, ${strandAlpha * 0.4})`;
+
+        renderList.push({
+            z: z,
+            draw: (c) => {
+                c.strokeStyle = strandColor;
+                c.lineWidth = (2 + progress * 3) * (0.8 + 0.4 * z / maxRadius);
+                c.lineCap = 'round';
+                c.beginPath();
+                // 绘制弧形风丝
+                c.ellipse(0, currentHeight, currentRadius, currentRadius * 0.25, 0, angle, angle + 1.2);
+                c.stroke();
+            }
+        });
+    }
+
+    // 3. 深度排序
+    renderList.sort((a, b) => a.z - b.z);
+
+    // 4. 底部共鸣法阵 (Resonance Ring - Ground Layer)
+    if (isResonance) {
+        ctx.save();
+        ctx.scale(1, 0.3); // 压扁成椭圆
+
+        // 内部深渊
+        const holeGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, minRadius * 3);
+        holeGrad.addColorStop(0, 'rgba(8, 51, 68, 0.8)'); // Deep Teal Core
+        holeGrad.addColorStop(1, 'rgba(8, 51, 68, 0)');
+        ctx.fillStyle = holeGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, minRadius * 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 外部冲击波纹
+        const ringScale = 1.0 + Math.sin(time * 0.1) * 0.05;
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.3)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, maxRadius * 0.8 * ringScale, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+    } else {
+        // 普通阴影
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, minRadius * 4, minRadius * 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 5. 绘制所有粒子
+    renderList.forEach(item => item.draw(ctx));
+
+    // 6. 顶部风眼 (Soft Eye)
+    if (isResonance) {
+        ctx.save();
+        ctx.translate(0, -height);
+        const eyeGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, maxRadius * 0.8);
+        eyeGrad.addColorStop(0, 'rgba(165, 243, 252, 0.4)');
+        eyeGrad.addColorStop(1, 'rgba(165, 243, 252, 0)');
+        ctx.fillStyle = eyeGrad;
+        ctx.beginPath();
+        ctx.scale(1, 0.4);
+        ctx.arc(0, 0, maxRadius * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    ctx.restore();
+};
+
+// 向后兼容导出
+export const drawTornado = renderTornado;
