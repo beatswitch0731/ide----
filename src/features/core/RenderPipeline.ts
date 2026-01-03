@@ -279,12 +279,20 @@ export class RenderPipeline {
                 if ((p.dashTimer && p.dashTimer > 0) || p.omnislash?.active) {
                     RenderSystem.drawVoidDash(ctx, p, time);
                 } else {
+                    // [V5] Ink Rider Visuals
+                    if (p.swordsmanState?.skill1?.active) {
+                        RenderSystem.drawInkRider(ctx, p, time);
+                    }
                     RenderSystem.drawVoidPresence(ctx, p, time);
                 }
             }
             else if (e.type === 'player' && (e as Player).modifiers?.hasFiveElements) {
                 const p = e as Player;
                 RenderSystem.drawFiveElementsSpirit(ctx, e, time, p.fiveElementsPhase || 0);
+                // [V5] Ink Rider Visuals
+                if (p.swordsmanState?.skill1?.active) {
+                    RenderSystem.drawInkRider(ctx, p, time);
+                }
                 RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
             }
             else if (e.type === 'prop' && (e.subtype === DecorationType.LANTERN_POLE || e.subtype === DecorationType.CAMPFIRE_SAFE)) {
@@ -320,7 +328,13 @@ export class RenderPipeline {
             )) {
                 renderNewEnemy(ctx, e as any);
             }
-            else RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
+            else {
+                // [V5 Fix] Strict check: Only render if Ink Rider branch is unlocked
+                if (e.type === 'player' && (e as Player).swordsmanState?.skill1?.active && ((e as Player).modifiers as any)?.inkRider) {
+                    RenderSystem.drawInkRider(ctx, e, time);
+                }
+                RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
+            }
 
             if (e.type === 'player' && isDragonStage) {
                 ctx.restore();

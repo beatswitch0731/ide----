@@ -91,52 +91,57 @@ export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     const headCenterY = torsoTop - neckHeight - headRadius + 1;
 
     // --- CLOUD RENDER START ---
-    ctx.save();
-    ctx.translate(0, footY + 8);
+    // [V5] Ink Rider Replacement: Hide cloud if surfing
+    const isInkRiderActive = (entity as any).swordsmanState?.skill1?.active;
 
-    const vx = entity.velocity.x;
-    const vy = entity.velocity.y;
-    const speed = Math.hypot(vx, vy);
+    if (!isInkRiderActive) {
+        ctx.save();
+        ctx.translate(0, footY + 8);
 
-    if (speed > 0.5) {
-        const trailLen = Math.min(speed, 8.0);
-        const dirX = vx / speed;
-        const dirY = vy / speed;
+        const vx = entity.velocity.x;
+        const vy = entity.velocity.y;
+        const speed = Math.hypot(vx, vy);
 
-        for (let i = 1; i <= 3; i++) {
-            const wobble = Math.sin(t * 10 + i * 2) * 2;
-            const tx = -dirX * (i * 6 + trailLen) + (-dirY * wobble);
-            const ty = -dirY * (i * 6 + trailLen) + (dirX * wobble);
+        if (speed > 0.5) {
+            const trailLen = Math.min(speed, 8.0);
+            const dirX = vx / speed;
+            const dirY = vy / speed;
 
-            const trailSize = (1.0 - i * 0.25) * 0.8;
-            const trailAlpha = (0.6 - i * 0.15) * Math.min(1.0, speed / 2);
+            for (let i = 1; i <= 3; i++) {
+                const wobble = Math.sin(t * 10 + i * 2) * 2;
+                const tx = -dirX * (i * 6 + trailLen) + (-dirY * wobble);
+                const ty = -dirY * (i * 6 + trailLen) + (dirX * wobble);
 
-            ctx.save();
-            ctx.translate(tx, ty);
-            ctx.scale(trailSize, trailSize);
-            ctx.fillStyle = `rgba(255, 255, 255, ${trailAlpha})`;
-            ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
-            if (i === 1) {
-                ctx.strokeStyle = `rgba(255, 255, 255, ${trailAlpha * 0.5})`;
-                ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-15, 0); ctx.stroke();
+                const trailSize = (1.0 - i * 0.25) * 0.8;
+                const trailAlpha = (0.6 - i * 0.15) * Math.min(1.0, speed / 2);
+
+                ctx.save();
+                ctx.translate(tx, ty);
+                ctx.scale(trailSize, trailSize);
+                ctx.fillStyle = `rgba(255, 255, 255, ${trailAlpha})`;
+                ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+                if (i === 1) {
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${trailAlpha * 0.5})`;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-15, 0); ctx.stroke();
+                }
+                ctx.restore();
             }
-            ctx.restore();
         }
+
+        const cloudAlpha = 0.8 + Math.sin(t * 3) * 0.15;
+        const cloudPulse = 0.9 + Math.sin(t * 2) * 0.05;
+
+        ctx.scale(cloudPulse, cloudPulse);
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${cloudAlpha})`;
+        ctx.beginPath(); ctx.ellipse(0, 4, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-12, 2, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(12, 2, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -3, 8, 0, Math.PI * 2); ctx.fill();
+
+        ctx.restore();
     }
-
-    const cloudAlpha = 0.8 + Math.sin(t * 3) * 0.15;
-    const cloudPulse = 0.9 + Math.sin(t * 2) * 0.05;
-
-    ctx.scale(cloudPulse, cloudPulse);
-
-    ctx.fillStyle = `rgba(255, 255, 255, ${cloudAlpha})`;
-    ctx.beginPath(); ctx.ellipse(0, 4, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(-12, 2, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(12, 2, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, -3, 8, 0, Math.PI * 2); ctx.fill();
-
-    ctx.restore();
     // --- CLOUD RENDER END ---
 
     // Scabbard and body rendering

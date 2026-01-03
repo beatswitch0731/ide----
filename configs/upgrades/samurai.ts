@@ -1,11 +1,11 @@
 /**
- * Samurai Upgrades - 居合升级
+ * Samurai Upgrades - 居合升级 (V5)
  * 居合专属升级池
  */
 
 import { Upgrade, CharacterClass } from '../../types';
 
-// 普通升级池
+// 普通升级池 (Common Improvements)
 export const SAMURAI_UPGRADES: Upgrade[] = [
     // Common / Stat Tweaks
     {
@@ -15,7 +15,7 @@ export const SAMURAI_UPGRADES: Upgrade[] = [
         rarity: 'COMMON',
         icon: 'sword',
         classSpecific: CharacterClass.SAMURAI,
-        apply: (m) => m.rangeMult += 0.2
+        apply: (m) => m.rangeMult = (m.rangeMult || 1) + 0.2
     },
     {
         id: 'lightweight_grip',
@@ -24,10 +24,8 @@ export const SAMURAI_UPGRADES: Upgrade[] = [
         rarity: 'COMMON',
         icon: 'wind',
         classSpecific: CharacterClass.SAMURAI,
-        apply: (m) => m.fireRateMult *= 0.85
+        apply: (m) => m.fireRateMult = (m.fireRateMult || 1) * 0.85 // Lower delay = faster
     },
-
-    // Rare Mechanics
     {
         id: 'zanshin',
         name: '残心 (格挡)',
@@ -36,18 +34,6 @@ export const SAMURAI_UPGRADES: Upgrade[] = [
         icon: 'shield',
         classSpecific: CharacterClass.SAMURAI,
         apply: (m) => m.blockChance = (m.blockChance || 0) + 0.15
-    },
-
-    // Epic Mechanics
-    {
-        id: 'seppuku_cull',
-        name: '介错 (斩杀)',
-        description: '立即处决生命值低于 20% 的非BOSS敌人',
-        rarity: 'EPIC',
-        icon: 'skull',
-        classSpecific: CharacterClass.SAMURAI,
-        maxStacks: 1,
-        apply: (m) => m.executionThreshold = 0.2
     },
     {
         id: 'kendo_sweetspot',
@@ -59,67 +45,104 @@ export const SAMURAI_UPGRADES: Upgrade[] = [
         maxStacks: 1,
         apply: (m) => m.hasSweetSpot = true
     },
-
-    // Legendary Mechanics
-    {
-        id: 'ink_wave',
-        name: '墨流 (剑气)',
-        description: '挥刀时斩出飞行的墨水剑气 (继承攻击特效)',
-        rarity: 'LEGENDARY',
-        icon: 'wind',
-        classSpecific: CharacterClass.SAMURAI,
-        apply: (m) => m.hasBladeWave = true
-    },
-    {
-        id: 'niten_ichiryu',
-        name: '二天一流',
-        description: '额外触发一次斩击 (多重攻击)',
-        rarity: 'LEGENDARY',
-        icon: 'copy',
-        classSpecific: CharacterClass.SAMURAI,
-        apply: (m) => m.extraProjectiles += 1
-    },
 ];
 
-// 专属进化池
+// 专属进化池 (Skill Evolutions - V5)
+// skillSlot: 0=S1, 1=S2, 2=S3, 3=S4
 export const SAMURAI_EVOLUTIONS: Upgrade[] = [
+    // S1: Dash Branches (skillSlot: 0)
     {
-        id: 'iaido_cyclone',
-        name: '居合·龙卷',
-        description: '【专属】居合状态下，【墨流·断空】化为一道向前移动的龙卷风，持续吸附并切割路径上的敌人。',
+        id: 'shadow_echo',
+        name: '影·双生 (Shadow)',
+        description: '【S1分支】冲刺留下残影，并在3秒内可再次激活回到残影位置。',
+        rarity: 'LEGENDARY',
+        icon: 'users',
+        classSpecific: CharacterClass.SAMURAI,
+        skillSlot: 0,
+        maxStacks: 1,
+        apply: (m) => m.shadowEcho = true
+    },
+    {
+        id: 'ink_rider',
+        name: '墨·踏浪 (Surfer)',
+        description: '【S1分支】冲刺变为持续踏浪状态，移动速度大幅提升并撞击敌人。',
         rarity: 'LEGENDARY',
         icon: 'wind',
         classSpecific: CharacterClass.SAMURAI,
+        skillSlot: 0,
         maxStacks: 1,
-        apply: (m) => m.iaidoCyclone = true
+        apply: (m) => m.inkRider = true
+    },
+
+    // S2: Spirit Blades Branches (skillSlot: 1)
+    {
+        id: 'sword_array',
+        name: '剑阵·绝对防御 (Buzzsaw)',
+        description: '【S2分支】释放后飞剑不再飞出，而是以5倍速环绕自身，形成绝对防御领域，绞杀近身敌人并弹开子弹。',
+        rarity: 'LEGENDARY',
+        icon: 'shield',
+        classSpecific: CharacterClass.SAMURAI,
+        skillSlot: 1,
+        maxStacks: 1,
+        apply: (m) => m.swordArray = true
     },
     {
-        id: 'blade_dance',
-        name: '万剑归宗',
-        description: '【专属】御剑数量 +5，大幅提升剑阵火力。',
+        id: 'homing_blades',
+        name: '万剑·归宗 (Homing)',
+        description: '【S2分支】释放御剑时，飞剑数量翻倍并自动追踪全屏敌人。',
         rarity: 'LEGENDARY',
         icon: 'sword',
         classSpecific: CharacterClass.SAMURAI,
+        skillSlot: 1,
         maxStacks: 1,
-        apply: (m) => m.bladeDance = true
+        apply: (m) => m.homingBlades = true
     },
+
+    // S3: Dragon Ascent Branches (skillSlot: 2)
     {
-        id: 'wind_endures',
-        name: '风难熄',
-        description: '【专属】每造成 4 次伤害，触发一次风刃追击 (80% 伤害)。',
+        id: 'wind_god',
+        name: '秘剑·风神 (Tornado)',
+        description: '【S3分支】升龙斩化为巨大的风暴，持续吸附并切割周围敌人。',
         rarity: 'LEGENDARY',
         icon: 'wind',
         classSpecific: CharacterClass.SAMURAI,
-        apply: (m) => m.windEndures = true
+        skillSlot: 2,
+        maxStacks: 1,
+        apply: (m) => m.windGod = true
     },
     {
-        id: 'iaido_master',
-        name: '居合·极意',
-        description: '【专属】解锁居合架势：静止 2 秒后，下一次斩击造成 250% 伤害 (范围大幅提升)。',
+        id: 'thunder_god',
+        name: '秘剑·雷神 (Thunder)',
+        description: '【S3分支】升龙斩伴随落雷，对大范围敌人造成瞬间爆发伤害与眩晕。',
         rarity: 'LEGENDARY',
-        icon: 'target',
+        icon: 'zap',
         classSpecific: CharacterClass.SAMURAI,
+        skillSlot: 2,
         maxStacks: 1,
-        apply: (m) => m.iaidoMultiplier = 2.5
+        apply: (m) => m.thunderGod = true
     },
+
+    // S4: Ultimate Branches (skillSlot: 3)
+    {
+        id: 'ink_landscape',
+        name: '绝景·水墨江山',
+        description: '【S4分支】大招变为全屏泼墨，对所有敌人造成巨额伤害并定身。',
+        rarity: 'LEGENDARY',
+        icon: 'image',
+        classSpecific: CharacterClass.SAMURAI,
+        skillSlot: 3,
+        maxStacks: 1,
+        apply: (m) => m.inkLandscape = true
+    },
+    {
+        id: 'sword_tomb',
+        name: '绝景·无量剑冢',
+        description: '【S4分支】大招召唤无数神剑从天而降，轰炸鼠标指向的区域。',
+        rarity: 'LEGENDARY',
+        icon: 'download',
+        classSpecific: CharacterClass.SAMURAI,
+        skillSlot: 3,
+        maxStacks: 1,
+        apply: (m) => m.swordTomb = true
+    }
 ];

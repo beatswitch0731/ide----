@@ -52,6 +52,8 @@ import { drawDetailedBullet as _drawDetailedBullet, drawMuzzleFlash as _drawMuzz
 export { renderNewEnemy } from '@/src/features/enemies/EnemyRenderer'; // New Enemy Renderer Export
 import { renderLightningStrike, renderMushroomSpore } from '@/src/features/projectiles/ProjectilesRenderer';
 import { drawXuanmenSprite as _drawXuanmenSprite } from '@/src/features/characters/mage/MageRenderer';
+export { drawShadowClone } from '@/src/features/effects/ShadowCloneRenderer';
+export { drawInkRider } from '@/src/features/effects/InkRiderRenderer';
 
 // Helper for drawing rectangles
 const r = (ctx: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number) => {
@@ -2384,7 +2386,7 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'GRAVITY_VORTEX') drawGravityVortex(ctx, p, time); // NEW: S2 Targeting Vortex
         else if (p.projectileType === 'VOID_RIFT') drawVoidRift(ctx, p, time); // NEW: S3 Cosmic Rift
         else if (p.projectileType === 'LIGHTNING_STRIKE') renderLightningStrike(ctx, p.pos, time, p.duration || 60); // NEW: S1 Render
-        else if (p.projectileType === 'SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // NEW: S3 Evolution
+        // else if (p.projectileType === 'SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // DUPLICATE REMOVED
         else if (p.projectileType === 'VOID_SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // NEW: S3 Evolution Gate Variant
         else if (p.projectileType === 'NEBULA_FIELD') _drawNebulaField(ctx, p, time); // NEW: S4 Evolution
         else if (p.projectileType === 'CHAIN_LIGHTNING') _drawChainLightning(ctx, p, time); // NEW: Talisman Storm

@@ -110,7 +110,8 @@ export enum DecorationType {
     SHOGUN_SHRINE = 'SHOGUN_SHRINE', // Rotting Shogun
     HELLFIRE_TOTEM = 'HELLFIRE_TOTEM', // Devil Boy
     GLACIAL_CORE = 'GLACIAL_CORE',  // Glacial Construct
-    CAMPFIRE_SAFE = 'CAMPFIRE_SAFE' // [NEW] Interactive Rogue Campfire
+    CAMPFIRE_SAFE = 'CAMPFIRE_SAFE', // [NEW] Interactive Rogue Campfire
+    SHADOW_CLONE = 'SHADOW_CLONE'   // [NEW] Samurai Shadow Clone
 }
 
 // [NEW] Interaction Types
@@ -297,6 +298,8 @@ export interface PlayerModifiers {
     rangeMult: number;
     maxHpMult: number;
     extraProjectiles: number;
+    // Skill Modifiers
+
     blockChance?: number;
     executionThreshold?: number;
     funnelCount?: number;
@@ -312,10 +315,29 @@ export interface PlayerModifiers {
     hasSweetSpot?: boolean;
     hasBladeWave?: boolean;
     iaidoCyclone?: boolean;
+    // S1 Branches
     bladeDance?: boolean;
     windEndures?: boolean;
     inkTrail?: boolean;
     dragonFury?: boolean;
+    unlockIaido?: boolean; // [V5] Level 5 Auto-unlock
+    rollingInk?: boolean;  // [V5] S1 Rolling Ink (Deprecated/Refactored to Shadow Echo)
+    shadowEcho?: boolean;  // [V5] S1 Shadow Echo
+    inkRider?: boolean;    // [V5] S1 Ink Rider
+
+    // S2 (Spirit Blades) Branches
+    swordArray?: boolean;   // S2 A (Fixed Array)
+    homingBlades?: boolean; // S2 B (Split Homing)
+    bladeBarrier?: boolean; // V5 S2-A Alias
+    seekingTruth?: boolean; // V5 S2-B Alias
+
+    // S3 (Dragon Ascent) Branches
+    windGod?: boolean;      // S3 A
+    thunderGod?: boolean;   // S3 B
+
+    // S4 (Ultimate) Branches
+    inkLandscape?: boolean; // S4 A
+    swordTomb?: boolean;    // S4 B
     // Xuanmen (Mage) Modifiers
     // REWORKED UPGRADES
     hasSealingArray?: boolean;    // S1 Evo: Nine-Character Seal
@@ -418,7 +440,7 @@ export interface GameState {
     hitStopTimer?: number; // [NEW] Frames to freeze game for impact effect
 }
 
-export type SwordState = 'ORBIT' | 'ATTACKING' | 'RETURNING';
+export type SwordState = 'ORBIT' | 'FLYING' | 'ATTACKING' | 'RETURNING' | 'BARRIER' | 'INTERCEPTOR' | 'HOMING' | 'TURRET';
 
 // Xuanmen Skill State Machine
 export interface SkillState {
@@ -505,6 +527,10 @@ export interface Entity {
     maxAmmo?: number;
     reloading?: boolean;
     reloadTimer?: number;
+    isSkill2Charging?: boolean;
+    isSkill2MaxChargeEffectPlayed?: boolean; // [V5] Limit charge effect to once per charge
+    skill2HoldTime?: number;
+    angleOffset?: number; // [V5] For smooth distribution lerp
     quickReloadBuffTimer?: number;
     quickDrawStacks?: number;
     comboStage?: number;
@@ -513,7 +539,6 @@ export interface Entity {
     activeBuffs?: Partial<Record<BuffType, number>>; // [NEW] centralized buff tracking
     vampiricCharges?: number;
     funnelCooldowns?: number[];
-    isSkill2Charging?: boolean;
     isIaidoCharged?: boolean;
     windEnduresCounter?: number;
     dashTimer?: number;
@@ -554,6 +579,8 @@ export interface Entity {
     isInferno?: boolean;
 
     swordState?: SwordState;
+    subState?: 'IDLE' | 'SEEKING' | 'RETURNING'; // [V5] Interceptor State
+    homePos?: Vector2; // [V5] Anchor pos
     targetEntityId?: string;
     piercePhase?: number;
     swordAttackDuration?: number;
@@ -626,8 +653,27 @@ export interface Entity {
     parryCooldown?: number; // Cooldown until next parry allowed (frames)
     parrySuccess?: boolean; // True if parry successfully blocked an attack this frame
 
-    // [NEW] Debug Mode: Flying
-    flyingMode?: boolean; // If true, 3x speed & ignores terrain collision
+    // Class Specific States
+    swordsmanState?: SwordsmanState;
+
+    // Legacy / Misc
+    bladeDance?: boolean;
+    rollingInk?: boolean;
+}
+
+export interface SwordsmanState {
+    bladeIntent: number;
+    skill1: { active: boolean; chargeStart?: number; cloneId?: string; clonePos?: Vector2; duration?: number }; // S1: Shadow/Ink
+    skill2: {
+        active: boolean;
+        orbitSpeed?: number;
+        bladeCount?: number;
+        chargeStart?: number;
+        isCharging?: boolean;
+        chargeProgress?: number; // [V5] Legacy charge ratio (0-1)
+    };
+    skill3: { active: boolean; duration?: number }; // S3: Tornado/Dash
+    skill4: { active: boolean; mode?: 'INK' | 'TOMB'; targetPos?: Vector2 }; // S4: Ult
 }
 
 // --- STORY MODE TYPES ---
@@ -725,3 +771,5 @@ export interface StorySaveData {
     playerReputation: Record<string, number>;
     timestamp: number;
 }
+
+

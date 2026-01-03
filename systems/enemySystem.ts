@@ -806,7 +806,15 @@ export const updateEnemies = (
                     } as any);
                 } else if (cls === 'MAGE') {
                     // 2. Mage: Taiji Deflect (Push + Field)
-                    addFloatingText("太极!", player.pos.x, player.pos.y - 60, '#111827', 2.0); // Yin Yang
+
+                    // [THROTTLE] Text limit check (2s cooldown)
+                    const now = Date.now();
+                    const lastTextTime = (player as any)._lastParryTextTime || 0;
+                    if (now - lastTextTime > 2000) {
+                        addFloatingText("太极!", player.pos.x, player.pos.y - 60, '#111827', 2.0); // Yin Yang
+                        (player as any)._lastParryTextTime = now;
+                    }
+
                     // Taiji Field
                     projectiles.push({
                         id: Math.random().toString(), type: 'projectile', projectileType: 'TAIJI_FIELD',

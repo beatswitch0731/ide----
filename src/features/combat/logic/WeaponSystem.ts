@@ -104,8 +104,10 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
 
     } else if (characterClass === CharacterClass.SAMURAI) {
         let isIaidoStrike = false;
-        if (mods.iaidoMultiplier && player.isIaidoCharged) {
-            damageMult *= mods.iaidoMultiplier;
+        // [V5] Support 'unlockIaido' (Level 5) or legacy 'iaidoMultiplier'
+        if ((mods.unlockIaido || mods.iaidoMultiplier) && player.isIaidoCharged) {
+            const mult = mods.iaidoMultiplier || 3.0; // Default 300%
+            damageMult *= mult;
             addFloatingText("居合!", player.pos.x, player.pos.y - 60, '#facc15', 2.0);
             isIaidoStrike = true;
             triggerShake(20, 10);
@@ -182,7 +184,7 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
             });
         }
 
-        if (mods.hasBladeWave || mods.extraProjectiles > 0) {
+        if (mods.hasBladeWave || mods.extraProjectiles > 0 || isIaidoStrike) {
             const waves = 1 + mods.extraProjectiles; const spreadArc = Math.PI / 4;
             for (let w = 0; w < waves; w++) {
                 let waveOffset = 0; if (waves > 1) { waveOffset = -spreadArc / 2 + (w / (waves - 1)) * spreadArc; }

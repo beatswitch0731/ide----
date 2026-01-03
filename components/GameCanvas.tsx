@@ -71,6 +71,7 @@ import { scoreManager } from '../src/features/rogue/systems/ScoreManager';
 import { AscensionPlatform } from '../src/features/rogue/endless/AscensionPlatform';
 import DebugPanel from '../src/features/debug/DebugPanel'; // [NEW] Sandbox UI
 import { drawGridBackground } from '../src/features/debug/GridRenderer';
+import { updateSpiritSwordsActive } from '@/src/features/characters/swordsman/SwordsmanS2Logic'; // [V5] 万剑归宗状态机
 
 interface GameCanvasProps {
     characterClass: CharacterClass;
@@ -402,6 +403,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const lastEnemySpawnTimeRef = useRef<number>(0);
     const timeRef = useRef<number>(0);
     const skill2HoldTimeRef = useRef<number>(0);
+    const skill2RotationRef = useRef(0); // [V5] Global rotation for Spirit Swords
     const wasSkill2HeldRef = useRef<boolean>(false);
     const swordOrbitProgressRef = useRef<number>(0);
     const miningTimerRef = useRef<number>(0);
@@ -1119,7 +1121,26 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 availableEvolutions = GUNNER_EVOLUTIONS.filter(u => !currentUpgrades[u.id]);
             }
             else if (characterClass === CharacterClass.SAMURAI) {
-                availableEvolutions = SAMURAI_EVOLUTIONS.filter(u => !currentUpgrades[u.id]);
+                // V5 二选一: 按 skillSlot 顺序选择 (S1=0, S2=1, S3=2, S4=3)
+                const skillSlotOrder = [0, 1, 2, 3]; // S1, S2, S3, S4
+
+                for (const targetSlot of skillSlotOrder) {
+                    // 找到该槽位的两个分支
+                    const slotEvolutions = SAMURAI_EVOLUTIONS.filter(u =>
+                        u.skillSlot === targetSlot && !currentUpgrades[u.id]
+                    );
+
+                    // 检查玩家是否已经拥有该槽位的进化
+                    const hasSlotEvolution = SAMURAI_EVOLUTIONS.some(u =>
+                        u.skillSlot === targetSlot && currentUpgrades[u.id]
+                    );
+
+                    // 如果该槽位还没选过，且有至少2个可选分支，展示二选一
+                    if (!hasSlotEvolution && slotEvolutions.length >= 2) {
+                        availableEvolutions = slotEvolutions.slice(0, 2);
+                        break;
+                    }
+                }
             }
             else if (characterClass === CharacterClass.MAGE) {
                 // Mage uses skill-specific branching: level 2=S1, 4=S2, 6=S3, 8=S4, 10=Passive
@@ -1510,6 +1531,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             // --- SAMURAI SKILL 4: OMNISLASH UPDATE ---
             CombatSystem.updateOmnislash(combatCtx, timeScale);
 
+            // --- 万剑归宗: 飞剑状态机更新 ---
+            if (characterClass === CharacterClass.SAMURAI) {
+                updateSpiritSwordsActive(combatCtx, timeScale);
+            }
+
 
             const player = playerRef.current;
 
@@ -1563,29 +1589,69 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             if (characterClass === CharacterClass.SAMURAI) {
                 const isHoldingSkill2 = keysRef.current.has('Digit2');
-                // PERFORMANCE: Filter from cached swords instead of all projectiles
-                const activeSwords = activeSwordsCache.filter(p => p.element);
+                // FIX: Get ALL Spirit Swords to ensure closed-loop logic (counting, recall, coloring)
+                const allSwords = projectilesRef.current.filter(p =>
+                    p.projectileType === 'SPIRIT_SWORD' &&
+                    p.element
+                );
 
                 if (isHoldingSkill2) {
-                    if (activeSwords.length === 0) CombatSystem.triggerSkill(combatCtx, 1, characterClass);
+                    // [FIX] RECALL MECHANIC: If holding charge, recall ALL swords from field
+                    allSwords.forEach(s => {
+                        if (s.swordState === 'HOMING' || s.swordState === 'ATTACKING') {
+                            s.swordState = 'FLYING'; // Force return to orbit
+                            s.isCharging = true;
+                            s.target = undefined; // Clear target to stop chasing enemies
+                            // Reset dynamics for smooth return
+                            const dx = s.pos.x - playerRef.current.pos.x;
+                            const dy = s.pos.y - playerRef.current.pos.y;
+                            s.rotation = Math.atan2(dy, dx) + Math.PI / 2;
+                        }
+                    });
+
+                    if (allSwords.length === 0) CombatSystem.triggerSkill(combatCtx, 1, characterClass);
                     else {
                         skill2HoldTimeRef.current += rawDelta;
                         playerRef.current.isSkill2Charging = true;
                         wasSkill2HeldRef.current = true;
                         const chargeProgress = Math.min(1.0, skill2HoldTimeRef.current / 3000);
-                        const targetSpd = 0.08 * (0.6 + chargeProgress);
-                        activeSwords.forEach(s => { s.isCharging = true; s.orbitSpeed = targetSpd; s.attackSpeedMult = 1.0 + chargeProgress * 2.0; });
 
-                        if (playerRef.current.modifiers?.bladeDance) {
+                        // [V5] Speed scaling
+                        const baseSpd = 0.05;
+                        const targetSpd = baseSpd * (1.0 + chargeProgress * 1.5);
+
+                        skill2RotationRef.current += targetSpd * timeScale;
+
+                        const totalSwords = allSwords.length;
+                        // Manage ALL swords (including those returning)
+                        allSwords.forEach((s, i) => {
+                            if (!s.element) return;
+                            s.isCharging = true;
+                            s.orbitSpeed = targetSpd;
+                            s.attackSpeedMult = 1.0 + chargeProgress * 2.0;
+
+                            if (s.angleOffset === undefined) s.angleOffset = (i / totalSwords) * Math.PI * 2;
+
+                            const targetOffset = (i / totalSwords) * Math.PI * 2;
+                            // Faster lerp for offset to reorganize quickly upon recall
+                            s.angleOffset += (targetOffset - s.angleOffset) * 0.15;
+
+                            const currentAngle = skill2RotationRef.current + s.angleOffset;
+                            s.orbitAngle = currentAngle;
+                            s.targetOrbitAngle = currentAngle;
+                        });
+
+                        // Spawn logic based on TOTAL count (fixes color duplication)
+                        if (playerRef.current.modifiers?.bladeDance || playerRef.current.modifiers?.homingBlades) {
                             const targetCount = Math.min(10, 5 + Math.floor(skill2HoldTimeRef.current / 250));
-                            if (activeSwords.length < targetCount) {
+                            if (allSwords.length < targetCount) {
                                 const stats = CLASS_STATS[characterClass];
                                 const damageMult = (1 + (statsRef.current.level * 0.1)) * (playerRef.current.modifiers.damageMult || 1);
                                 const rangeMult = playerRef.current.modifiers.rangeMult || 1.0;
 
                                 const elements: ElementalType[] = ['METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH'];
                                 const colors = { METAL: '#f8fafc', WOOD: '#4ade80', WATER: '#38bdf8', FIRE: '#ef4444', EARTH: '#d97706' };
-                                const newIndex = activeSwords.length;
+                                const newIndex = allSwords.length; // Correct index based on total existing swords
                                 const element = elements[newIndex % 5];
 
                                 projectilesRef.current.push({
@@ -1601,7 +1667,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                                     orbitAngle: (newIndex / targetCount) * Math.PI * 2,
                                     orbitRadius: 100 * rangeMult,
                                     orbitSpeed: targetSpd,
-                                    rotation: 0,
+                                    rotation: ((newIndex / targetCount) * Math.PI * 2) + Math.PI, // [FIX] Tangent for Up-facing sprite
                                     piercing: true,
                                     ricochetsLeft: 0,
                                     swordAttackTimer: now + (Math.random() * 500),
@@ -1616,7 +1682,15 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                             }
                         }
 
-                        if (chargeProgress >= 1.0) { triggerShake(2, 2); if (Math.random() > 0.8) spawnParticle(playerRef.current.pos, '#bae6fd', 1, 5, 2); }
+                        if (chargeProgress >= 1.0) {
+                            if (!playerRef.current.isSkill2MaxChargeEffectPlayed) {
+                                triggerShake(2, 2);
+                                spawnParticle(playerRef.current.pos, '#bae6fd', 10, 5, 2);
+                                playerRef.current.isSkill2MaxChargeEffectPlayed = true;
+                            }
+                        } else {
+                            playerRef.current.isSkill2MaxChargeEffectPlayed = false;
+                        }
                         NewAudioManager.startChargeHum();
                     }
                 } else {
@@ -1627,10 +1701,54 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         const s2Skill = CLASS_STATS[CharacterClass.SAMURAI].skills[1];
                         if (!playerRef.current.cooldowns) playerRef.current.cooldowns = {};
                         playerRef.current.cooldowns[s2Skill.id] = now + s2Skill.cooldown;
-                        activeSwords.forEach(s => { s.isCharging = false; });
+                        playerRef.current.cooldowns[s2Skill.id] = now + s2Skill.cooldown;
+
+                        // [V5] Calculate Duration
+                        const chargeProgress = Math.min(1.0, skill2HoldTimeRef.current / 3000);
+                        const baseDuration = chargeProgress >= 1.0 ? 480 : 360;
+
+                        // [NEW] Absolute Defense (Buzzsaw) Logic
+                        if (playerRef.current.modifiers?.swordArray) {
+                            addFloatingText("绝对防御!", playerRef.current.pos.x, playerRef.current.pos.y - 80, '#facc15', 2.0);
+                            allSwords.forEach(s => {
+                                s.isCharging = false;
+                                s.duration = baseDuration;
+                                s.swordState = 'ORBIT'; // Keep orbiting
+                                s.orbitSpeed = 0.30; // 5x speed (0.05 * 1.5 * 4 approx)
+                                s.orbitRadius = (s.orbitRadius || 100) * 1.5; // Expand radius
+                                s.isDefensive = true; // Mark for bullet deflection
+                                s.attackSpeedMult = 5.0; // High tick rate
+                            });
+                        } else {
+                            // Standard Homing Logic
+                            allSwords.forEach(s => {
+                                s.isCharging = false;
+                                s.duration = baseDuration;
+                                s.swordState = 'HOMING'; // Fly out
+                            });
+                        }
+
                         skill2HoldTimeRef.current = 0;
                     }
                 }
+                // [V5] Ink Rider Duration Update
+                const s1 = player.swordsmanState?.skill1;
+                if (s1 && s1.active && s1.duration !== undefined) {
+                    s1.duration -= rawDelta;
+                    if (s1.duration <= 0) {
+                        s1.active = false;
+                        s1.duration = undefined;
+                        if (player.modifiers?.speedMult) player.modifiers.speedMult /= 1.8;
+                        addFloatingText("踏浪结束", player.pos.x, player.pos.y - 60, '#38bdf8', 1.0);
+                    }
+                }
+
+                // [FIX] Update Spirit Sword Logic (HOMING/ATTACKING) every frame
+                // This ensures swords continue to track and attack even after key release
+                updateSpiritSwordsActive(combatCtx, timeScale);
+
+                // [NEW] Bullet Deflection Check (Buzzsaw)
+                CombatSystem.checkProjectileDeflection(combatCtx);
             }
 
             if (player.quickReloadBuffTimer && player.quickReloadBuffTimer > 0) { player.quickReloadBuffTimer -= rawDelta; }
@@ -1661,15 +1779,18 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 player.parryCooldown -= timeScale;
             }
 
-            // 2. Trigger parry on Space key (check keysRef for PARRY_KEY)
-            // 2. Trigger parry on Space key (check keysRef for PARRY_KEY)
-            if (keysRef.current.has('PARRY_KEY') && !player.parryTimer && (!player.parryCooldown || player.parryCooldown <= 0)) {
+            // 2. Trigger parry on Space key (check keysRef for PARRY_KEY or InputManager)
+            const isParryInput = keysRef.current.has('PARRY_KEY') || inputManager.isKeyDown('Space');
+            if (isParryInput && !player.parryTimer && (!player.parryCooldown || player.parryCooldown <= 0)) {
                 player.parryTimer = 18; // ~0.3s window at 60fps
                 player.parrySuccess = false;
-                keysRef.current.delete('PARRY_KEY'); // Consume input (single press)
+                if (keysRef.current.has('PARRY_KEY')) keysRef.current.delete('PARRY_KEY'); // Consume if from ref
 
                 // [NEW] Class Specific Visuals
                 if (characterClass === 'MAGE') {
+                    // [AUDIO] Play Sound (Restored from useGameInput)
+                    NewAudioManager.playTaijiParry();
+
                     projectilesRef.current.push({
                         id: nextId(), type: 'projectile', projectileType: 'TAIJI_STANCE',
                         pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 60, color: '#fff',
@@ -2494,7 +2615,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (p.projectileType === 'SPIRIT_SWORD') {
                     // if (p.projectileType === 'VOID_RIFT') // console.log('[TRACE] ERROR: VOID_RIFT in SPIRIT_SWORD block!');
                     const isSamuraiIaido = characterClass === CharacterClass.SAMURAI && player.isIaidoCharged;
-                    if (!isSamuraiIaido) { p.duration! -= timeScale; if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); continue; } }
+                    // [V5] Homing Swords should expire naturally even if Iaido is charged
+                    if (!isSamuraiIaido || p.swordState === 'HOMING') {
+                        p.duration! -= timeScale;
+                        if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); continue; }
+                    }
 
                     // Initialize State if missing
                     if (!p.swordState) p.swordState = 'ORBIT';
@@ -2562,6 +2687,33 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                             p.swordState = 'ORBIT';
                         }
                     }
+                    else if (p.swordState === 'HOMING') {
+                        // [V5] Homing Logic
+                        let target = enemiesRef.current.find(e => e.id === p.targetEntityId && !e.deathTimer);
+                        if (!target) {
+                            const nearby = spatialHashRef.current.query(p.pos, 600);
+                            let minDist = 600;
+                            for (const e of nearby) {
+                                if (e.deathTimer) continue;
+                                const d = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                                if (d < minDist) { minDist = d; target = e; p.targetEntityId = e.id; }
+                            }
+                        }
+
+                        if (target) {
+                            const dx = target.pos.x - p.pos.x;
+                            const dy = target.pos.y - p.pos.y;
+                            const dist = Math.hypot(dx, dy);
+                            if (dist > 10) {
+                                const speed = 16;
+                                const desiredVx = (dx / dist) * speed;
+                                const desiredVy = (dy / dist) * speed;
+                                const turn = (p.turnRate || 0.15) * timeScale;
+                                p.velocity.x += (desiredVx - p.velocity.x) * turn;
+                                p.velocity.y += (desiredVy - p.velocity.y) * turn;
+                            }
+                        }
+                    }
                     else {
                         // ORBIT STATE (Default)
                         const targetAngle = (p as any).targetOrbitAngle || 0;
@@ -2605,6 +2757,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                             handleWindEndures(player, e, statsRef.current, addFloatingText, particlesRef.current, audioManager);
                         }
                     }
+                    continue;
+                }
+
+                if (p.projectileType === 'SHADOW_CLONE') {
+                    p.duration! -= timeScale;
+                    if (p.duration <= 0) { projectilesRef.current.splice(i, 1); }
                     continue;
                 }
 

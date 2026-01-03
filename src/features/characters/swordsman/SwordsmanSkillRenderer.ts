@@ -288,8 +288,8 @@ export const renderElementalSword = (ctx: CanvasRenderingContext2D, p: Entity, t
         ctx.fill();
         ctx.fillStyle = '#facc15';
         ctx.fillRect(-1, -length * 0.8, 2, length * 0.8);
-        if (Math.floor(time * 0.2) % 10 === 0) {
-            ctx.fillStyle = '#fff';
+        if (Math.sin(time * 0.5) > 0.95) { // Smoother glint
+            ctx.fillStyle = `rgba(255, 255, 255, ${Math.sin(time * 10) * 0.5 + 0.5})`;
             ctx.beginPath();
             ctx.arc(0, -length * 0.8, 3, 0, Math.PI * 2);
             ctx.fill();
@@ -318,10 +318,17 @@ export const renderElementalSword = (ctx: CanvasRenderingContext2D, p: Entity, t
         ctx.fill();
         ctx.fillStyle = '#facc15';
         for (let i = 0; i < 3; i++) {
+            // Right Spikes
             ctx.beginPath();
             ctx.moveTo(width, -10 - i * 10);
             ctx.lineTo(width + 4, -10 - i * 10 - 2);
             ctx.lineTo(width, -10 - i * 10 - 4);
+            ctx.fill();
+            // [FIX] Left Spikes (Symmetry)
+            ctx.beginPath();
+            ctx.moveTo(-width, -10 - i * 10);
+            ctx.lineTo(-width - 4, -10 - i * 10 - 2);
+            ctx.lineTo(-width, -10 - i * 10 - 4);
             ctx.fill();
         }
         ctx.fillStyle = '#22c55e';
@@ -346,11 +353,7 @@ export const renderElementalSword = (ctx: CanvasRenderingContext2D, p: Entity, t
         }
         ctx.fill();
         ctx.fillStyle = '#fff';
-        if (Math.random() > 0.8) {
-            ctx.beginPath();
-            ctx.arc((Math.random() - 0.5) * 10, -length / 2 + (Math.random() - 0.5) * 20, 2, 0, Math.PI * 2);
-            ctx.fill();
-        }
+        // [FIX] Removed random blinking bubbles
     } else if (element === 'FIRE') {
         ctx.shadowBlur = 15;
         ctx.shadowColor = '#ef4444';

@@ -2512,6 +2512,19 @@ class AudioManager {
         this.grindActive = false;
         this.grindStopTimer = null;
     }
+    // [V5] Samurai S2 Audio
+    // [V5] Samurai S2 Audio
+    public playIronDefense() {
+        this.playSFX('sfx_metal_clash', 0.5, false, 0.8 + Math.random() * 0.4);
+    }
+
+    public playSwordRelease() {
+        this.playSFX('sfx_sword_swing_light', 0.6, false, 1.0 + Math.random() * 0.2);
+    }
+
+    public playHit() {
+        this.playSFX('sfx_hit_generic', 0.4, false, 0.9 + Math.random() * 0.2);
+    }
 }
 
 export const audioManager = AudioManager.getInstance();
