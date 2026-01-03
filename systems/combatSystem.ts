@@ -6,6 +6,7 @@ import { AudioSystem } from '../services/audioSystem';
 import { inputManager } from '@/src/features/input/InputManager'; // [NEW] Input Singleton
 import NewAudioManager from '../services/AudioManager'; // [RESTORED]
 import { calculateDamageMultiplier } from '@/src/features/combat/DamageLogic';
+import { triggerSwordsmanSkill, releaseSwordsmanSkill } from '@/src/features/characters/swordsman/SwordsmanLogic';
 
 export interface CombatContext {
     player: Entity;
@@ -85,7 +86,7 @@ export const checkProjectileDeflection = (ctx: CombatContext) => {
                 spawnParticle(particles, target.pos, '#ffffff', 3, 5);
 
                 // Sound throttling (optional)
-                if (Math.random() > 0.7) audioManager.playSwordHit();
+                if (Math.random() > 0.7) audioManager.playParry();
             }
         });
     });
@@ -424,275 +425,9 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
 
     } else if (characterClass === CharacterClass.SAMURAI) {
 
-        if (slotIndex === 0) {
-            const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+        triggerSwordsmanSkill(ctx, slotIndex);
+        return;
 
-            // V5: S1 Branch A - Shadow Echo (影·双生)
-            if (mods.shadowEcho) {
-                // Check if clone exists -> Swap/Teleport
-                if (!player.swordsmanState) player.swordsmanState = { bladeIntent: 0, skill1: { active: false }, skill2: { active: false }, skill3: { active: false }, skill4: { active: false } };
-
-                const s1 = player.swordsmanState.skill1;
-                if (s1.active && s1.cloneId) {
-                    const clone = projectiles.find(p => p.id === s1.cloneId);
-                    if (clone) {
-                        // SWAP POSITIONS
-                        const tempPos = { ...player.pos };
-                        player.pos.x = clone.pos.x;
-                        player.pos.y = clone.pos.y;
-                        clone.pos.x = tempPos.x;
-                        clone.pos.y = tempPos.y;
-
-                        // Reset durations (optional buff)
-                        clone.duration = 180; // Refresh clone duration
-
-                        // Visuals
-                        spawnParticle(particles, player.pos, '#a855f7', 15, 8, 4); // Appear at new pos
-                        spawnParticle(particles, tempPos, '#1e1b4b', 15, 8, 4); // Leave ink at old pos
-                        NewAudioManager.playDash();
-                        addFloatingText("移形换影", player.pos.x, player.pos.y - 60, '#a855f7', 1.5);
-
-                        // Trigger attack at both locations?
-                        // Let's create a small burst at arrival
-                        projectiles.push({
-                            id: Math.random().toString(), type: 'projectile', projectileType: 'SLASH_WAVE',
-                            pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 60,
-                            color: '#a855f7', hp: 1, maxHp: 1, damage: stats.currentDamage, duration: 20
-                        });
-
-                        return; // Exit, skill used
-                    } else {
-                        // Clone died, reset state
-                        s1.active = false;
-                        s1.cloneId = undefined;
-                    }
-                }
-
-                // Spawn a shadow clone at current position
-                const cloneId = `SHADOW_CLONE_${Math.random()}`;
-                projectiles.push({
-                    id: cloneId,
-                    type: 'projectile',
-                    projectileType: 'SHADOW_CLONE',
-                    ownerId: player.id,
-                    pos: { ...player.pos },
-                    velocity: { x: 0, y: 0 },
-                    radius: 30,
-                    color: '#1e1b4b', // Dark purple
-                    hp: 999, maxHp: 999,
-                    damage: stats.currentDamage * 0.5,
-                    duration: 300, // 5s (Increased from 3s for better usability)
-                    rotation: 0,
-                    facing: player.facing || 1
-                });
-
-                player.swordsmanState.skill1 = { active: true, cloneId: cloneId, clonePos: { ...player.pos } };
-
-                // Dash forward
-                player.dashTimer = 15;
-                player.dashCooldownTimer = 45;
-                player.dashDir = { x: Math.cos(angle) * 20, y: Math.sin(angle) * 20 };
-
-                addFloatingText("影·双生!", player.pos.x, player.pos.y - 60, '#a855f7', 1.5);
-                NewAudioManager.playDash();
-                triggerShake(8, 5);
-            }
-            // V5: S1 Branch B - Ink Rider (墨·踏浪)
-            else if (mods.inkRider) {
-                // Toggle surfing state
-                if (!player.swordsmanState) player.swordsmanState = { bladeIntent: 0, skill1: { active: false }, skill2: { active: false }, skill3: { active: false }, skill4: { active: false } };
-                const s1 = player.swordsmanState.skill1;
-                if (s1.active) {
-                    // Deactivate
-                    s1.active = false;
-                    player.modifiers!.speedMult = (player.modifiers!.speedMult || 1) / 1.8;
-                    addFloatingText("踏浪结束", player.pos.x, player.pos.y - 60, '#38bdf8', 1.0);
-                } else {
-                    // Activate
-                    s1.active = true;
-                    s1.duration = 5000; // 5s
-                    player.modifiers!.speedMult = (player.modifiers!.speedMult || 1) * 1.8;
-                    addFloatingText("墨·踏浪!", player.pos.x, player.pos.y - 60, '#38bdf8', 2.0);
-                    NewAudioManager.playDash();
-                }
-                triggerShake(5, 3);
-            }
-            // Legacy: Iaido Cyclone
-            else if (mods.iaidoCyclone && player.isIaidoCharged) {
-                addFloatingText("居合·龙卷!", player.pos.x, player.pos.y - 100, '#f97316', 2.0);
-                triggerShake(5, 8);
-
-                const tornadoSpeed = 7.3;
-                projectiles.push({
-                    id: Math.random().toString(),
-                    type: 'projectile',
-                    projectileType: 'TORNADO',
-                    pos: { x: player.pos.x, y: player.pos.y },
-                    velocity: { x: Math.cos(angle) * tornadoSpeed, y: Math.sin(angle) * tornadoSpeed },
-                    radius: 120 * rangeMult,
-                    color: '#f97316',
-                    hp: 999, maxHp: 999,
-                    damage: baseStats.damage * 2.1 * damageMult,
-                    duration: 240,
-                    piercing: true
-                });
-
-                NewAudioManager.playWindTornado();
-
-            } else {
-                // Default S1: Void Slash
-                triggerShake(15, 10);
-
-                projectiles.push({
-                    id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_SLASH',
-                    pos: { x: player.pos.x, y: player.pos.y },
-                    velocity: { x: Math.cos(angle) * 16, y: Math.sin(angle) * 16 },
-                    radius: 60 * rangeMult,
-                    color: '#ffffff',
-                    hp: 1, maxHp: 1,
-                    damage: baseStats.damage * 2.1 * damageMult,
-                    duration: 45,
-                    rotation: angle,
-                    piercing: true,
-                    hitList: []
-                });
-            }
-
-            if (mods.inkTrail) {
-                addFloatingText("绝境!", player.pos.x, player.pos.y - 80, '#000000', 1.5);
-                projectiles.push({
-                    id: Math.random().toString(), type: 'projectile', projectileType: 'INK_PUDDLE',
-                    pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: 0, y: 0 },
-                    radius: 100 * rangeMult, color: '#000000',
-                    hp: 1, maxHp: 1, damage: baseStats.damage * 0.5 * damageMult, duration: 300
-                });
-            }
-
-            projectiles.forEach(p => {
-                if (p.owner === 'enemy' && Math.abs(p.rotation! - angle) < 1.0 && Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < 200) p.duration = 0;
-            });
-
-        } else if (slotIndex === 1) {
-            triggerShake(5, 5);
-
-            const baseSwordCount = 5;
-            const swordCount = mods.bladeDance ? baseSwordCount + 5 : baseSwordCount;
-            if (mods.bladeDance) addFloatingText("万剑归宗!", player.pos.x, player.pos.y - 80, '#facc15', 2.5);
-
-            // V5: S2 Branch A - Sword Array (剑阵·不动) - Stationary Turret
-            if (mods.swordArray) {
-                addFloatingText("剑阵·不动!", player.pos.x, player.pos.y - 80, '#60a5fa', 2.0);
-                const elements: ElementalType[] = ['METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH'];
-                const colors = { METAL: '#f8fafc', WOOD: '#4ade80', WATER: '#38bdf8', FIRE: '#ef4444', EARTH: '#d97706' };
-
-                for (let i = 0; i < swordCount; i++) {
-                    const angleOffset = (i / swordCount) * Math.PI * 2;
-                    const element = elements[i % 5];
-                    const color = colors[element];
-                    const orbitRadius = 80 * rangeMult;
-                    const startX = player.pos.x + Math.cos(angleOffset) * orbitRadius;
-                    const startY = player.pos.y + Math.sin(angleOffset) * orbitRadius;
-
-                    projectiles.push({
-                        id: Math.random().toString(), type: 'projectile', projectileType: 'SPIRIT_SWORD',
-                        pos: { x: startX, y: startY },
-                        velocity: { x: 0, y: 0 }, // STATIONARY
-                        radius: 18,
-                        color: color,
-                        element: element,
-                        hp: 999, maxHp: 999,
-                        damage: baseStats.damage * 1.0 * damageMult, // Tick damage
-                        duration: 600, // 10s (2x)
-                        orbitAngle: angleOffset,
-                        orbitRadius: orbitRadius,
-                        orbitSpeed: 0.05, // Slow spin
-                        rotation: angleOffset,
-                        piercing: true,
-                        swordState: 'TURRET' // New state for rendering
-                    });
-                }
-            }
-            // V5: S2 Branch B - 万剑·归宗
-            // 注意: homingBlades的蓄力增剑逻辑在RogueCanvas.tsx中处理
-            // 这里走默认路径生成初始5把剑，按住蓄力时RogueCanvas会增加到10把
-            // Default: Five Element Orbiting Swords
-            else {
-                const elements: ElementalType[] = ['METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH'];
-                const colors = { METAL: '#f8fafc', WOOD: '#4ade80', WATER: '#38bdf8', FIRE: '#ef4444', EARTH: '#d97706' };
-
-                for (let i = 0; i < swordCount; i++) {
-                    const angleOffset = (i / swordCount) * Math.PI * 2;
-                    const element = elements[i % 5];
-                    const color = colors[element];
-                    const orbitRadius = 100 * rangeMult;
-                    const startX = player.pos.x + Math.cos(angleOffset) * orbitRadius;
-                    const startY = player.pos.y + Math.sin(angleOffset) * orbitRadius;
-
-                    projectiles.push({
-                        id: Math.random().toString(), type: 'projectile', projectileType: 'SPIRIT_SWORD',
-                        ownerId: player.id, // 添加ownerId
-                        pos: { ...player.pos }, // 从玩家位置出发
-                        velocity: { x: 0, y: 0 },
-                        radius: 15,
-                        color: color,
-                        element: element,
-                        hp: 999, maxHp: 999,
-                        damage: baseStats.damage * 1.5 * damageMult,
-                        duration: 99999, // 蓄力时无限持续
-                        orbitAngle: 0,
-                        targetOrbitAngle: angleOffset, // 目标轨道角度
-                        orbitRadius: orbitRadius,
-                        orbitSpeed: 0.08,
-                        rotation: 0,
-                        piercing: true,
-                        ricochetsLeft: 0,
-                        swordAttackTimer: now + 500 + (i * 100),
-                        attackSpeedMult: 1.0,
-                        swordState: 'FLYING' // 从玩家飞向轨道
-                    });
-                }
-            }
-
-        } else if (slotIndex === 2) {
-            player.dashTimer = 20;
-            player.dashCooldownTimer = 60;
-            const moveAngle = Math.atan2(player.velocity.y || (player.facing === 1 ? 0 : 0), player.velocity.x || (player.facing === 1 ? 1 : -1));
-            player.dashDir = { x: Math.cos(moveAngle) * 25, y: Math.sin(moveAngle) * 25 };
-
-            projectiles.push({
-                id: Math.random().toString(), type: 'projectile', projectileType: 'SLASH_WAVE',
-                pos: { x: player.pos.x, y: player.pos.y }, velocity: { x: Math.cos(moveAngle) * 10, y: Math.sin(moveAngle) * 10 },
-                radius: 60, color: '#4ade80', hp: 1, maxHp: 1, damage: baseStats.damage * 1.5 * damageMult, duration: 40,
-                rotation: moveAngle
-            });
-
-        } else if (slotIndex === 3) {
-            // --- SKILL 4: OMNISLASH (Seven Blossoms) ---
-            triggerShake(10, 60);
-            NewAudioManager.playSwordUnsheathe();
-
-            // 1. Start Background Effect (Visual only)
-            projectiles.push({
-                id: `INK_DOMAIN_${Math.random()}`,
-                type: 'projectile',
-                projectileType: 'INK_DOMAIN',
-                pos: { ...player.pos },
-                velocity: { x: 0, y: 0 },
-                radius: 0,
-                color: '#000',
-                hp: 1, maxHp: 1,
-                damage: 0,
-                duration: 150, // Enough for 21 slashes (2.5s)
-            });
-
-            // 2. Initialize Player Omnislash State
-            player.omnislash = {
-                active: true,
-                count: 0,
-                timer: 0,
-                originalPos: { ...player.pos }
-            };
-        }
     } else if (characterClass === CharacterClass.MAGE) {
         // --- XUANMEN (TAOIST) CLASS SKILLS ---
         const rangeMult = mods.rangeMult || 1.0;
@@ -812,7 +547,13 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
 export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, characterClass: CharacterClass) => {
     const { player, enemies, projectiles, particles, stats, mouse, camera, audioManager, addFloatingText, triggerShake } = ctx;
     const zoom = ctx.zoom || 1.0;
-    if (characterClass !== CharacterClass.MAGE) return;
+    if (characterClass !== CharacterClass.MAGE) {
+        if (characterClass === CharacterClass.SAMURAI) {
+            releaseSwordsmanSkill(ctx, slotIndex);
+            return;
+        }
+        return;
+    }
     if (!player.skillState) return;
 
     const baseStats = CLASS_STATS[characterClass];

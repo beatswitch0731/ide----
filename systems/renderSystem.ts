@@ -233,8 +233,8 @@ import { drawElementalSword } from '../src/features/characters/swordsman/Swordsm
 export { drawElementalSword };
 
 // [MIGRATED] Generic Projectiles & Effects → src/features/projectiles/ProjectilesRenderer.ts
-import { drawSlash, drawBloodRitual, drawDragon, drawLeaf, drawImpactBurst, drawDebris } from '../src/features/projectiles/ProjectilesRenderer';
-export { drawSlash, drawBloodRitual, drawDragon, drawLeaf, drawImpactBurst, drawDebris };
+import { drawSlash, drawBloodRitual, drawDragon, drawLeaf, drawImpactBurst, drawDebris, drawInkVortex, drawAfterimage } from '../src/features/projectiles/ProjectilesRenderer';
+export { drawSlash, drawBloodRitual, drawDragon, drawLeaf, drawImpactBurst, drawDebris, drawInkVortex, drawAfterimage };
 
 // [MIGRATED] drawAurora → src/features/environment/AtmosphereRenderer.ts
 import { drawAurora as _drawAurora } from '../src/features/environment/AtmosphereRenderer';
@@ -2906,6 +2906,9 @@ export const batchRenderParticles = (ctx: CanvasRenderingContext2D, particles: E
         else if (p.particleType === 'DEBRIS') drawDebris(ctx, p);
         else if (p.particleType === 'SLASH') drawSlash(ctx, p);
         else if (p.particleType === 'SCORCH') _drawScorchMark(ctx, p);
+        // [V5] Ink Rider Particles
+        else if (p.particleType === 'INK_VORTEX') drawInkVortex(ctx, p, time);
+        else if (p.particleType === 'AFTERIMAGE') drawAfterimage(ctx, p);
         else {
             ctx.save();
             ctx.translate(p.pos.x, p.pos.y);

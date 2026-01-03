@@ -338,6 +338,7 @@ export interface PlayerModifiers {
     // S4 (Ultimate) Branches
     inkLandscape?: boolean; // S4 A
     swordTomb?: boolean;    // S4 B
+    interceptorMode?: boolean; // [V5] S2-B Interceptor Mode
     // Xuanmen (Mage) Modifiers
     // REWORKED UPGRADES
     hasSealingArray?: boolean;    // S1 Evo: Nine-Character Seal
@@ -579,6 +580,7 @@ export interface Entity {
     isInferno?: boolean;
 
     swordState?: SwordState;
+    isDefensive?: boolean; // [V5] Buzzsaw mode: deflects enemy projectiles
     subState?: 'IDLE' | 'SEEKING' | 'RETURNING'; // [V5] Interceptor State
     homePos?: Vector2; // [V5] Anchor pos
     targetEntityId?: string;
@@ -663,7 +665,7 @@ export interface Entity {
 
 export interface SwordsmanState {
     bladeIntent: number;
-    skill1: { active: boolean; chargeStart?: number; cloneId?: string; clonePos?: Vector2; duration?: number }; // S1: Shadow/Ink
+    skill1: { active: boolean; chargeStart?: number; cloneId?: string; clonePos?: Vector2; duration?: number; chargePhase?: 'CROUCH' | 'LAUNCH' }; // S1: Shadow/Ink (chargePhase for Ink Rider transition)
     skill2: {
         active: boolean;
         orbitSpeed?: number;

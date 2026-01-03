@@ -91,8 +91,8 @@ export const updateSpiritSwordsActive = (ctx: CombatContext, dt: number) => {
         // 状态: ORBIT (蓄力时围绕玩家旋转)
         // ========================================
         else if (p.swordState === 'ORBIT') {
-            // [FIX] Removed logic-side angle increment to prevent conflict with GameCanvas (fixes "stacking/ghosting")
-            // p.orbitAngle += (p.orbitSpeed || 0.08); 
+            // [RESTORED] Rotate around player during orbit
+            p.orbitAngle += (p.orbitSpeed || 0.08);
             const r = p.orbitRadius || 100;
             p.pos.x = player.pos.x + Math.cos(p.orbitAngle) * r;
             p.pos.y = player.pos.y + Math.sin(p.orbitAngle) * r;

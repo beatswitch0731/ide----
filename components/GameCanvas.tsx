@@ -72,6 +72,7 @@ import { AscensionPlatform } from '../src/features/rogue/endless/AscensionPlatfo
 import DebugPanel from '../src/features/debug/DebugPanel'; // [NEW] Sandbox UI
 import { drawGridBackground } from '../src/features/debug/GridRenderer';
 import { updateSpiritSwordsActive } from '@/src/features/characters/swordsman/SwordsmanS2Logic'; // [V5] 万剑归宗状态机
+import { updateSwordsman } from '@/src/features/characters/swordsman/SwordsmanLogic'; // [V5] Main Swordsman Logic
 
 interface GameCanvasProps {
     characterClass: CharacterClass;
@@ -1110,6 +1111,15 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         statsRef.current.level = newLevel;
         statsRef.current.xpToNextLevel = Math.floor(statsRef.current.xpToNextLevel * 1.4);
 
+        // [V5] Samurai: Auto-learn Iaido at Level 5
+        if (newLevel === 5 && characterClass === CharacterClass.SAMURAI && p.modifiers) {
+            if (!p.modifiers.iaidoMultiplier || p.modifiers.iaidoMultiplier === 0) {
+                p.modifiers.iaidoMultiplier = 3.0; // 300% damage multiplier
+                addFloatingText("⚔ 居合术·解锁 ⚔", p.pos.x, p.pos.y - 80, '#facc15', 2.5);
+                triggerShake(8, 4);
+            }
+        }
+
         if (upgrade.id !== 'hp_boost') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.2); statsRef.current.playerHp = p.hp; }
 
         setLevelUpOptions(null);
@@ -1588,164 +1598,23 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             if (characterClass === CharacterClass.SAMURAI) {
-                const isHoldingSkill2 = keysRef.current.has('Digit2');
-                // FIX: Get ALL Spirit Swords to ensure closed-loop logic (counting, recall, coloring)
-                const allSwords = projectilesRef.current.filter(p =>
-                    p.projectileType === 'SPIRIT_SWORD' &&
-                    p.element
-                );
-
-                if (isHoldingSkill2) {
-                    // [FIX] RECALL MECHANIC: If holding charge, recall ALL swords from field
-                    allSwords.forEach(s => {
-                        if (s.swordState === 'HOMING' || s.swordState === 'ATTACKING') {
-                            s.swordState = 'FLYING'; // Force return to orbit
-                            s.isCharging = true;
-                            s.target = undefined; // Clear target to stop chasing enemies
-                            // Reset dynamics for smooth return
-                            const dx = s.pos.x - playerRef.current.pos.x;
-                            const dy = s.pos.y - playerRef.current.pos.y;
-                            s.rotation = Math.atan2(dy, dx) + Math.PI / 2;
-                        }
-                    });
-
-                    if (allSwords.length === 0) CombatSystem.triggerSkill(combatCtx, 1, characterClass);
-                    else {
-                        skill2HoldTimeRef.current += rawDelta;
-                        playerRef.current.isSkill2Charging = true;
-                        wasSkill2HeldRef.current = true;
-                        const chargeProgress = Math.min(1.0, skill2HoldTimeRef.current / 3000);
-
-                        // [V5] Speed scaling
-                        const baseSpd = 0.05;
-                        const targetSpd = baseSpd * (1.0 + chargeProgress * 1.5);
-
-                        skill2RotationRef.current += targetSpd * timeScale;
-
-                        const totalSwords = allSwords.length;
-                        // Manage ALL swords (including those returning)
-                        allSwords.forEach((s, i) => {
-                            if (!s.element) return;
-                            s.isCharging = true;
-                            s.orbitSpeed = targetSpd;
-                            s.attackSpeedMult = 1.0 + chargeProgress * 2.0;
-
-                            if (s.angleOffset === undefined) s.angleOffset = (i / totalSwords) * Math.PI * 2;
-
-                            const targetOffset = (i / totalSwords) * Math.PI * 2;
-                            // Faster lerp for offset to reorganize quickly upon recall
-                            s.angleOffset += (targetOffset - s.angleOffset) * 0.15;
-
-                            const currentAngle = skill2RotationRef.current + s.angleOffset;
-                            s.orbitAngle = currentAngle;
-                            s.targetOrbitAngle = currentAngle;
-                        });
-
-                        // Spawn logic based on TOTAL count (fixes color duplication)
-                        if (playerRef.current.modifiers?.bladeDance || playerRef.current.modifiers?.homingBlades) {
-                            const targetCount = Math.min(10, 5 + Math.floor(skill2HoldTimeRef.current / 250));
-                            if (allSwords.length < targetCount) {
-                                const stats = CLASS_STATS[characterClass];
-                                const damageMult = (1 + (statsRef.current.level * 0.1)) * (playerRef.current.modifiers.damageMult || 1);
-                                const rangeMult = playerRef.current.modifiers.rangeMult || 1.0;
-
-                                const elements: ElementalType[] = ['METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH'];
-                                const colors = { METAL: '#f8fafc', WOOD: '#4ade80', WATER: '#38bdf8', FIRE: '#ef4444', EARTH: '#d97706' };
-                                const newIndex = allSwords.length; // Correct index based on total existing swords
-                                const element = elements[newIndex % 5];
-
-                                projectilesRef.current.push({
-                                    id: nextId(), type: 'projectile', projectileType: 'SPIRIT_SWORD',
-                                    pos: { ...playerRef.current.pos },
-                                    velocity: { x: 0, y: 0 },
-                                    radius: 15,
-                                    color: colors[element],
-                                    element: element,
-                                    hp: 999, maxHp: 999,
-                                    damage: stats.damage * 1.5 * damageMult,
-                                    duration: 600,
-                                    orbitAngle: (newIndex / targetCount) * Math.PI * 2,
-                                    orbitRadius: 100 * rangeMult,
-                                    orbitSpeed: targetSpd,
-                                    rotation: ((newIndex / targetCount) * Math.PI * 2) + Math.PI, // [FIX] Tangent for Up-facing sprite
-                                    piercing: true,
-                                    ricochetsLeft: 0,
-                                    swordAttackTimer: now + (Math.random() * 500),
-                                    attackSpeedMult: 1.0 + chargeProgress * 2.0,
-                                    isCharging: true,
-                                    swordState: 'ORBIT'
-                                });
-
-                                NewAudioManager.playCoinPing();
-                                NewAudioManager.playSwordUnsheathe();
-                                triggerShake(3, 3);
-                            }
-                        }
-
-                        if (chargeProgress >= 1.0) {
-                            if (!playerRef.current.isSkill2MaxChargeEffectPlayed) {
-                                triggerShake(2, 2);
-                                spawnParticle(playerRef.current.pos, '#bae6fd', 10, 5, 2);
-                                playerRef.current.isSkill2MaxChargeEffectPlayed = true;
-                            }
-                        } else {
-                            playerRef.current.isSkill2MaxChargeEffectPlayed = false;
-                        }
-                        NewAudioManager.startChargeHum();
-                    }
-                } else {
-                    if (wasSkill2HeldRef.current) {
-                        wasSkill2HeldRef.current = false;
-                        playerRef.current.isSkill2Charging = false;
-                        NewAudioManager.stopChargeHum();
-                        const s2Skill = CLASS_STATS[CharacterClass.SAMURAI].skills[1];
-                        if (!playerRef.current.cooldowns) playerRef.current.cooldowns = {};
-                        playerRef.current.cooldowns[s2Skill.id] = now + s2Skill.cooldown;
-                        playerRef.current.cooldowns[s2Skill.id] = now + s2Skill.cooldown;
-
-                        // [V5] Calculate Duration
-                        const chargeProgress = Math.min(1.0, skill2HoldTimeRef.current / 3000);
-                        const baseDuration = chargeProgress >= 1.0 ? 480 : 360;
-
-                        // [NEW] Absolute Defense (Buzzsaw) Logic
-                        if (playerRef.current.modifiers?.swordArray) {
-                            addFloatingText("绝对防御!", playerRef.current.pos.x, playerRef.current.pos.y - 80, '#facc15', 2.0);
-                            allSwords.forEach(s => {
-                                s.isCharging = false;
-                                s.duration = baseDuration;
-                                s.swordState = 'ORBIT'; // Keep orbiting
-                                s.orbitSpeed = 0.30; // 5x speed (0.05 * 1.5 * 4 approx)
-                                s.orbitRadius = (s.orbitRadius || 100) * 1.5; // Expand radius
-                                s.isDefensive = true; // Mark for bullet deflection
-                                s.attackSpeedMult = 5.0; // High tick rate
-                            });
-                        } else {
-                            // Standard Homing Logic
-                            allSwords.forEach(s => {
-                                s.isCharging = false;
-                                s.duration = baseDuration;
-                                s.swordState = 'HOMING'; // Fly out
-                            });
-                        }
-
-                        skill2HoldTimeRef.current = 0;
-                    }
-                }
-                // [V5] Ink Rider Duration Update
-                const s1 = player.swordsmanState?.skill1;
-                if (s1 && s1.active && s1.duration !== undefined) {
-                    s1.duration -= rawDelta;
-                    if (s1.duration <= 0) {
-                        s1.active = false;
-                        s1.duration = undefined;
-                        if (player.modifiers?.speedMult) player.modifiers.speedMult /= 1.8;
-                        addFloatingText("踏浪结束", player.pos.x, player.pos.y - 60, '#38bdf8', 1.0);
-                    }
-                }
-
-                // [FIX] Update Spirit Sword Logic (HOMING/ATTACKING) every frame
-                // This ensures swords continue to track and attack even after key release
-                updateSpiritSwordsActive(combatCtx, timeScale);
+                // [V5] Update Consolidate Swordsman Logic
+                updateSwordsman({
+                    player: playerRef.current,
+                    enemies: enemiesRef.current,
+                    projectiles: projectilesRef.current,
+                    particles: particlesRef.current,
+                    props: propsRef.current,
+                    stats: statsRef.current,
+                    mouse: mouseRef.current,
+                    camera: cameraRef.current,
+                    audioManager: NewAudioManager as any,
+                    addFloatingText,
+                    triggerShake,
+                    lastShotTime: lastShotTimeRef.current,
+                    setLastShotTime: (t) => lastShotTimeRef.current = t,
+                    zoom: CAMERA_ZOOM
+                }, 16.67 * timeScale);
 
                 // [NEW] Bullet Deflection Check (Buzzsaw)
                 CombatSystem.checkProjectileDeflection(combatCtx);
@@ -1801,57 +1670,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
                 spawnParticle(player.pos, '#ffffff', 8, 3);
                 audioManager.playDash(); // Placeholder for parry anticipation sound
-            }
-
-            if (characterClass === CharacterClass.SAMURAI && player.modifiers?.iaidoMultiplier) {
-                if (!player.isIaidoCharged) {
-                    player.stationaryTimer = (player.stationaryTimer || 0) + timeScale;
-                    if (Math.floor(player.stationaryTimer) % 3 === 0) {
-                        const angle = Math.random() * Math.PI * 2;
-                        const startR = 130;
-                        particlesRef.current.push({
-                            id: nextId(),
-                            type: 'particle',
-                            particleType: 'LEAF',
-                            leafType: 'CHARGE_ORBIT',
-                            pos: { x: player.pos.x + Math.cos(angle) * startR, y: player.pos.y + Math.sin(angle) * startR },
-                            velocity: { x: 0, y: 0 },
-                            radius: 3 + Math.random() * 2,
-                            color: '#4ade80',
-                            hp: 0, maxHp: 0,
-                            duration: 50,
-                            rotation: Math.random() * Math.PI * 2,
-                            orbitAngle: angle,
-                            orbitRadius: startR
-                        });
-                    }
-                    if (player.stationaryTimer >= IAIDO_CHARGE_FRAMES) {
-                        player.isIaidoCharged = true;
-                        triggerShake(10, 5);
-                        spawnParticle(player.pos, '#22c55e', 30, 8);
-                        addFloatingText("⚡ 居合准备 ⚡", player.pos.x, player.pos.y - 70, '#22c55e', 1.5);
-                        audioManager.playChargeReady();
-                    }
-                } else {
-                    const currentLeaves = particlesRef.current.filter(p => p.particleType === 'LEAF' && p.leafType === 'ORBIT').length;
-                    if (currentLeaves < 12 && Math.floor(timeRef.current) % 5 === 0) {
-                        particlesRef.current.push({
-                            id: nextId(),
-                            type: 'particle',
-                            particleType: 'LEAF',
-                            leafType: 'ORBIT',
-                            pos: { x: 0, y: 0 },
-                            velocity: { x: 0, y: 0 },
-                            radius: 4,
-                            color: '#22c55e',
-                            hp: 0, maxHp: 0,
-                            duration: 9999,
-                            orbitAngle: Math.random() * Math.PI * 2,
-                            orbitRadius: 65 + Math.random() * 15,
-                            orbitSpeed: 0.05 + Math.random() * 0.05
-                        });
-                    }
-                }
             }
 
             // NEW: Mantra Chanting (Passive for Mage)
@@ -2204,6 +2022,21 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }
                     const distToPlayer = Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y);
                     if (distToPlayer < p.radius + player.radius) {
+                        // [V5] 居合·踏浪弹反: 踏浪激活 + 居合蓄满 = 反弹敌人子弹
+                        const isInkSurfing = player.swordsmanState?.skill1?.active && player.modifiers?.inkRider;
+                        if (isInkSurfing && player.isIaidoCharged && p.projectileType !== 'AOE' && p.projectileType !== 'POISON_POOL') {
+                            // Deflect the projectile back!
+                            p.owner = 'player';
+                            const angle = Math.atan2(p.velocity.y, p.velocity.x);
+                            const speed = Math.hypot(p.velocity.x, p.velocity.y);
+                            p.velocity = { x: -Math.cos(angle) * speed * 1.5, y: -Math.sin(angle) * speed * 1.5 };
+                            p.damage = (p.damage || 10) * 2; // Double damage on deflect
+                            p.color = '#facc15'; // Golden deflected projectile
+                            addFloatingText("弹反!", player.pos.x, player.pos.y - 80, '#facc15', 2.0);
+                            triggerShake(8, 5);
+                            continue; // Skip damage to player
+                        }
+
                         // [NEW] Lightning Strike Status Effect
                         if (p.projectileType === 'LIGHTNING_STRIKE') {
                             // [FIX] Warning Phase Protection
@@ -4051,25 +3884,63 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (p.type === 'player') { if (p.duration) p.duration -= timeScale; if (p.alpha) p.alpha -= 0.05 * timeScale; }
                 else if (p.particleType === 'LEAF') {
                     if (p.leafType === 'ORBIT') {
-                        // [User Request] Leaves follow player, not Altar
-                        let centerX = player.pos.x;
-                        let centerY = player.pos.y;
+                        // [V5] 太极阵: 两圈叶子以相反方向旋转
+                        const centerX = player.pos.x;
+                        const centerY = player.pos.y;
 
+                        // Update angle (supports negative speed for reverse rotation)
                         p.orbitAngle = (p.orbitAngle || 0) + (p.orbitSpeed || 0.05) * timeScale;
-                        p.pos.x = centerX + Math.cos(p.orbitAngle) * (p.orbitRadius || 40);
-                        p.pos.y = centerY + Math.sin(p.orbitAngle) * (p.orbitRadius || 40);
+
+                        // Determine if inner (Yin) or outer (Yang) ring based on radius
+                        const isInnerRing = (p.orbitRadius || 60) < 63;
+
+                        // 3D elliptical orbit: inner ring more tilted for depth
+                        const ySquash = isInnerRing ? 0.4 : 0.6; // Inner ring more tilted
+                        const verticalOffset = isInnerRing ? -5 : 5; // Slight vertical separation
+
+                        p.pos.x = centerX + Math.cos(p.orbitAngle!) * (p.orbitRadius || 60);
+                        p.pos.y = centerY + Math.sin(p.orbitAngle!) * (p.orbitRadius || 60) * ySquash + verticalOffset;
+
+                        // Gentle rotation for the leaf itself
+                        p.rotation = (p.rotation || 0) + 0.02 * timeScale;
                     }
                     else if (p.leafType === 'CHARGE_ORBIT') {
-                        const minR = 65; // Larger radius to clear character model
+                        // [V5 Enhanced] Dynamic Iaido Charging Leaves
+                        const minR = 50; // Final orbit radius (closer to player)
+                        const chargeProgress = Math.min(1.0, (player.stationaryTimer || 0) / IAIDO_CHARGE_FRAMES);
+
+                        // Spiral inward with easing
                         if (p.orbitRadius! > minR) {
-                            p.orbitRadius! -= 3.0 * timeScale;
+                            const shrinkSpeed = 1.5 + chargeProgress * 2.5; // Faster as charge builds
+                            p.orbitRadius! -= shrinkSpeed * timeScale;
                         }
 
-                        // Speed Ramp: 30% -> 80% of original 0.15
-                        const chargeProgress = Math.min(1.0, (player.stationaryTimer || 0) / IAIDO_CHARGE_FRAMES);
-                        const baseSpd = 0.15;
-                        const currentSpd = (baseSpd * 0.3) + (baseSpd * 0.5) * chargeProgress;
-                        if (p.duration) p.duration -= timeScale; if (p.duration <= 0) particlesRef.current.splice(i, 1);
+                        // Orbit speed: starts slow, accelerates with charge (reduced by 0.3)
+                        const baseSpd = 0.08 * 0.7;
+                        const maxSpd = 0.25 * 0.7;
+                        const currentSpd = baseSpd + (maxSpd - baseSpd) * chargeProgress * chargeProgress; // Quadratic easing
+
+                        // Update orbit angle
+                        p.orbitAngle = (p.orbitAngle || 0) + currentSpd * timeScale;
+
+                        // 3D effect: vertical bobbing based on orbit position
+                        const verticalBob = Math.sin(p.orbitAngle! * 2 + (parseFloat(p.id.slice(-4)) || 0)) * 8 * (1 - chargeProgress * 0.5);
+
+                        // Update position with bob
+                        p.pos.x = player.pos.x + Math.cos(p.orbitAngle!) * p.orbitRadius!;
+                        p.pos.y = player.pos.y + Math.sin(p.orbitAngle!) * p.orbitRadius! * 0.6 + verticalBob; // Elliptical for 3D
+
+                        // Self-rotation (tumbling leaf effect)
+                        p.rotation = (p.rotation || 0) + (0.1 + chargeProgress * 0.15) * timeScale;
+
+                        // Scale pulsing near completion
+                        if (chargeProgress > 0.8) {
+                            p.scale = 1.0 + Math.sin(timeRef.current * 0.3) * 0.2;
+                        }
+
+                        // Duration countdown
+                        if (p.duration) p.duration -= timeScale;
+                        if (p.duration! <= 0) particlesRef.current.splice(i, 1);
                     }
                 }
                 else if (p.particleType === 'DEBRIS') {

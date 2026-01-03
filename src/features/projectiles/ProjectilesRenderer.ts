@@ -645,12 +645,120 @@ export const renderSimpleDragon = (ctx: CanvasRenderingContext2D, p: Entity, tim
 export const renderLeaf = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
-    const rotation = (p.rotation || 0) + time * 0.05 + (p.id ? parseFloat(p.id.substring(2)) || 0 : 0);
+
+    // Self-rotation (tumbling)
+    const rotation = (p.rotation || 0) + time * 0.03;
     ctx.rotate(rotation);
-    ctx.fillStyle = p.color || '#22c55e';
+
+    // 3D flip effect: squash X based on rotation cycle
+    const flipPhase = Math.sin(rotation * 2);
+    const scaleX = 0.35 + Math.abs(flipPhase) * 0.65;
+    const scale = p.scale || 1.0;
+    ctx.scale(scaleX * scale, scale);
+
+    // Base size
+    const r = (p.radius || 4) * 1.2;
+
+    // Unique seed per leaf for variation
+    const seed = p.id ? parseInt(p.id.slice(-3), 16) || 0 : 0;
+    const asymmetry = 0.15 + (seed % 10) * 0.02; // Slight asymmetry per leaf
+
+    // === LAYER 1: Main Leaf Body (Asymmetric organic shape) ===
     ctx.beginPath();
-    ctx.ellipse(0, 0, p.radius, p.radius * 0.5, 0, 0, Math.PI * 2);
+    ctx.moveTo(0, -r * 1.6); // Sharp tip
+    // Right side (slightly more curved)
+    ctx.bezierCurveTo(
+        r * (0.9 + asymmetry), -r * 0.4,  // Control 1
+        r * (0.7 + asymmetry), r * 0.6,   // Control 2
+        0, r * 1.3                         // End (stem)
+    );
+    // Left side (slightly less curved for asymmetry)
+    ctx.bezierCurveTo(
+        -r * (0.7 - asymmetry * 0.5), r * 0.6,
+        -r * (0.85), -r * 0.3,
+        0, -r * 1.6
+    );
+    ctx.closePath();
+
+    // Multi-layer gradient for depth
+    const gradient = ctx.createRadialGradient(r * 0.2, -r * 0.3, 0, 0, 0, r * 2);
+    const isFrontFacing = flipPhase > 0;
+
+    if (isFrontFacing) {
+        // Front of leaf: rich green with highlight
+        gradient.addColorStop(0, '#86efac');   // Light center (sunlight)
+        gradient.addColorStop(0.3, '#4ade80'); // Main green
+        gradient.addColorStop(0.7, '#22c55e'); // Deeper green
+        gradient.addColorStop(1, '#166534');   // Dark edge
+    } else {
+        // Back of leaf: muted, darker
+        gradient.addColorStop(0, '#4ade80');
+        gradient.addColorStop(0.4, '#22c55e');
+        gradient.addColorStop(0.8, '#166534');
+        gradient.addColorStop(1, '#14532d');
+    }
+    ctx.fillStyle = gradient;
     ctx.fill();
+
+    // === LAYER 2: Edge highlight (rim light) ===
+    if (isFrontFacing) {
+        ctx.strokeStyle = 'rgba(134, 239, 172, 0.6)'; // Light green rim
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+    }
+
+    // === LAYER 3: Central Vein (Main stem) ===
+    ctx.strokeStyle = isFrontFacing ? '#166534' : '#14532d';
+    ctx.lineWidth = 1.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 1.4);
+    // Slightly curved main vein
+    ctx.quadraticCurveTo(r * 0.05, 0, 0, r * 1.1);
+    ctx.stroke();
+
+    // === LAYER 4: Secondary Veins (branching) ===
+    ctx.strokeStyle = isFrontFacing ? 'rgba(22, 101, 52, 0.7)' : 'rgba(20, 83, 45, 0.5)';
+    ctx.lineWidth = 0.5;
+
+    // Right side veins (3-4 branches)
+    const veinCount = 3 + (seed % 2);
+    for (let i = 0; i < veinCount; i++) {
+        const t = 0.2 + (i / veinCount) * 0.6; // Position along main vein
+        const startY = -r * 1.4 + t * r * 2.5;
+        const angle = 0.4 + (i * 0.15); // Angle increases towards stem
+        const len = r * (0.5 - t * 0.2);
+
+        ctx.beginPath();
+        ctx.moveTo(0, startY);
+        ctx.quadraticCurveTo(
+            len * 0.6 * Math.cos(angle), startY + len * 0.3 * Math.sin(angle),
+            len * Math.cos(angle), startY + len * Math.sin(angle)
+        );
+        ctx.stroke();
+
+        // Mirror to left side
+        ctx.beginPath();
+        ctx.moveTo(0, startY);
+        ctx.quadraticCurveTo(
+            -len * 0.6 * Math.cos(angle), startY + len * 0.3 * Math.sin(angle),
+            -len * Math.cos(angle), startY + len * Math.sin(angle)
+        );
+        ctx.stroke();
+    }
+
+    // === LAYER 5: Subtle texture dots (for realism) ===
+    if (isFrontFacing && r > 3) {
+        ctx.fillStyle = 'rgba(134, 239, 172, 0.3)';
+        for (let i = 0; i < 3; i++) {
+            const tx = (((seed + i * 7) % 10) - 5) * r * 0.1;
+            const ty = (((seed + i * 13) % 12) - 4) * r * 0.15;
+            ctx.beginPath();
+            ctx.arc(tx, ty, 0.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
     ctx.restore();
 };
 
@@ -689,3 +797,73 @@ export const drawDragon = renderSimpleDragon;
 export const drawLeaf = renderLeaf;
 export const drawImpactBurst = renderImpactBurst;
 export const drawDebris = renderDebris;
+
+/**
+ * 渲染墨水漩涡粒子 (蓄势)
+ */
+export const drawInkVortex = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // Rotate towards center (visual only, actual position handled in logic)
+    // Actually just rotate the particle itself
+    const rotation = (p.orbitAngle || 0) + Math.PI / 2;
+    ctx.rotate(rotation);
+
+    // Draw Ink Streak
+    const len = (p.radius || 6) * 3;
+    const width = (p.radius || 6);
+
+    const gradient = ctx.createLinearGradient(0, 0, len, 0);
+    gradient.addColorStop(0, 'rgba(30, 41, 59, 0)'); // Tail
+    gradient.addColorStop(0.5, '#1e293b'); // Body
+    gradient.addColorStop(1, '#0f172a'); // Head
+
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(0, -width / 2);
+    ctx.lineTo(len, 0); // Point
+    ctx.lineTo(0, width / 2);
+    ctx.ellipse(0, 0, width, width / 2, 0, Math.PI / 2, Math.PI * 1.5);
+    ctx.fill();
+
+    ctx.restore();
+};
+
+/**
+ * 渲染残影 (蓄势弹射)
+ */
+export const drawAfterimage = (ctx: CanvasRenderingContext2D, p: Entity) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    const facing = Math.sign(p.velocity.x) || 1; // Or assume p.facing if available
+    ctx.scale(facing * (p.scale || 1.0), p.scale || 1.0);
+
+    // Optimize: Use simple shape or silhouette if we don't have sprite reference
+    // For now, draw a stylized silhouette
+    ctx.globalAlpha = p.alpha || 0.5;
+    ctx.fillStyle = p.color || '#1e293b';
+
+    // Draw a simplified Swordsman silhouette
+    ctx.beginPath();
+    // Head
+    ctx.arc(0, -50, 15, 0, Math.PI * 2);
+    // Body / Robe
+    ctx.moveTo(-15, -40);
+    ctx.lineTo(15, -40);
+    ctx.lineTo(25, 20); // Flowing robe right
+    ctx.lineTo(-25, 20); // Flowing robe left
+    ctx.fill();
+
+    // Motion lines
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-30, -20);
+    ctx.lineTo(-50, -20);
+    ctx.moveTo(-30, 0);
+    ctx.lineTo(-60, 0);
+    ctx.stroke();
+
+    ctx.restore();
+};
