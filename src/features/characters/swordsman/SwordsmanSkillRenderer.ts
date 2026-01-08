@@ -813,9 +813,9 @@ export const renderTornado = (
 
     // 参数定义
     const isResonance = (p as any).isResonance;
-    const height = 200; // 龙卷风高度
+    const height = isResonance ? 200 : 180; // Doc: 180
     const maxRadius = p.radius * 1.5;
-    const minRadius = p.radius * 0.15;
+    const minRadius = p.radius * (isResonance ? 0.15 : 0.2); // Doc: 0.2
 
     // 渲染列表 (用于Z排序)
     const renderList: {
@@ -824,136 +824,169 @@ export const renderTornado = (
     }[] = [];
 
     // 粒子数量配置
-    const numBlades = 60; // 风刃粒子 (原落叶)
-    const numStrands = 25; // 能量风丝
-    const numDivineSparks = isResonance ? 30 : 0; // 神性粒子
+    const numBlades = isResonance ? 60 : 80; // Doc: 80 for Leaves
+    const numStrands = isResonance ? 25 : 20; // Doc: 20
 
-    // 1. 生成风刃粒子 (Replcing Leaves)
+    // 1. 生成粒子 (Resonance: Blades / Normal: Leaves)
     for (let i = 0; i < numBlades; i++) {
-        const speed = 0.0025;
-        const progress = (time * speed + (i / numBlades)) % 1.0;
-
-        // 核心半径计算 (抛物线形状)
-        const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 1.8);
-
-        // 螺旋运动
-        const spiralFreq = 18.0;
-        const angle = -time * 0.04 + progress * spiralFreq + (i * 132.5); // 增加随机性
-
-        // 3D 投影
-        const x = Math.cos(angle) * currentRadius;
-        const y = -progress * height;
-        const z = Math.sin(angle) * currentRadius;
-
-        // 颜色：风神青色渐变
-        let color = '#22d3ee'; // Default Cyan
-        let glowColor = 'rgba(34, 211, 238, 0.6)';
-        let size = 3;
-
+        // [RESONANCE PATH] Keep existing "Blade" logic
         if (isResonance) {
-            if (i % 5 === 0) { color = '#fef08a'; glowColor = 'rgba(254, 240, 138, 0.8)'; } // 金色神性
-            else if (i % 3 === 0) { color = '#cffafe'; glowColor = 'rgba(207, 250, 254, 0.5)'; } // 亮白高光
-        } else {
-            // 普通与原来保持一致或微调
-            color = '#fdba74';
-        }
+            const speed = 0.0025;
+            const progress = (time * speed + (i / numBlades)) % 1.0;
+            const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 1.8);
+            const spiralFreq = 18.0;
+            const angle = -time * 0.04 + progress * spiralFreq + (i * 132.5);
+            const x = Math.cos(angle) * currentRadius;
+            const y = -progress * height;
+            const z = Math.sin(angle) * currentRadius;
 
-        renderList.push({
-            z: z,
-            draw: (c) => {
-                c.save();
-                c.translate(x, y);
-                // 缩放模拟透视
-                const scale = 0.5 + (z / maxRadius) * 0.5;
-                c.scale(scale, scale);
-                // 旋转跟随切线
-                c.rotate(angle + Math.PI / 2);
+            let color = '#22d3ee';
+            let glowColor = 'rgba(34, 211, 238, 0.6)';
+            if (i % 5 === 0) { color = '#fef08a'; glowColor = 'rgba(254, 240, 138, 0.8)'; }
+            else if (i % 3 === 0) { color = '#cffafe'; glowColor = 'rgba(207, 250, 254, 0.5)'; }
 
-                if (isResonance) {
+            renderList.push({
+                z: z,
+                draw: (c) => {
+                    c.save();
+                    c.translate(x, y);
+                    const scale = 0.5 + (z / maxRadius) * 0.5;
+                    c.scale(scale, scale);
+                    c.rotate(angle + Math.PI / 2);
                     c.globalCompositeOperation = 'lighter';
                     c.shadowColor = glowColor;
                     c.shadowBlur = 10 * scale;
+                    c.fillStyle = color;
+                    c.beginPath();
+                    c.moveTo(0, -6);
+                    c.quadraticCurveTo(3, 0, 0, 6);
+                    c.quadraticCurveTo(-2, 0, 0, -6);
+                    c.fill();
+                    c.restore();
                 }
+            });
+        }
+        // [NORMAL PATH] Implement Doc "Leaf" Logic
+        else {
+            const speed = 0.002;
+            const progress = (time * speed + (i / numBlades)) % 1.0;
 
-                c.fillStyle = color;
-                c.beginPath();
-                // 绘制锐利的风刃形状
-                c.moveTo(0, -6);
-                c.quadraticCurveTo(3, 0, 0, 6);
-                c.quadraticCurveTo(-2, 0, 0, -6);
-                c.fill();
+            const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 2);
 
-                c.restore();
-            }
-        });
+            const spiralFreq = 20.0;
+            const angle = -time * 0.03 + progress * spiralFreq + (i * 10);
+
+            const x = Math.cos(angle) * currentRadius;
+            const y = -progress * height;
+            const z = Math.sin(angle) * currentRadius;
+
+            // 颜色渐变 (From Doc)
+            let color = '#facc15';
+            if (progress < 0.2) color = '#451a03';
+            else if (progress < 0.4) color = '#991b1b';
+            else if (progress < 0.7) color = '#ea580c';
+
+            renderList.push({
+                z: z,
+                draw: (c) => {
+                    c.save();
+                    c.translate(x, y);
+                    // Doc specific scale/rotate
+                    const scale = 0.6 + (z / maxRadius) * 0.4;
+                    c.scale(scale, scale);
+                    c.rotate(angle + time * 0.1);
+                    c.fillStyle = color;
+                    c.beginPath();
+                    // Doc: Ellipse Leaf
+                    c.ellipse(0, 0, 8, 4, Math.PI / 4, 0, Math.PI * 2);
+                    c.fill();
+                    // Doc: Stem line
+                    c.strokeStyle = 'rgba(0,0,0,0.2)';
+                    c.lineWidth = 1;
+                    c.beginPath(); c.moveTo(-8, 0); c.lineTo(8, 0); c.stroke();
+                    c.restore();
+                }
+            });
+        }
     }
 
-    // 2. 生成能量风丝 (Replacing Dirt Strands)
+    // 2. 生成能量风丝/风带
     for (let i = 0; i < numStrands; i++) {
-        const speed = 0.004;
-        const progress = (time * speed + (i / numStrands)) % 1.0;
-        const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 2);
-        const currentHeight = -progress * height;
-        const angle = -time * 0.05 + progress * 10.0 + (i * 7);
-        const z = Math.sin(angle) * currentRadius;
+        // [RESONANCE] Existing logic
+        if (isResonance) {
+            const speed = 0.004;
+            const progress = (time * speed + (i / numStrands)) % 1.0;
+            const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 2);
+            const currentHeight = -progress * height;
+            const angle = -time * 0.05 + progress * 10.0 + (i * 7);
+            const z = Math.sin(angle) * currentRadius;
+            const strandAlpha = Math.sin(progress * Math.PI);
+            const strandColor = `rgba(14, 165, 233, ${strandAlpha * 0.6})`;
 
-        const strandAlpha = Math.sin(progress * Math.PI); // 两头淡中间浓
-        const strandColor = isResonance
-            ? `rgba(14, 165, 233, ${strandAlpha * 0.6})`
-            : `rgba(234, 88, 12, ${strandAlpha * 0.4})`;
+            renderList.push({
+                z: z,
+                draw: (c) => {
+                    c.strokeStyle = strandColor;
+                    c.lineWidth = (2 + progress * 3) * (0.8 + 0.4 * z / maxRadius);
+                    c.lineCap = 'round';
+                    c.beginPath();
+                    c.ellipse(0, currentHeight, currentRadius, currentRadius * 0.25, 0, angle, angle + 1.2);
+                    c.stroke();
+                }
+            });
+        }
+        // [NORMAL] Doc Logic
+        else {
+            const speed = 0.003;
+            const progress = (time * speed + (i / numStrands)) % 1.0;
+            const currentRadius = minRadius + (maxRadius - minRadius) * Math.pow(progress, 2);
+            const currentHeight = -progress * height;
+            const angle = -time * 0.04 + progress * 12.0 + (i * 5);
+            const z = Math.sin(angle) * currentRadius;
 
-        renderList.push({
-            z: z,
-            draw: (c) => {
-                c.strokeStyle = strandColor;
-                c.lineWidth = (2 + progress * 3) * (0.8 + 0.4 * z / maxRadius);
-                c.lineCap = 'round';
-                c.beginPath();
-                // 绘制弧形风丝
-                c.ellipse(0, currentHeight, currentRadius, currentRadius * 0.25, 0, angle, angle + 1.2);
-                c.stroke();
-            }
-        });
+            renderList.push({
+                z: z,
+                draw: (c) => {
+                    // Doc: Semi-transparent Gold
+                    c.strokeStyle = `rgba(250, 204, 21, ${0.4 * Math.sin(progress * Math.PI)})`;
+                    c.lineWidth = 2 + progress * 3;
+                    c.beginPath();
+                    c.ellipse(0, currentHeight, currentRadius, currentRadius * 0.3, 0, angle, angle + 1.5);
+                    c.stroke();
+                }
+            });
+        }
     }
 
     // 3. 深度排序
     renderList.sort((a, b) => a.z - b.z);
 
-    // 4. 底部共鸣法阵 (Resonance Ring - Ground Layer)
+    // 4. 底部效果
     if (isResonance) {
         ctx.save();
-        ctx.scale(1, 0.3); // 压扁成椭圆
-
-        // 内部深渊
+        ctx.scale(1, 0.3);
         const holeGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, minRadius * 3);
-        holeGrad.addColorStop(0, 'rgba(8, 51, 68, 0.8)'); // Deep Teal Core
+        holeGrad.addColorStop(0, 'rgba(8, 51, 68, 0.8)');
         holeGrad.addColorStop(1, 'rgba(8, 51, 68, 0)');
         ctx.fillStyle = holeGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, minRadius * 3, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 外部冲击波纹
+        ctx.beginPath(); ctx.arc(0, 0, minRadius * 3, 0, Math.PI * 2); ctx.fill();
         const ringScale = 1.0 + Math.sin(time * 0.1) * 0.05;
         ctx.strokeStyle = 'rgba(34, 211, 238, 0.3)';
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, 0, maxRadius * 0.8 * ringScale, 0, Math.PI * 2);
-        ctx.stroke();
-
+        ctx.beginPath(); ctx.arc(0, 0, maxRadius * 0.8 * ringScale, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
     } else {
-        // 普通阴影
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+        // [NORMAL] Doc Logic: Shadow
+        ctx.fillStyle = 'rgba(69, 26, 3, 0.4)'; // Doc: Brown shadow
         ctx.beginPath();
-        ctx.ellipse(0, 0, minRadius * 4, minRadius * 1.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, minRadius * 2, minRadius, 0, 0, Math.PI * 2);
         ctx.fill();
     }
 
     // 5. 绘制所有粒子
     renderList.forEach(item => item.draw(ctx));
 
-    // 6. 顶部风眼 (Soft Eye)
+    // 6. 顶部效果 (Resonance Only)
     if (isResonance) {
         ctx.save();
         ctx.translate(0, -height);

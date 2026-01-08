@@ -1033,7 +1033,7 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
     const now = Date.now();
 
     // 天剑状态机
-    if (s4.branch === 'HEAVENLY_SWORD') {
+    if (s4.branch === 'HEAVENLY_SWORD' || !s4.branch) { // [FIX] Default to Heavenly Sword
 
         // ===== PHASE 1: CASTING (聚剑) 5秒 =====
         if (s4.state === 'CASTING') {
@@ -1548,9 +1548,28 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
             ctx.triggerShake(12, 15);
             NewAudioManager.playExplosion();
         } else {
-            // Default Dash
-            addFloatingText("风刃·突进!", player.pos.x, player.pos.y - 100, '#94a3b8', 1.5);
+            // Default Dash (Normal Flash Move)
+            addFloatingText("风刃·突进!", player.pos.x, player.pos.y - 100, '#e2e8f0', 1.5);
             ctx.triggerShake(3, 5);
+            NewAudioManager.playDash();
+
+            const worldMouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
+            const worldMouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
+            const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+
+            // Impulse Dash
+            player.velocity.x += Math.cos(angle) * 25;
+            player.velocity.y += Math.sin(angle) * 25;
+
+            // Blur Particles
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    id: Math.random().toString(), type: 'particle',
+                    pos: { ...player.pos }, velocity: { x: 0, y: 0 },
+                    radius: 3 + Math.random() * 3, color: '#e2e8f0',
+                    duration: 15
+                } as any);
+            }
         }
 
     } else if (slotIndex === 3) {
@@ -1582,17 +1601,34 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
             }
         }
 
-        // 天剑 (Heavenly Sword)
-        s4.active = true;
-        s4.branch = 'HEAVENLY_SWORD';
-        s4.state = 'CASTING';
-        s4.castTimer = 5000; // 5秒聚剑
-        s4.duration = 0;
+        // Check Branch: If Heavenly Sword Mod is active
+        if (mods.heavenlySword) {
+            // 天剑 (Heavenly Sword)
+            s4.active = true;
+            s4.branch = 'HEAVENLY_SWORD';
+            s4.state = 'CASTING';
+            s4.castTimer = 5000; // 5秒聚剑
+            s4.duration = 0;
 
-        (player as any).isInvincible = true;
+            (player as any).isInvincible = true;
 
-        addFloatingText("天剑诀!", player.pos.x, player.pos.y - 80, '#facc15', 2.0);
-        NewAudioManager.playChargeReady();
+            addFloatingText("天剑诀!", player.pos.x, player.pos.y - 80, '#facc15', 2.0);
+            NewAudioManager.playChargeReady();
+        } else {
+            // [DEFAULT] Instant Flower (刹那芳华 / Omnislash)
+            if (!player.omnislash) player.omnislash = { active: false, count: 0, timer: 0 };
+
+            // Reset if already active (re-trigger?)
+            player.omnislash.active = true;
+            player.omnislash.count = 0;
+            player.omnislash.timer = 0;
+
+            (player as any).isInvincible = true;
+
+            addFloatingText("刹那芳华!", player.pos.x, player.pos.y - 80, '#f472b6', 2.0);
+            // NewAudioManager.playOmnislashStart(); // If exists, else generic
+            NewAudioManager.playSwordUnsheathe(); // Mystical sound
+        }
     }
 };
 
