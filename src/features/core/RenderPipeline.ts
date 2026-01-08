@@ -22,6 +22,7 @@ import { renderLanding } from '@/src/features/ascension/AscensionRenderer';
 import { renderLevelAltar, renderBossAltar } from '@/src/features/props/AltarRenderer';
 import { drawEastSea } from '@/src/features/environment/WaterRenderer';
 import { drawGridBackground } from '@/src/features/debug/GridRenderer';
+import { renderHeavenlySword, renderSpiritBlades } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 
 // Local Type Definitions
 export type Player = Entity;
@@ -274,26 +275,42 @@ export class RenderPipeline {
 
             if (e.type === 'tree') drawDetailedTree(ctx, e, currentPalette, time, stats.currentMapType, assets);
             else if (e.type === 'shrine') RenderSystem.drawShrine(ctx, e, time);
-            else if (e.type === 'player' && inkDomain) {
-                const p = e as Player;
-                if ((p.dashTimer && p.dashTimer > 0) || p.omnislash?.active) {
-                    RenderSystem.drawVoidDash(ctx, p, time);
-                } else {
+            else if (e.type === 'player') {
+                // [V5] Global Skill Renders (e.g. Heavenly Sword)
+                renderHeavenlySword(ctx, e, time);
+
+                if (inkDomain) {
+                    const p = e as Player;
+                    if ((p.dashTimer && p.dashTimer > 0) || p.omnislash?.active) {
+                        RenderSystem.drawVoidDash(ctx, p, time);
+                    } else {
+                        // [V5] Ink Rider Visuals
+                        if (p.swordsmanState?.skill1?.active) {
+                            RenderSystem.drawInkRider(ctx, p, time);
+                        }
+                        RenderSystem.drawVoidPresence(ctx, p, time);
+                    }
+                }
+                else if ((e as Player).modifiers?.hasFiveElements) {
+                    const p = e as Player;
+                    RenderSystem.drawFiveElementsSpirit(ctx, e, time, p.fiveElementsPhase || 0);
                     // [V5] Ink Rider Visuals
                     if (p.swordsmanState?.skill1?.active) {
                         RenderSystem.drawInkRider(ctx, p, time);
                     }
-                    RenderSystem.drawVoidPresence(ctx, p, time);
+                    RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
+                } else {
+                    // Default Render Logic for Player
+                    if ((e as Player).swordsmanState?.skill1?.active && ((e as Player).modifiers as any)?.inkRider) {
+                        RenderSystem.drawInkRider(ctx, e, time);
+                    }
+                    RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
                 }
-            }
-            else if (e.type === 'player' && (e as Player).modifiers?.hasFiveElements) {
-                const p = e as Player;
-                RenderSystem.drawFiveElementsSpirit(ctx, e, time, p.fiveElementsPhase || 0);
-                // [V5] Ink Rider Visuals
-                if (p.swordsmanState?.skill1?.active) {
-                    RenderSystem.drawInkRider(ctx, p, time);
+
+                // [V5] Render Spirit Blade orbiting ammo for SAMURAI
+                if (characterClass === CharacterClass.SAMURAI) {
+                    renderSpiritBlades(ctx, e, projectiles, camera, dynamicZoom);
                 }
-                RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
             }
             else if (e.type === 'prop' && (e.subtype === DecorationType.LANTERN_POLE || e.subtype === DecorationType.CAMPFIRE_SAFE)) {
                 renderCampfire({ ctx, time, camera: { x: 0, y: 0 }, zoom: 1 }, e as any);
@@ -329,10 +346,6 @@ export class RenderPipeline {
                 renderNewEnemy(ctx, e as any);
             }
             else {
-                // [V5 Fix] Strict check: Only render if Ink Rider branch is unlocked
-                if (e.type === 'player' && (e as Player).swordsmanState?.skill1?.active && ((e as Player).modifiers as any)?.inkRider) {
-                    RenderSystem.drawInkRider(ctx, e, time);
-                }
                 RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
             }
 

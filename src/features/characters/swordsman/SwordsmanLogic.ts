@@ -1,10 +1,10 @@
 import { CombatContext, handleWindEndures } from '@/systems/combatSystem';
-import { Entity, CharacterClass, PlayerModifiers } from '@/types';
+import { Entity, CharacterClass, PlayerModifiers, ElementalType } from '@/types';
 import { inputManager } from '@/src/features/input/InputManager';
 import NewAudioManager from '@/services/AudioManager';
 import { calculateDamageMultiplier } from '@/src/features/combat/DamageLogic';
 import { renderInkSlash } from './SwordsmanSkillRenderer';
-import { updateSpiritSwordsActive } from './SwordsmanS2Logic';
+// [REMOVED] import { updateSpiritSwordsActive } from './SwordsmanS2Logic';
 
 /**
  * Handle Swordsman (Samurai) Logic
@@ -18,7 +18,7 @@ export const updateSwordsman = (ctx: CombatContext, dt: number) => {
         player.swordsmanState = {
             bladeIntent: 0, // Passive: Sword Intent
             skill1: { active: false },
-            skill2: { active: false, orbitSpeed: 1.0 },
+            skill2: { active: false },
             skill3: { active: false },
             skill4: { active: false }
         };
@@ -26,12 +26,18 @@ export const updateSwordsman = (ctx: CombatContext, dt: number) => {
 
     handlePassive(ctx, dt);
     handleSkill1(ctx, dt);
-    handleSkill2(ctx, dt); // Flying Swords
+    handleSkill2(ctx, dt); // Five Elements Words
     handleSkill3(ctx, dt);
     handleSkill4(ctx, dt);
 
     // [V5] Standardize Particle Updates (Moved from GameCanvas)
     updateSwordsmanParticles(ctx, dt);
+
+    // [NEW] Update Animation Timers
+    if (player.castAnim && player.castAnim > 0) {
+        player.castAnim -= dt / 16.67; // Decrement by frame
+        if (player.castAnim < 0) player.castAnim = 0;
+    }
 };
 
 // =========================================================================
@@ -40,7 +46,7 @@ export const updateSwordsman = (ctx: CombatContext, dt: number) => {
 const handlePassive = (ctx: CombatContext, dt: number) => {
     const { player, stats, particles, addFloatingText } = ctx;
     const timeScale = dt / 16.67;
-    const IAIDO_CHARGE_FRAMES = 180;
+    const IAIDO_CHARGE_FRAMES = 240; // [TUNING] 4s Charge Time
 
     // [V5] LEVEL 5 AUTO-UNLOCK: IAIDO STANCE
     if (stats.level >= 5) {
@@ -53,7 +59,7 @@ const handlePassive = (ctx: CombatContext, dt: number) => {
         const now = Date.now();
         const timeSinceAttack = now - (ctx.lastShotTime || 0);
 
-        if (timeSinceAttack < 3000) {
+        if (timeScale < 3000 / 16.67 && timeSinceAttack < 3000) {
             if (player.isIaidoCharged) {
                 // Just lost charge (reset timer)
                 player.stationaryTimer = 0;
@@ -94,7 +100,7 @@ const handlePassive = (ctx: CombatContext, dt: number) => {
                 const currentLeaves = particles.filter(p => p.particleType === 'LEAF' && p.leafType === 'ORBIT').length;
                 const targetCount = 12;
 
-                if (currentLeaves < targetCount && Math.floor(now / 16) % 3 === 0) {
+                if (currentLeaves < targetCount && Math.floor(Date.now() / 16) % 3 === 0) {
                     const leafIndex = currentLeaves;
                     const isYinGroup = leafIndex < 6;
                     const groupIndex = isYinGroup ? leafIndex : leafIndex - 6;
@@ -147,35 +153,6 @@ const spawnLeafParticles = (particles: Entity[], pos: { x: number, y: number }, 
     }
 }
 
-const spawnSpiritSwords = (ctx: CombatContext, count: number, currentTotal: number) => {
-    const { player, projectiles, stats } = ctx;
-    const elements: any[] = ['METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH'];
-    const colors: any = { METAL: '#f8fafc', WOOD: '#4ade80', WATER: '#38bdf8', FIRE: '#ef4444', EARTH: '#d97706' };
-
-    for (let i = 0; i < count; i++) {
-        const idx = currentTotal + i;
-        const element = elements[idx % 5];
-        projectiles.push({
-            id: Math.random().toString(), type: 'projectile', projectileType: 'SPIRIT_SWORD',
-            ownerId: player.id,
-            pos: { x: player.pos.x, y: player.pos.y },
-            velocity: { x: 0, y: 0 },
-            radius: 12,
-            color: colors[element],
-            element: element,
-            hp: 999, maxHp: 999,
-            damage: stats.currentDamage * 1.5 * (player.modifiers?.damageMult || 1),
-            duration: 9999,
-            orbitAngle: (idx / 10) * Math.PI * 2,
-            orbitRadius: 100 * (player.modifiers?.rangeMult || 1),
-            orbitSpeed: 0.08,
-            rotation: 0,
-            piercing: true,
-            swordState: 'ORBIT',
-            swordAttackTimer: 0
-        } as any);
-    }
-}
 
 /**
  * Update Samurai-specific particles (Taiji Leaves, etc.)
@@ -183,7 +160,7 @@ const spawnSpiritSwords = (ctx: CombatContext, count: number, currentTotal: numb
 const updateSwordsmanParticles = (ctx: CombatContext, dt: number) => {
     const { player, particles } = ctx;
     const timeScale = dt / 16.67;
-    const IAIDO_CHARGE_FRAMES = 180;
+    const IAIDO_CHARGE_FRAMES = 240; // Updated to match
 
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
@@ -234,7 +211,7 @@ const handleSkill1 = (ctx: CombatContext, dt: number) => {
     const { player, projectiles, particles, enemies, audioManager, stats, addFloatingText } = ctx;
     const now = Date.now();
     const mods = (player.modifiers || {}) as PlayerModifiers;
-    const s1 = player.swordsmanState?.skill1;
+    const s1 = player.swordsmanState?.skill1 as any;
 
     // A: SHADOW ECHO (Mimic Logic)
     if (mods.shadowEcho) {
@@ -244,7 +221,6 @@ const handleSkill1 = (ctx: CombatContext, dt: number) => {
             if (!clone || clone.hp <= 0) {
                 s1.cloneId = undefined; // Clone died
             } else {
-                // Let's rely on 'Mimic Cooldown' to prevent spam
                 if (player.swordAttackTimer && player.swordAttackTimer > 0 && (!clone.cooldowns || !clone.cooldowns['mimic'])) {
                     // Clone Slash
                     if (!clone.cooldowns) clone.cooldowns = {};
@@ -281,7 +257,6 @@ const handleSkill1 = (ctx: CombatContext, dt: number) => {
         if (s1?.chargePhase === 'CROUCH') {
             const chargeElapsed = now - (s1.chargeStart || now);
             const crouchDuration = 133;
-
             const crouchProgress = Math.min(1.0, chargeElapsed / crouchDuration);
             player.scale = 1.0 - (crouchProgress * 0.2);
             player.velocity = { x: 0, y: 0 };
@@ -289,15 +264,19 @@ const handleSkill1 = (ctx: CombatContext, dt: number) => {
             if (chargeElapsed >= crouchDuration) {
                 s1.chargePhase = 'LAUNCH';
                 s1.active = true;
-                s1.duration = 5000;
+                s1.duration = 8000;
                 player.scale = 1.1;
-                player.modifiers!.speedMult = (player.modifiers!.speedMult || 1) * 1.8;
+                const speedMod = player.isIaidoCharged ? 2.1 : 1.8;
+                s1.speedMult = speedMod;
+                player.modifiers!.speedMult = (player.modifiers!.speedMult || 1) * speedMod;
                 player.dashTimer = 30;
-
                 const launchAngle = player.facing === -1 ? Math.PI : 0;
                 player.velocity = { x: Math.cos(launchAngle) * 15, y: 0 };
-
-                addFloatingText("墨·踏浪!", player.pos.x, player.pos.y - 60, '#38bdf8', 2.0);
+                if (player.isIaidoCharged) {
+                    addFloatingText("墨·踏浪 (疾)!", player.pos.x, player.pos.y - 60, '#22d3ee', 2.0);
+                } else {
+                    addFloatingText("墨·踏浪!", player.pos.x, player.pos.y - 60, '#38bdf8', 2.0);
+                }
                 NewAudioManager.playDash();
                 NewAudioManager.playChargeReady();
             }
@@ -325,99 +304,531 @@ const handleSkill1 = (ctx: CombatContext, dt: number) => {
                 }
             });
 
+
             if (s1.duration && s1.duration > 0) {
                 s1.duration -= dt;
                 if (s1.duration <= 0) {
                     s1.active = false;
                     s1.chargePhase = undefined;
-                    player.modifiers!.speedMult = (player.modifiers!.speedMult || 1) / 1.8;
+                    const appliedMod = s1.speedMult || 1.8;
+                    player.modifiers!.speedMult = (player.modifiers!.speedMult || 1) / appliedMod;
                     player.scale = 1.0;
                     addFloatingText("踏浪结束", player.pos.x, player.pos.y - 60, '#38bdf8', 1.0);
+                    if (!player.cooldowns) player.cooldowns = {};
+                    player.cooldowns['s1'] = now + 10000;
                 }
             }
         }
     }
 };
 
+
+
 // =========================================================================
-// SKILL 2: SPIRIT BLADES (御剑)
+// SKILL 2: SPIRIT BLADE: RETURN (御剑·回锋) - REDESIGNED
 // =========================================================================
-const handleSkill2 = (ctx: CombatContext, dt: number) => {
-    const { player, projectiles, stats } = ctx;
-    const mods = (player.modifiers || {}) as PlayerModifiers;
+
+const SPIRIT_BLADE_CONFIG = {
+    UNLOCK_LEVEL: 2,
+    MAX_AMMO: 5,
+    BLADE_SPEED: 12,
+    BLADE_RADIUS: 18,
+    DAMAGE_THROW: 0.6,
+    DAMAGE_RECALL: 2.5,
+    RECALL_SPEED: 25,
+    RECALL_HITBOX: 30,
+    THROW_COOLDOWN: 150,
+    PIN_DURATION: 3000,
+    SKILL_COOLDOWN: 10000  // 10 seconds CD after all swords return
+};
+
+/**
+ * Fire a single Spirit Blade at mouse position
+ */
+const fireSpiritBlade = (ctx: CombatContext, s2: any) => {
+    const { player, projectiles, stats, addFloatingText, camera } = ctx;
+
+    if (s2.bladeAmmo <= 0) return;
+
+    // Use inputManager.mouse for real-time position
+    const mouse = inputManager.mouse;
+
+    // FIXED: Camera data was out of sync causing ~160px right offset.
+    // Solution: Player is always rendered at screen center (960, 540).
+    // So the offset from player = offset from screen center.
+    // dx = mouse.x - 960 (no camera needed)
+    const SCREEN_CENTER_X = 960;  // INTERNAL_WIDTH / 2
+    const SCREEN_CENTER_Y = 540;  // INTERNAL_HEIGHT / 2
+
+    const dx = mouse.x - SCREEN_CENTER_X;
+    const dy = mouse.y - SCREEN_CENTER_Y;
+    const angle = Math.atan2(dy, dx);
+    const now = Date.now();
+
+    // console.log('[S2 FIRE] Before:', s2.bladeAmmo);
+    s2.bladeAmmo--;
+    console.log('[S2 FIRE] After:', s2.bladeAmmo);
+
+    s2.lastThrowTime = now;
+    s2.regenTimer = 0; // Reset regen on action
+
+    // Calculate Damage
+    const damageMult = calculateDamageMultiplier(player, stats);
+    const damage = (stats.currentDamage || 10) * SPIRIT_BLADE_CONFIG.DAMAGE_THROW * damageMult;
+
+    // Calculate Distance to Mouse
+    let targetDist = Math.hypot(dx, dy);
+    targetDist = Math.max(150, Math.min(700, targetDist)); // Increased max range slightly
+
+    // Spawn Offset: Don't spawn inside player
+    const spawnDist = 40;
+    const spawnX = player.pos.x + Math.cos(angle) * spawnDist;
+    const spawnY = player.pos.y + Math.sin(angle) * spawnDist;
+
+    projectiles.push({
+        id: `sb_${now}_${Math.random().toString(36).substr(2, 5)}`,
+        type: 'projectile',
+        projectileType: 'SPIRIT_BLADE_V2',
+        ownerId: player.id,
+        pos: { x: spawnX, y: spawnY },
+        velocity: {
+            x: Math.cos(angle) * SPIRIT_BLADE_CONFIG.BLADE_SPEED,
+            y: Math.sin(angle) * SPIRIT_BLADE_CONFIG.BLADE_SPEED
+        },
+        radius: SPIRIT_BLADE_CONFIG.BLADE_RADIUS,
+        color: '#22d3ee', // Cyan
+        damage: damage,
+        duration: 100000, // [FIX] Infinite duration
+        bladeState: 'FLYING',
+        rotation: angle + Math.PI / 2,
+        piercing: true, // [FIX] Must pierce enemies to return
+        params: {
+            targetDist: targetDist - spawnDist, // Adjust for spawn offset
+            angle: angle // Store angle explicitly for Newtonian movement
+        }
+    } as any);
+
+    NewAudioManager.playThrowSound(); // Placeholder
+    ctx.player.castAnim = 15; // Animation: Throw
+};
+
+/**
+ * Recall all active Spirit Blades to player
+ */
+const recallSpiritBlades = (ctx: CombatContext, s2: any) => {
+    console.log('[S2 DEBUG] RECALL TRIGGERED!');
+    const { projectiles, player, addFloatingText } = ctx;
+    const activeBlades = projectiles.filter(p => p.projectileType === 'SPIRIT_BLADE_V2' && p.ownerId === player.id && p.bladeState !== 'RETURNING');
+
+    if (activeBlades.length === 0) return;
+
+    activeBlades.forEach(p => {
+        p.bladeState = 'RETURNING';
+        p.params = p.params || {};
+        p.params.hasHitEnemies = new Set(); // Reset hit list for return trip
+        // Increase damage for return
+        p.damage = p.damage * (SPIRIT_BLADE_CONFIG.DAMAGE_RECALL / SPIRIT_BLADE_CONFIG.DAMAGE_THROW);
+        p.radius = SPIRIT_BLADE_CONFIG.RECALL_HITBOX;
+        p.color = '#facc15'; // Gold on return
+
+        // Initial "Pull" vfx could go here
+    });
+
+    s2.isRecalling = true;
+    s2.recallStartTime = Date.now();
+    addFloatingText("收!", player.pos.x, player.pos.y - 60, '#facc15', 1.5);
+    NewAudioManager.playRecallSound(); // Placeholder
+    player.castAnim = 20; // Animation: Recall (Longer)
+};
+
+/**
+ * Update Spirit Blades Physics & Logic
+ */
+const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
+    const { player, projectiles, enemies, particles, addFloatingText } = ctx;
+    const blades = projectiles.filter(p => p.projectileType === 'SPIRIT_BLADE_V2' && p.ownerId === player.id);
     const s2 = player.swordsmanState?.skill2;
-    if (!s2) return;
 
-    // [FIX] Count ALL spirit swords owned by player to prevent duplicate spawning during state transitions
-    const allSwords = projectiles.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.ownerId === player.id);
-    const orbitingSwords = allSwords.filter(p => p.swordState === 'ORBIT');
-    s2.bladeCount = allSwords.length;
+    blades.forEach(p => {
+        // CRITICAL: Skip dead projectiles to prevent "zombie" swords from refunding ammo repeatedly
+        if ((p as any).duration <= 0) return;
 
-    // Recall & Charging Logic
-    const isHoldingSkill2 = inputManager.isKeyDown('Digit2');
-
-    if (isHoldingSkill2) {
-        // RECALL
-        const nonOrbitingSwords = projectiles.filter(p =>
-            p.projectileType === 'SPIRIT_SWORD' &&
-            p.ownerId === player.id &&
-            p.swordState !== 'ORBIT'
-        );
-        nonOrbitingSwords.forEach(s => {
-            if (s.swordState === 'HOMING' || s.swordState === 'ATTACKING') {
-                s.swordState = 'ORBIT';
-                s.isCharging = true;
-                s.targetEntityId = undefined;
-                const dx = s.pos.x - player.pos.x;
-                const dy = s.pos.y - player.pos.y;
-                s.rotation = Math.atan2(dy, dx) + Math.PI / 2;
-            }
-        });
-
-        // CHARGING
-        player.isSkill2Charging = true;
-        s2.chargeStart = s2.chargeStart || Date.now();
-        const chargeDuration = Date.now() - s2.chargeStart;
-
-        let chargeSpeed = 1.0;
-        if (player.isIaidoCharged) chargeSpeed = 3.0;
-
-        const baseCount = 5;
-        const maxCount = (mods.homingBlades || mods.bladeDance) ? 10 : 5;
-        const effectiveDuration = chargeDuration * chargeSpeed;
-        const extraSwords = Math.floor(effectiveDuration / 250);
-        const targetCount = Math.min(maxCount, baseCount + extraSwords);
-
-        if (s2.bladeCount < targetCount) {
-            const needed = targetCount - s2.bladeCount;
-            spawnSpiritSwords(ctx, needed, s2.bladeCount);
-            NewAudioManager.playSwordUnsheathe();
-            NewAudioManager.playCoinPing();
+        // Initialize params if needed
+        if (!p.params) p.params = {};
+        if (typeof p.params.z === 'undefined') p.params.z = 0;
+        if (typeof p.params.vz === 'undefined') p.params.vz = 0;
+        if (typeof p.params.startX === 'undefined') {
+            p.params.startX = p.pos.x;
+            p.params.startY = p.pos.y;
         }
 
-        const chargeRatio = Math.min(1.0, effectiveDuration / 1000);
-        s2.orbitSpeed = 0.08 * (0.6 + chargeRatio);
-        s2.chargeProgress = chargeRatio;
-    } else {
-        // RELEASE
-        if (player.isSkill2Charging) {
-            player.isSkill2Charging = false;
-            s2.chargeStart = undefined;
-            s2.orbitSpeed = 0.08;
+        // --- STATE: FLYING ---
+        if (p.bladeState === 'FLYING') {
+            // NEWTONIAN PHYSICS (True Parabolic Arc)
+            // Horizontal speed is constant. Vertical speed is affected by gravity.
 
-            orbitingSwords.forEach(s => {
-                s.swordState = mods.interceptorMode ? 'INTERCEPTOR' : 'HOMING';
-                s.isCharging = false;
-            });
+            if (typeof p.params.flightTime === 'undefined') {
+                p.params.flightTime = 0;
+
+                // 1. Calculate Horizontal Properties
+                // We want a Minimum Duration to ensure visibility even for short throws
+                const targetDist = p.params.targetDist || 400;
+                const minDuration = 500; // Minimum 0.5s flight
+                const baseSpeed = 0.9;   // Preferred speed
+
+                // Duration is determined by distance/speed, but clamped at minDuration
+                const calculatedDuration = targetDist / baseSpeed;
+                const duration = Math.max(minDuration, calculatedDuration);
+
+                // Recalculate horizontal speed to match the forced duration
+                const speed = targetDist / duration;
+
+                p.params.flightDuration = duration;
+                p.params.horizontalSpeed = speed;
+
+                // 2. Calculate Vertical Properties (Projectile Motion)
+                // We want a fixed max height (H) around 150-180px for visual clarity
+                // And we want to land exactly at t = duration
+                // Equations:
+                // v_z0 = 4 * H / T
+                // g = 8 * H / T^2
+                const H = 180;
+                const T = duration;
+
+                p.params.initialVz = (4 * H) / T;
+                p.params.gravity = (8 * H) / (T * T);
+
+                // Store angle if not present
+                if (typeof p.params.angle === 'undefined') {
+                    p.params.angle = p.rotation - Math.PI / 2;
+                }
+            }
+
+            // Time Step
+            p.params.flightTime += dt;
+            const t = p.params.flightTime;
+            const duration = p.params.flightDuration;
+
+            // Update Horizontal Position (Linear)
+            const currentDist = p.params.horizontalSpeed * t;
+            const angle = p.params.angle;
+
+            p.pos.x = p.params.startX + Math.cos(angle) * currentDist;
+            p.pos.y = p.params.startY + Math.sin(angle) * currentDist;
+
+            // Update Vertical Position (Parabolic: z = v0*t - 0.5*g*t^2)
+            const v0 = p.params.initialVz;
+            const g = p.params.gravity;
+
+            p.params.z = v0 * t - 0.5 * g * t * t;
+
+            // Update Pitch (Follow trajectory)
+            // pitch = atan2(vz, vh)
+            const currentVz = v0 - g * t;
+            // Negative pitch points down
+            p.params.pitch = -Math.atan2(currentVz, p.params.horizontalSpeed);
+
+            // Collision Check (Same as before)
+            let struck = false;
+            for (const e of enemies) {
+                if (e.hp <= 0) continue;
+                const dist = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                if (dist < e.radius + p.radius) {
+                    if (!p.hitList) p.hitList = new Set();
+                    if (!(p.hitList as Set<string>).has(e.id)) {
+                        (p.hitList as Set<string>).add(e.id);
+                        e.hp -= p.damage;
+                        e.hitFlash = 5;
+                        addFloatingText(Math.floor(p.damage).toString(), e.pos.x, e.pos.y - 30, '#22d3ee');
+                        if (!e.modifiers) e.modifiers = {} as any;
+                        (e.modifiers as any).speedMult = 0.5;
+                        struck = true;
+                    }
+                }
+            }
+
+            // LANDING: When flight time exceeds duration OR z drops below ground
+            if (t >= duration || (t > duration * 0.5 && p.params.z <= 0)) {
+                p.bladeState = 'STUCK';
+                p.params.z = 0;
+                p.duration = SPIRIT_BLADE_CONFIG.PIN_DURATION / 16;
+                p.piercing = true;
+
+                // Impact VFX
+                particles.push({
+                    id: Math.random().toString(), type: 'impact',
+                    pos: { x: p.pos.x, y: p.pos.y }, color: '#22d3ee', radius: 20, duration: 15
+                } as any);
+            }
+            if (struck) { // Also stuck on hit
+                p.bladeState = 'STUCK';
+                p.params.z = 0;
+                p.duration = SPIRIT_BLADE_CONFIG.PIN_DURATION / 16;
+                p.piercing = true;
+            }
+        }
+
+        // --- STATE: STUCK ---
+        else if (p.bladeState === 'STUCK') {
+            p.velocity = { x: 0, y: 0 };
+            p.duration = 100000; // Force keep-alive (overrides landing duration)
+
+            // Pulse effect...
+            if (Math.random() < 0.05) {
+                particles.push({
+                    type: 'line',
+                    pos: { x: p.pos.x, y: p.pos.y },
+                    targetPos: { x: player.pos.x, y: player.pos.y },
+                    duration: 10
+                } as any);
+            }
+        }
+
+        // --- STATE: RETURNING ---
+        else if (p.bladeState === 'RETURNING') {
+            // Initializing Return Params
+            if (!p.params.recallStartX) {
+                p.params.recallStartX = p.pos.x;
+                p.params.recallStartY = p.pos.y;
+                p.params.recallTotalDist = Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y) || 1;
+                p.params.spinAngle = p.rotation || 0;
+                // Init Velocity for Physics return
+                p.velocity = { x: 0, y: 0 };
+            }
+
+            const dx = player.pos.x - p.pos.x;
+            const dy = player.pos.y - p.pos.y;
+            const dist = Math.hypot(dx, dy);
+
+            // ACCELERATION PHYSICS based Return
+            // [FIX] Tuned for visibility (User feedback: "Recall too fast")
+            const force = 0.8; // Slower acceleration
+            const maxSpeed = 22; // Cap speed lower (was 35)
+
+            // Add force towards player
+            const fx = (dx / dist) * force;
+            const fy = (dy / dist) * force;
+
+            p.velocity.x += fx * dt * 60; // Scale by dt
+            p.velocity.y += fy * dt * 60;
+
+            // Damping (Drag) to stabilize
+            p.velocity.x *= 0.94; // Less drag to maintain momentum
+            p.velocity.y *= 0.94;
+
+            // Cap Speed
+            const currentSpeed = Math.hypot(p.velocity.x, p.velocity.y);
+            if (currentSpeed > maxSpeed) {
+                p.velocity.x = (p.velocity.x / currentSpeed) * maxSpeed;
+                p.velocity.y = (p.velocity.y / currentSpeed) * maxSpeed;
+            }
+
+            // Apply Velocity
+            p.pos.x += p.velocity.x * dt;
+            p.pos.y += p.velocity.y * dt;
+
+            // Z-Axis Parabola (Spatial based on distance to player)
+            const recallProgress = Math.min(1, Math.max(0, 1 - (dist / p.params.recallTotalDist)));
+            p.params.z = 120 * Math.sin(recallProgress * Math.PI);
+
+            // Dynamic Spin
+            p.params.spinAngle = (p.params.spinAngle || 0) + 0.5 * dt * 60;
+            p.rotation = p.params.spinAngle;
+
+            // Calculate Alpha
+            const fadeDistStart = 80; // Fade later
+            const fadeDistEnd = 20;
+            let alpha = 1.0;
+            if (dist < fadeDistStart) {
+                alpha = Math.max(0, (dist - fadeDistEnd) / (fadeDistStart - fadeDistEnd));
+            }
+            p.params.alpha = alpha;
+
+            // Damage Logic (Pass through)
+            for (const e of enemies) {
+                if (e.hp <= 0) continue;
+                const hitDist = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                if (hitDist < e.radius + p.radius) {
+                    if (!(p.params.hasHitEnemies as Set<string>).has(e.id)) {
+                        (p.params.hasHitEnemies as Set<string>).add(e.id);
+                        e.hp -= p.damage;
+                        e.hitFlash = 10;
+                        addFloatingText("斩!", e.pos.x, e.pos.y - 40, '#facc15', 2.0);
+                        particles.push({
+                            id: Math.random().toString(), type: 'shockwave',
+                            pos: { x: e.pos.x, y: e.pos.y }, color: '#facc15', radius: 30, duration: 15
+                        } as any);
+                    }
+                }
+            }
+
+            // Catch Condition
+            // DEFENSIVE: Explicitly check state to prevent FLYING swords from triggering this
+            if (p.bladeState === 'RETURNING' && (alpha <= 0.05 || dist < 40)) {
+                console.log('[S2 DEBUG] CATCH TRIGGERED! Dist:', dist.toFixed(1), 'Alpha:', alpha.toFixed(2), 'State:', p.bladeState);
+                p.duration = 0;
+                p.radius = 0;
+                s2.bladeAmmo = Math.min(SPIRIT_BLADE_CONFIG.MAX_AMMO, s2.bladeAmmo + 1);
+                NewAudioManager.playCatchSound();
+            }
+        }
+        // --- END STATE LOGIC ---
+    });
+};
+
+export const handleSkill2 = (ctx: CombatContext, dt: number) => {
+    const { player, projectiles, stats } = ctx;
+    const s2 = player.swordsmanState?.skill2 as any;
+
+    // Unlock Check
+    if (stats.level < SPIRIT_BLADE_CONFIG.UNLOCK_LEVEL) return;
+
+    // Init State
+    if (typeof s2.bladeAmmo === 'undefined') s2.bladeAmmo = SPIRIT_BLADE_CONFIG.MAX_AMMO;
+    if (typeof s2.skillState === 'undefined') s2.skillState = 'IDLE'; // 'IDLE' | 'ACTIVE' | 'COOLDOWN'
+    if (typeof s2.cooldownEndTime === 'undefined') s2.cooldownEndTime = 0;
+    if (typeof s2.holdTime === 'undefined') s2.holdTime = 0;
+
+    const isDown = player.isSkill2Charging;
+    const now = Date.now();
+    const HOLD_THRESHOLD = 200;
+
+    // Count deployed blades (FLYING, STUCK, or RETURNING)
+    const deployedBlades = projectiles.filter(
+        p => p.projectileType === 'SPIRIT_BLADE_V2' &&
+            p.ownerId === player.id &&
+            (p as any).duration > 0
+    );
+
+    // ========== STATE: COOLDOWN ==========
+    if (s2.skillState === 'COOLDOWN') {
+        // [FIX] Sync to UI via player.cooldowns (GameCanvas reads this)
+        if (!player.cooldowns) player.cooldowns = {};
+        player.cooldowns['s2'] = s2.cooldownEndTime;
+
+        if (now >= s2.cooldownEndTime) {
+            console.log('[S2 STATE] CD Ended -> IDLE');
+            s2.skillState = 'IDLE';
+            s2.bladeAmmo = SPIRIT_BLADE_CONFIG.MAX_AMMO; // Refresh ammo
+            player.cooldowns['s2'] = 0; // Clear UI
+        }
+        // Don't process input during cooldown
+        s2.isActive = false;
+        return;
+    }
+
+    // ========== STATE: IDLE ==========
+    if (s2.skillState === 'IDLE') {
+        s2.isActive = false;
+
+        // Detect first press to activate
+        if (isDown && !s2.isBtnDown) {
+            console.log('[S2 STATE] IDLE -> ACTIVE');
+            s2.isBtnDown = true;
+            s2.skillState = 'ACTIVE';
+            s2.pressStartTime = now;
+            // Floating blades will now be visible
+        }
+        if (!isDown && s2.isBtnDown) {
+            s2.isBtnDown = false;
+        }
+        return;
+    }
+
+    // ========== STATE: ACTIVE ==========
+    // Skill is active - floating blades are visible
+    s2.isActive = true;
+
+    // Auto-Regen removed based on user feedback (Disrupts Throw->Recall flow)
+    s2.regenTimer = 0;
+
+    // Check for auto-deactivation: All swords returned
+    if (s2.bladeAmmo === SPIRIT_BLADE_CONFIG.MAX_AMMO && deployedBlades.length === 0) {
+        // Only deactivate if we've actually used the skill
+        if (s2.hasUsedSkill) {
+            // [SANDBOX] No Cooldown Check
+            if (ctx.noCooldown) {
+                console.log('[S2 STATE] All Returned -> IDLE (No CD)');
+                s2.skillState = 'IDLE';
+                s2.bladeAmmo = SPIRIT_BLADE_CONFIG.MAX_AMMO;
+                s2.hasUsedSkill = false;
+                s2.isActive = false;
+
+                // Clear UI CD display if set
+                if (player.cooldowns) player.cooldowns['s2'] = 0;
+                return;
+            }
+
+            console.log('[S2 STATE] All Returned -> COOLDOWN');
+            s2.skillState = 'COOLDOWN';
+            s2.cooldownEndTime = now + SPIRIT_BLADE_CONFIG.SKILL_COOLDOWN;
+            // [FIX] Sync to player.cooldowns for UI
+            if (!player.cooldowns) player.cooldowns = {};
+            player.cooldowns['s2'] = s2.cooldownEndTime;
+            s2.hasUsedSkill = false;
+            s2.isActive = false;
+            return;
         }
     }
 
-    orbitingSwords.forEach(p => {
-        p.orbitSpeed = s2.orbitSpeed || 0.08;
-        p.attackSpeedMult = 1.0 + (s2.chargeProgress || 0) * 2.0;
-    });
+    // Input Handling
+    if (isDown) {
+        if (!s2.isBtnDown) {
+            s2.isBtnDown = true;
+            s2.pressStartTime = now;
+        }
 
-    updateSpiritSwordsActive(ctx, dt);
+        s2.holdTime = now - (s2.pressStartTime || now);
+
+        // HOLD: Recall all deployed blades
+        if (s2.holdTime >= HOLD_THRESHOLD && !s2.recallTriggered) {
+            const activeBlades = projectiles.filter(
+                p => p.projectileType === 'SPIRIT_BLADE_V2' &&
+                    p.ownerId === player.id &&
+                    (p as any).duration > 0 &&
+                    (p.bladeState === 'FLYING' || p.bladeState === 'STUCK')
+            );
+
+            if (activeBlades.length > 0) {
+                recallSpiritBlades(ctx, s2);
+                s2.recallTriggered = true;
+            }
+        }
+    } else {
+        if (s2.isBtnDown) {
+            // TAP: Fire, Recall, or DEACTIVATE (if idle)
+            if (s2.holdTime < HOLD_THRESHOLD) {
+                // Determine Action
+                // If we have full ammo, this tap might mean "Turn Off" if not firing?
+                // But "Fire" is priority.
+
+                if (s2.bladeAmmo > 0) {
+                    if (!s2.lastThrowTime || now - s2.lastThrowTime > SPIRIT_BLADE_CONFIG.THROW_COOLDOWN) {
+                        fireSpiritBlade(ctx, s2);
+                        s2.hasUsedSkill = true;
+                    }
+                } else {
+                    // No ammo - recall
+                    const activeBlades = projectiles.filter(
+                        p => p.projectileType === 'SPIRIT_BLADE_V2' &&
+                            p.ownerId === player.id &&
+                            (p as any).duration > 0 &&
+                            (p.bladeState === 'FLYING' || p.bladeState === 'STUCK')
+                    );
+                    if (activeBlades.length > 0) {
+                        recallSpiritBlades(ctx, s2);
+                    }
+                }
+            }
+
+            s2.isBtnDown = false;
+            s2.holdTime = 0;
+            s2.recallTriggered = false;
+        }
+    }
+
+    // Update Blades Physics
+    updateSpiritBlades(ctx, dt);
 };
 
 // =========================================================================
@@ -612,34 +1023,212 @@ const handleSkill3 = (ctx: CombatContext, dt: number) => {
 };
 
 // =========================================================================
-// SKILL 4: ULTIMATE (刹那芳华)
+// SKILL 4: ULTIMATE - 天剑 (Heavenly Sword)
 // =========================================================================
 const handleSkill4 = (ctx: CombatContext, dt: number) => {
-    const { player, projectiles, enemies, stats, mouse, camera, zoom } = ctx;
-    const s4 = player.swordsmanState?.skill4;
-    const mods = (player.modifiers || {}) as PlayerModifiers;
+    const { player, projectiles, enemies, stats, mouse, camera, zoom, particles, addFloatingText } = ctx;
+    const s4 = player.swordsmanState?.skill4 as any;
     if (!s4 || !s4.active) return;
 
-    if (mods.swordTomb) {
-        if (Date.now() % 100 < 16 && s4.targetPos) {
-            const worldMouseX = (mouse.x / (zoom || 1)) + camera.x;
-            const worldMouseY = (mouse.y / (zoom || 1)) + camera.y;
-            const offsetX = (Math.random() - 0.5) * 400;
-            const offsetY = -600;
+    const now = Date.now();
 
-            projectiles.push({
-                id: Math.random().toString(), type: 'projectile', projectileType: 'SPIRIT_SWORD',
-                ownerId: player.id,
-                pos: { x: worldMouseX + offsetX, y: worldMouseY + offsetY },
-                velocity: { x: (Math.random() - 0.5) * 2, y: 30 },
-                radius: 10,
-                color: '#ef4444',
-                hp: 100, maxHp: 100,
-                damage: stats.currentDamage * 2.0,
-                duration: 2000,
-                rotation: Math.PI / 2,
-                piercing: true
-            } as any);
+    // 天剑状态机
+    if (s4.branch === 'HEAVENLY_SWORD') {
+
+        // ===== PHASE 1: CASTING (聚剑) 5秒 =====
+        if (s4.state === 'CASTING') {
+            (player as any).isInvincible = true;
+            s4.castTimer -= dt;
+
+            // 时间到 → 转换到 ACTIVE
+            if (s4.castTimer <= 0) {
+                s4.state = 'ACTIVE';
+                s4.duration = 30000; // 30秒控制时间
+                s4.swordPos = { x: player.pos.x, y: player.pos.y - 50 };
+                s4.tickTimer = 0;
+
+                addFloatingText("天剑降临!", player.pos.x, player.pos.y - 80, '#facc15', 3.0);
+                ctx.triggerShake(20, 30);
+                NewAudioManager.playExplosion();
+            }
+        }
+
+        // ===== PHASE 2: ACTIVE (降临) 30秒 =====
+        else if (s4.state === 'ACTIVE') {
+            (player as any).isInvincible = true;
+
+            // 鼠标追踪巨剑位置
+            const worldMouseX = inputManager.mouse.x + camera.x;
+            const worldMouseY = inputManager.mouse.y + camera.y;
+
+            // [CONTROL] 持续跟随鼠标 (弹簧物理)
+            if (!s4.swordPos) s4.swordPos = { x: player.pos.x, y: player.pos.y - 50 };
+            if (!s4.swordVel) s4.swordVel = { x: 0, y: 0 };
+
+            // [PHYSICS v2] Spring-Damper System (Hooke's Law)
+            // 模拟重物被弹簧拖拽的感觉
+            const springStiffness = 0.04; // 劲度系数：越小越"重"/延迟大
+            const damping = 0.92;         // 阻尼：越接近1越滑，越小停得越快
+
+            const dx = worldMouseX - s4.swordPos.x;
+            const dy = worldMouseY - s4.swordPos.y;
+
+            const ax = dx * springStiffness;
+            const ay = dy * springStiffness;
+
+            s4.swordVel.x += ax;
+            s4.swordVel.y += ay;
+            s4.swordVel.x *= damping;
+            s4.swordVel.y *= damping;
+
+            const prevX = s4.swordPos.x;
+            const prevY = s4.swordPos.y;
+
+            s4.swordPos.x += s4.swordVel.x;
+            s4.swordPos.y += s4.swordVel.y;
+
+            // 记录速度向量 (供渲染使用)
+            s4.velocity = {
+                x: s4.swordPos.x - prevX,
+                y: s4.swordPos.y - prevY
+            };
+
+            const speed = Math.sqrt(s4.velocity.x ** 2 + s4.velocity.y ** 2);
+
+            // [AUDIO] 动态音效循环
+            if (!(s4 as any).audioStarted) {
+                (NewAudioManager as any).startGiantSwordLoop();
+                (s4 as any).audioStarted = true;
+            }
+            (NewAudioManager as any).updateGiantSwordLoop(speed);
+
+            // [TRAILS] 记录轨迹历史 (供渲染使用)
+            const moveAngle = Math.atan2(s4.velocity.y, s4.velocity.x) + Math.PI / 2;
+            if (!s4.trail) s4.trail = [];
+            // 每2帧记录一次，或者始终记录但限制长度
+            s4.trail.unshift({ x: s4.swordPos.x, y: s4.swordPos.y, angle: moveAngle, opacity: 1.0 });
+            if (s4.trail.length > 20) s4.trail.pop(); // 保留20个历史点
+
+            // [REMOVED] Particles & Swoosh (User requested clean visuals & audio reset)
+            // The audio loop handles the sound now.
+
+            // 伤害判定 (每10帧一次)
+            if (!s4.tickTimer) s4.tickTimer = 0;
+            s4.tickTimer++;
+
+            if (s4.tickTimer % 10 === 0) {
+                const swordRadius = 150;
+                const tickDmg = stats.currentDamage * 5.0;
+
+                enemies.forEach(e => {
+                    if (e.deathTimer) return;
+                    const dx = e.pos.x - s4.swordPos.x;
+                    const dy = e.pos.y - s4.swordPos.y;
+                    if (dx * dx + dy * dy < swordRadius * swordRadius) {
+                        e.hp -= tickDmg;
+                        e.hitFlash = 5;
+                        addFloatingText(Math.floor(tickDmg).toString(), e.pos.x, e.pos.y - 40, '#facc15', 1.0);
+                        particles.push({
+                            id: Math.random().toString(), type: 'particle',
+                            pos: { x: e.pos.x, y: e.pos.y },
+                            velocity: { x: (Math.random() - 0.5) * 10, y: (Math.random() - 0.5) * 10 },
+                            radius: 3, color: '#fbbf24', duration: 20
+                        } as any);
+                    }
+                });
+
+                ctx.triggerShake(2, 3);
+            }
+
+            // 倒计时
+            s4.duration -= dt;
+
+            // 时间到 → 进入收剑阶段 (SHEATHING)
+            if (s4.duration <= 0) {
+                s4.state = 'SHEATHING';
+                s4.sheathTimer = 1500; // 1.5秒收剑动画
+
+                // [AUDIO] 播放收剑音效 (Ascension sound)
+                (NewAudioManager as any).stopGiantSwordLoop();
+                (s4 as any).audioStarted = false;
+                NewAudioManager.playSwordUnsheathe(); // Temporary placeholder or specific sound
+
+                addFloatingText("剑归无极", player.pos.x, player.pos.y - 60, '#facc15', 1.5);
+            }
+        }
+
+        // ===== PHASE 3: SHEATHING (归位) 1.5秒 =====
+        else if (s4.state === 'SHEATHING') {
+            s4.sheathTimer -= dt;
+            (player as any).isInvincible = true; // 收剑期间依然无敌
+
+            // 飞升逻辑：快速向上升空 (Adjusted for visibility)
+            if (s4.swordPos) {
+                s4.swordPos.y -= 15 * (dt / 16.67); // Speed 15 (Visible but fast)
+
+                // [VFX] Xianxia "Wind Xiao Xiao" Effect
+                // Spawn custom visual particles managed by s4 state (to allow custom rendering)
+                if (!s4.visualParticles) s4.visualParticles = [];
+
+                // 1. Fallen Leaves (Spirit Bamboo) - Spiraling & Drifting
+                if (Math.random() < 0.3) {
+                    const angle = Math.random() * Math.PI * 2;
+                    s4.visualParticles.push({
+                        type: 'LEAF',
+                        x: s4.swordPos.x + (Math.random() - 0.5) * 60,
+                        y: s4.swordPos.y + (Math.random() * 80),
+                        vx: Math.cos(angle) * 2 + (Math.random() - 0.5) * 2, // Chaotic wind
+                        vy: 1 + Math.random() * 2, // Falling slowly
+                        rotation: Math.random() * Math.PI * 2,
+                        rotSpeed: (Math.random() - 0.5) * 0.2,
+                        size: 4 + Math.random() * 4,
+                        color: Math.random() > 0.6 ? '#4ade80' : '#2dd4bf', // Green/Teal
+                        life: 1.0,
+                        decay: 0.01 + Math.random() * 0.02
+                    });
+                }
+
+                // 2. Wind Streaks (Speed Lines)
+                if (Math.random() < 0.2) {
+                    s4.visualParticles.push({
+                        type: 'WIND',
+                        x: s4.swordPos.x + (Math.random() - 0.5) * 80,
+                        y: s4.swordPos.y + (Math.random() * 100),
+                        vx: 0,
+                        vy: -5 - Math.random() * 5, // Rising fast (Ascension current)
+                        size: 10 + Math.random() * 20, // Length
+                        color: 'rgba(255, 255, 255, 0.4)',
+                        life: 1.0,
+                        decay: 0.05
+                    });
+                }
+
+                // Update Particles
+                for (let i = s4.visualParticles.length - 1; i >= 0; i--) {
+                    const p = s4.visualParticles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.type === 'LEAF') {
+                        p.rotation += p.rotSpeed;
+                        p.x += Math.sin(Date.now() * 0.005 + p.y * 0.01) * 0.5; // Flutter
+                    }
+                    p.life -= p.decay;
+                    if (p.life <= 0) {
+                        s4.visualParticles.splice(i, 1);
+                    }
+                }
+            }
+
+            if (s4.sheathTimer <= 0) {
+                s4.active = false;
+                s4.state = 'COOLDOWN';
+                s4.branch = undefined;
+                s4.swordPos = undefined;
+                (player as any).isInvincible = false;
+
+                if (!player.cooldowns) player.cooldowns = {};
+                player.cooldowns['s4'] = now + 15000; // 15秒冷却
+            }
         }
     }
 };
@@ -653,12 +1242,18 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
     const mods = (player.modifiers || {}) as PlayerModifiers;
 
     if (!player.swordsmanState) player.swordsmanState = { bladeIntent: 0, skill1: { active: false }, skill2: { active: false }, skill3: { active: false }, skill4: { active: false } };
-    const s1 = player.swordsmanState.skill1;
+    const s1 = player.swordsmanState.skill1 as any;
 
     if (slotIndex === 0) {
-        if (mods.shadowEcho) {
+        // [FIX] Shadow Echo: Only triggers if Charged. Otherwise falls through to normal S1.
+        if (mods.shadowEcho && (player as any).isIaidoCharged) {
+            // Consume Charge (Alternate Release)
+            (player as any).isIaidoCharged = false;
+            (player as any).chargeTimer = 0;
+
             let clone = s1.cloneId ? projectiles.find(p => p.id === s1.cloneId) : null;
             if (clone && clone.hp > 0) {
+                // Swap Logic
                 const tempX = player.pos.x;
                 const tempY = player.pos.y;
                 player.pos.x = clone.pos.x;
@@ -672,46 +1267,133 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
                 if (!player.cooldowns) player.cooldowns = {};
                 player.cooldowns['s1'] = now + 1000;
             } else {
+                // Spawn Shadow Clone
                 const newCloneId = Math.random().toString();
                 projectiles.push({
                     id: newCloneId, type: 'projectile', projectileType: 'SHADOW_CLONE',
                     ownerId: player.id, pos: { x: player.pos.x, y: player.pos.y },
                     velocity: { x: 0, y: 0 }, radius: 20, color: '#000000', alpha: 0.8,
-                    hp: 100, maxHp: 100, duration: 20000
+                    hp: 100, maxHp: 100, duration: 20000,
+                    facing: player.facing || 1 // Capture facing for render
                 } as any);
                 s1.cloneId = newCloneId;
-                addFloatingText("影·分身", player.pos.x, player.pos.y - 60, '#000000', 2.0);
+                addFloatingText("墨影", player.pos.x, player.pos.y - 60, '#000000', 2.0);
                 NewAudioManager.playSwordUnsheathe();
                 if (!player.cooldowns) player.cooldowns = {};
                 player.cooldowns['s1'] = now + 500;
             }
-        } else if (mods.inkRider) {
+        } else if (mods.inkRider && (s1.active || (player as any).isIaidoCharged)) {
             if (s1.active) {
+                // [UPGRADE] Manual Interruption
                 s1.active = false;
                 s1.chargePhase = undefined;
-                player.modifiers!.speedMult = (player.modifiers!.speedMult || 1) / 1.8;
+
+                const appliedMod = s1.speedMult || 1.8;
+                player.modifiers!.speedMult = (player.modifiers!.speedMult || 1) / appliedMod;
+
                 player.scale = 1.0;
-                addFloatingText("踏浪结束", player.pos.x, player.pos.y - 60, '#38bdf8', 1.0);
+                addFloatingText("踏浪中断", player.pos.x, player.pos.y - 60, '#38bdf8', 1.0);
+
+                // [UPGRADE] Interruption CD = 8s
+                if (!player.cooldowns) player.cooldowns = {};
+                player.cooldowns['s1'] = now + 8000;
             } else {
                 s1.chargePhase = 'CROUCH';
                 s1.chargeStart = now;
+
+                // Reset cooldown logic for start (short lockout to prevent instant cancel)
+                if (!player.cooldowns) player.cooldowns = {};
+                player.cooldowns['s1'] = now + 500;
+
                 addFloatingText("蓄势...", player.pos.x, player.pos.y - 60, '#38bdf8', 1.2);
                 NewAudioManager.playChargeReady();
             }
+        } else {
+            // [REDESIGN] Sword Saint's Three Realms (剑圣三境)
+            const COMBO_WINDOW = 1500;
+            if (s1.comboTimer && now < s1.comboTimer && s1.comboStage < 3) {
+                s1.comboStage = (s1.comboStage || 0) + 1;
+            } else {
+                s1.comboStage = 1;
+            }
+            const stage = s1.comboStage;
+            s1.comboTimer = now + COMBO_WINDOW;
+
+            // Cooldowns
             if (!player.cooldowns) player.cooldowns = {};
-            player.cooldowns['s1'] = now + 1000;
+
+            // -- Realm 1: Void Flash (Speed) --
+            if (stage === 1) {
+                player.cooldowns['s1'] = now + 500; // CD Increased 400->500 for rhythm
+                NewAudioManager.playDash(); // Sharp sound
+                addFloatingText("虚空闪", player.pos.x, player.pos.y - 80, '#ccfbf1', 1.5);
+
+                const mouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
+                const mouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
+                const angle = Math.atan2(mouseY - player.pos.y, mouseX - player.pos.x);
+
+                // Dash Step
+                player.velocity.x += Math.cos(angle) * 15; // Reduced 30->15 (Less jerky)
+                player.velocity.y += Math.sin(angle) * 15;
+
+                projectiles.push({
+                    id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_FLASH',
+                    ownerId: player.id, pos: { x: player.pos.x, y: player.pos.y },
+                    velocity: { x: Math.cos(angle) * 22, y: Math.sin(angle) * 22 }, // Reduced 35->22 (Visual clarity)
+                    rotation: angle, radius: 40, color: '#ccfbf1',
+                    damage: (stats.currentDamage || 10) * 1.2,
+                    duration: 25, maxDuration: 25 // Extended duration (was 15)
+                } as any);
+            }
+            // -- Realm 2: Chaos Tide (Force) --
+            else if (stage === 2) {
+                player.cooldowns['s1'] = now + 700; // CD Increased 600->700
+                NewAudioManager.playSwordUnsheathe(); // Heavy swing substitute
+                addFloatingText("混沌潮", player.pos.x, player.pos.y - 80, '#fcd34d', 2.0);
+
+                const mouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
+                const mouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
+                const angle = Math.atan2(mouseY - player.pos.y, mouseX - player.pos.x);
+
+                projectiles.push({
+                    id: Math.random().toString(), type: 'projectile', projectileType: 'CHAOS_TIDE',
+                    ownerId: player.id, pos: { x: player.pos.x, y: player.pos.y },
+                    velocity: { x: Math.cos(angle) * 8, y: Math.sin(angle) * 8 }, // Reduced 12->8 (Heavier)
+                    rotation: angle, radius: 120, color: '#000000', // Ink/Gold
+                    damage: (stats.currentDamage || 10) * 2.0,
+                    duration: 60, maxDuration: 60, // Extended duration (was 40)
+                    knockback: 15 // Custom prop for physics if supported, else visual
+                } as any);
+            }
+            // -- Realm 3: Heaven's Execution (Judgment) --
+            else if (stage >= 3) {
+                player.cooldowns['s1'] = now + 2500;
+                s1.comboStage = 0; // Reset
+                s1.comboTimer = 0;
+
+                NewAudioManager.playChargeReady(); // Omni sound
+                addFloatingText("天刑!", player.pos.x, player.pos.y - 100, '#ef4444', 3.0);
+                ctx.triggerShake(5, 500); // Long rumble
+
+                const mouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
+                const mouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
+
+                // Spawn Stationary "Drop" Marker
+                projectiles.push({
+                    id: Math.random().toString(), type: 'projectile', projectileType: 'HEAVEN_EXECUTION',
+                    ownerId: player.id, pos: { x: mouseX, y: mouseY },
+                    velocity: { x: 0, y: 0 },
+                    rotation: 0, radius: 200, color: '#ef4444',
+                    damage: (stats.currentDamage || 10) * 5.0, // Increased damage for epic feel
+                    duration: 80, maxDuration: 80, // 1.6x Speed (130 -> 80 frames)
+                    penetrate: true,
+                    hitCooldown: 6, // Faster hits (every 6 frames)
+                    isDelayedHit: true
+                } as any);
+            }
         }
     } else if (slotIndex === 1) {
-        const s2 = player.swordsmanState.skill2;
-        const allSwords = projectiles.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.ownerId === player.id);
-        if (s2.isCharging || allSwords.length >= 5) return;
-        s2.active = true;
-        s2.isCharging = true;
-        s2.chargeStart = now;
-        s2.bladeCount = allSwords.length;
-        const needed = Math.max(0, 5 - allSwords.length);
-        if (needed > 0) spawnSpiritSwords(ctx, needed, allSwords.length);
-        NewAudioManager.playSwordUnsheathe();
+        // [S2] Spirit Blade Logic handles input polling in handleSkill2
     } else if (slotIndex === 2) {
         const s3 = player.swordsmanState.skill3;
         const damageMult = calculateDamageMultiplier(player, stats);
@@ -721,7 +1403,6 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
         if (s3.tornadoId) {
             const tornado = projectiles.find(p => p.id === s3.tornadoId && p.projectileType === 'TORNADO');
             if (tornado) {
-                // ... (执行瞬移，代码不变) ...
                 const originalPos = { ...player.pos };
                 player.pos.x = tornado.pos.x;
                 player.pos.y = tornado.pos.y;
@@ -780,7 +1461,6 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
                 player.cooldowns['s3'] = Date.now() + 500;
                 return;
             } else {
-                // [FIX] ID存在但找不到实体 (可能存在Bug或被销毁)，重置ID并允许释放新技能
                 s3.tornadoId = undefined;
             }
         }
@@ -789,9 +1469,8 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
         s3.active = true;
         s3.duration = 5000;
 
-        // 分支判断: 风神 vs 雷神
         if (mods.windGod) {
-            // 风神分支: 释放龙卷风
+            // 风神分支
             NewAudioManager.playWindTornado();
             const worldMouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
             const worldMouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
@@ -805,15 +1484,10 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
 
             const tornadoId = Math.random().toString();
             projectiles.push({
-                id: tornadoId,
-                type: 'projectile',
-                projectileType: 'TORNADO',
+                id: tornadoId, type: 'projectile', projectileType: 'TORNADO',
                 ownerId: player.id,
                 pos: { x: player.pos.x, y: player.pos.y },
-                velocity: {
-                    x: Math.cos(angle) * tornadoSpeed,
-                    y: Math.sin(angle) * tornadoSpeed
-                },
+                velocity: { x: Math.cos(angle) * tornadoSpeed, y: Math.sin(angle) * tornadoSpeed },
                 radius: tornadoRadius,
                 color: isResonance ? '#22d3ee' : '#f97316',
                 hp: 999, maxHp: 999,
@@ -830,7 +1504,6 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
                 addFloatingText("风神·共鸣!", player.pos.x, player.pos.y - 100, '#22d3ee', 2.5);
                 ctx.triggerShake(8, 10);
                 NewAudioManager.playChargeReady();
-
                 if (!player.cooldowns) player.cooldowns = {};
                 player.cooldowns['s3'] = Date.now() + 500;
             } else {
@@ -838,13 +1511,10 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
                 ctx.triggerShake(5, 8);
             }
         } else if (mods.thunderGod) {
-            // ======================================================
-            // 雷神·降临: 闪电冲刺穿透 (Thunder God Descent)
-            // ======================================================
+            // 雷神分支
             const isResonance = player.isIaidoCharged;
             const maxDashDistance = isResonance ? 600 : 400;
 
-            // 计算冲刺目标点
             const worldMouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
             const worldMouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
             const dx = worldMouseX - player.pos.x;
@@ -856,60 +1526,93 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
             const targetX = player.pos.x + Math.cos(angle) * clampedDist;
             const targetY = player.pos.y + Math.sin(angle) * clampedDist;
 
-            // 记录冲刺起点和轨迹
             s3.active = true;
             s3.isDashing = true;
             s3.dashStartPos = { ...player.pos };
             s3.dashTargetPos = { x: targetX, y: targetY };
             s3.dashProgress = 0;
-            s3.dashTrailPoints = [{ ...player.pos }]; // 初始化轨迹点
-            s3.duration = 300; // 冲刺持续 ~0.3 秒 (约 18 帧)
-
-            // 角色进入"雷电化身"状态 (隐藏模型)
+            s3.dashTrailPoints = [{ ...player.pos }];
+            s3.duration = 300;
             player.isThunderDashing = true;
 
-            // 消耗居合充能
             if (isResonance) {
                 player.isIaidoCharged = false;
                 player.stationaryTimer = 0;
                 addFloatingText("雷神·共鸣!", player.pos.x, player.pos.y - 100, '#fbbf24', 2.5);
-
-                // 共鸣状态下记录二段冲刺ID
                 s3.tornadoId = 'THUNDER_RESONANCE';
-
                 if (!player.cooldowns) player.cooldowns = {};
-                player.cooldowns['s3'] = Date.now() + 500; // 0.5s后可二段
+                player.cooldowns['s3'] = Date.now() + 500;
             } else {
                 addFloatingText("雷神·降临!", player.pos.x, player.pos.y - 100, '#fbbf24', 2.0);
             }
-
             ctx.triggerShake(12, 15);
             NewAudioManager.playExplosion();
         } else {
-
-            // 无分支时的保底效果: 基础冲刺
+            // Default Dash
             addFloatingText("风刃·突进!", player.pos.x, player.pos.y - 100, '#94a3b8', 1.5);
             ctx.triggerShake(3, 5);
         }
-    }
-    else if (slotIndex === 3) {
-        const s4 = player.swordsmanState.skill4;
-        s4.active = true;
-        s4.mode = mods.inkLandscape ? 'INK' : (mods.swordTomb ? 'TOMB' : undefined);
-        s4.targetPos = { x: player.pos.x, y: player.pos.y };
-        NewAudioManager.playPortal();
-        addFloatingText("刹那芳华!", player.pos.x, player.pos.y - 100, '#ff0000', 3.0);
-        if (mods.inkLandscape) {
-            enemies.forEach(e => {
-                if (Math.abs(e.pos.x - player.pos.x) < 500 && Math.abs(e.pos.y - player.pos.y) < 500) {
-                    e.hp -= stats.currentDamage * 5.0;
-                    spawnLeafParticles(particles, e.pos, 5);
-                }
-            });
+
+    } else if (slotIndex === 3) {
+        const s4 = player.swordsmanState.skill4 as any;
+
+        // [LOGIC] 如果已经在 ACTIVE 状态，再次按下则进入收剑阶段 (SHEATHING)
+        if (s4.active) {
+            if (s4.state === 'ACTIVE') {
+                s4.state = 'SHEATHING';
+                s4.sheathTimer = 1500; // 1.5秒收剑动画
+
+                // [AUDIO] 播放收剑音效 (Ascension sound)
+                (NewAudioManager as any).stopGiantSwordLoop();
+                (s4 as any).audioStarted = false;
+                NewAudioManager.playSwordUnsheathe();
+
+                addFloatingText("剑归无极", player.pos.x, player.pos.y - 60, '#facc15', 1.5);
+                return;
+            } else {
+                // 如果还在 CASTING 阶段，可能不允许取消，或者同样逻辑
+                // 这里暂时做一样处理
+                s4.active = false;
+                s4.branch = undefined;
+                (player as any).isInvincible = false;
+                if (!player.cooldowns) player.cooldowns = {};
+                player.cooldowns['s4'] = now + 10000;
+                addFloatingText("天剑中断", player.pos.x, player.pos.y - 80, '#facc15', 1.5);
+                return;
+            }
         }
+
+        // 天剑 (Heavenly Sword)
+        s4.active = true;
+        s4.branch = 'HEAVENLY_SWORD';
+        s4.state = 'CASTING';
+        s4.castTimer = 5000; // 5秒聚剑
+        s4.duration = 0;
+
+        (player as any).isInvincible = true;
+
+        addFloatingText("天剑诀!", player.pos.x, player.pos.y - 80, '#facc15', 2.0);
+        NewAudioManager.playChargeReady();
     }
 };
 
 export const releaseSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => {
-    // Release logic is now mostly handled in updateSwordsman for S2/S1
+    const { player, addFloatingText, projectiles } = ctx;
+    const now = Date.now();
+
+    // Skill 2: 简化释放逻辑 - 只重置蓄力状态
+    if (slotIndex === 1) {
+        player.isSkill2Charging = false;
+        const s2 = player.swordsmanState?.skill2 as any;
+
+        if (s2) {
+            // 重置按住计时器
+            s2.holdTimer = 0;
+        }
+
+        // 重置所有剑的蓄力标记
+        projectiles.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.ownerId === player.id).forEach(p => {
+            p.isCharging = false;
+        });
+    }
 };

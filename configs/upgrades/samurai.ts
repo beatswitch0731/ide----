@@ -75,27 +75,28 @@ export const SAMURAI_EVOLUTIONS: Upgrade[] = [
     },
 
     // S2: Spirit Blades Branches (skillSlot: 1)
+    // [REMOVED] Five Elements - Pending New Design
     {
-        id: 'sword_array',
-        name: '剑阵·绝对防御 (Buzzsaw)',
-        description: '【S2分支】释放后飞剑不再飞出，而是以5倍速环绕自身，形成绝对防御领域，绞杀近身敌人并弹开子弹。',
+        id: 's2_placeholder_1',
+        name: '御剑·精通 (Coming Soon)',
+        description: 'S2 分支机制正在重构中...',
         rarity: 'LEGENDARY',
-        icon: 'shield',
+        icon: 'lock',
         classSpecific: CharacterClass.SAMURAI,
         skillSlot: 1,
         maxStacks: 1,
-        apply: (m) => m.swordArray = true
+        apply: (m) => { }
     },
     {
-        id: 'homing_blades',
-        name: '万剑·归宗 (Homing)',
-        description: '【S2分支】释放御剑时，飞剑数量翻倍并自动追踪全屏敌人。',
+        id: 's2_placeholder_2',
+        name: '御剑·极意 (Coming Soon)',
+        description: 'S2 分支机制正在重构中...',
         rarity: 'LEGENDARY',
-        icon: 'sword',
+        icon: 'lock',
         classSpecific: CharacterClass.SAMURAI,
         skillSlot: 1,
         maxStacks: 1,
-        apply: (m) => m.homingBlades = true
+        apply: (m) => { }
     },
 
     // S3: Dragon Ascent Branches (skillSlot: 2)
@@ -144,5 +145,16 @@ export const SAMURAI_EVOLUTIONS: Upgrade[] = [
         skillSlot: 3,
         maxStacks: 1,
         apply: (m) => m.swordTomb = true
+    },
+    {
+        id: 'heavenly_sword',
+        name: '绝景·天剑降临',
+        description: '【S4分支】聚集万剑化为一柄巨型天剑，跟随鼠标碾碎路径上的一切。持续期间无敌。',
+        rarity: 'LEGENDARY',
+        icon: 'sword',
+        classSpecific: CharacterClass.SAMURAI,
+        skillSlot: 3,
+        maxStacks: 1,
+        apply: (m) => m.heavenlySword = true
     }
 ];

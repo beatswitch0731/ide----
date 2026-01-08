@@ -347,6 +347,67 @@ class AudioManager {
         this.chargeHum = null;
     }
 
+    // --- GIANT SWORD AUDIO LOOP (Dynamic Speed) ---
+    // [FIX] User requested no "buzzing". Replaced Sawtooth with pure Filtered Noise (Wind).
+    private giantSwordLoop: { noise: AudioBufferSourceNode, gain: GainNode, filter: BiquadFilterNode } | null = null;
+
+    public startGiantSwordLoop() {
+        if (this.giantSwordLoop || !this.context || !this.sfxGainNode || this.isMuted) return;
+
+        const t = this.context.currentTime;
+
+        // Source: White Noise
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+
+        // Filter: Lowpass to shape wind
+        const filter = this.context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(80, t); // Start very low (deep rumble)
+        filter.Q.value = 0.5; // Soft resonance
+
+        // Gain: Controls volume
+        const masterGain = this.context.createGain();
+        masterGain.gain.setValueAtTime(0, t);
+
+        noise.connect(filter);
+        filter.connect(masterGain);
+        masterGain.connect(this.sfxGainNode);
+
+        noise.start(t);
+
+        this.giantSwordLoop = { noise, gain: masterGain, filter };
+    }
+
+    public updateGiantSwordLoop(speed: number) {
+        if (!this.giantSwordLoop || !this.context) return;
+
+        const t = this.context.currentTime;
+        // Clamp speed max to 40 for audio purpose
+        const normalizedSpeed = Math.min(speed, 40) / 40;
+
+        // Volume: Linear faint -> Moderate
+        // Min 0.0, Max 0.6
+        const targetVol = normalizedSpeed * 0.6;
+        this.giantSwordLoop.gain.gain.setTargetAtTime(targetVol, t, 0.1);
+
+        // Filter Cutoff: The "Whoosh"
+        // Base 80Hz -> Max 800Hz
+        const targetCutoff = 80 + normalizedSpeed * 720;
+        this.giantSwordLoop.filter.frequency.setTargetAtTime(targetCutoff, t, 0.1);
+    }
+
+    public stopGiantSwordLoop() {
+        if (!this.giantSwordLoop || !this.context) return;
+
+        const t = this.context.currentTime;
+        this.giantSwordLoop.gain.gain.cancelScheduledValues(t);
+        this.giantSwordLoop.gain.gain.setTargetAtTime(0, t, 0.3); // Fade out
+
+        this.giantSwordLoop.noise.stop(t + 0.4);
+
+        this.giantSwordLoop = null;
+    }
     /**
      * Standard utility to play an external MP3/WAV file as an SFX
      */
@@ -2523,6 +2584,50 @@ class AudioManager {
 
     public playHit() {
         this.playSFX('sfx_hit_generic', 0.4, true);
+    }
+
+    // ===================================
+    // SPIRIT BLADE (S2) AUDIO
+    // ===================================
+
+    public playThrowSound() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+        // Sharp "Swish"
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const filter = this.context.createBiquadFilter();
+            filter.type = 'highpass'; filter.frequency.setValueAtTime(1000, t); filter.frequency.exponentialRampToValueAtTime(8000, t + 0.1);
+            const gain = this.context.createGain();
+            gain.gain.setValueAtTime(0.4, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+            noise.connect(filter); filter.connect(gain); gain.connect(this.sfxGainNode);
+            noise.start(t); noise.stop(t + 0.2);
+        }
+    }
+
+    public playRecallSound() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+        // Reverse suck effect
+        const osc = this.context.createOscillator();
+        osc.frequency.setValueAtTime(200, t); osc.frequency.exponentialRampToValueAtTime(800, t + 0.4);
+        const gain = this.context.createGain();
+        gain.gain.setValueAtTime(0.1, t); gain.gain.linearRampToValueAtTime(0.3, t + 0.3); gain.gain.linearRampToValueAtTime(0, t + 0.4);
+        osc.connect(gain); gain.connect(this.sfxGainNode);
+        osc.start(t); osc.stop(t + 0.5);
+    }
+
+    public playCatchSound() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+        // Metal impact
+        const osc = this.context.createOscillator();
+        osc.type = 'square'; osc.frequency.setValueAtTime(1200, t);
+        const gain = this.context.createGain();
+        gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        const filter = this.context.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 2000;
+        osc.connect(filter); filter.connect(gain); gain.connect(this.sfxGainNode);
+        osc.start(t); osc.stop(t + 0.15);
     }
 }
 

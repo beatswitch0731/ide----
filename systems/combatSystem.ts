@@ -321,13 +321,20 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
     const readyAt = player.cooldowns?.[skill.id] || 0;
     if (now < readyAt && !ctx.noCooldown) return; // [SANDBOX] Check No Cooldown
 
-    if (characterClass === CharacterClass.SAMURAI && slotIndex === 1) {
-        const activeSwords = projectiles.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.element).length;
-        if (activeSwords > 0) return;
-    }
+    // [FIX] Skill 2 (Five Elements) is now a hold-to-charge skill with persistent swords.
+    // We MUST allow re-triggering to start the charging phase.
+    // if (characterClass === CharacterClass.SAMURAI && slotIndex === 1) {
+    //     const activeSwords = projectiles.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.element).length;
+    //     if (activeSwords > 0) return;
+    // }
 
     if (!player.cooldowns) player.cooldowns = {};
-    player.cooldowns[skill.id] = now + skill.cooldown;
+
+    // [FIX] Samurai Skill 2 is Hold-to-Charge. Do NOT set CD on press.
+    // CD is set in releaseSwordsmanSkill after release.
+    if (!(characterClass === CharacterClass.SAMURAI && slotIndex === 1) && !ctx.noCooldown) {
+        player.cooldowns[skill.id] = now + skill.cooldown;
+    }
 
     const mods = player.modifiers || {} as any;
 
@@ -800,6 +807,9 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
     if (player.dashTimer && player.dashTimer > 0) return;
     if (player.reloading) return;
     if (player.omnislash && player.omnislash.active) return; // Disable primary fire during ult
+
+    // [Swordsman] Disable primary fire during Heavenly Sword Control (Left-click only drags sword)
+    if (player.swordsmanState?.skill4?.active && (player.swordsmanState.skill4 as any).state === 'ACTIVE') return;
 
     const baseStats = CLASS_STATS[characterClass];
     const mods = player.modifiers || { damageMult: 1, fireRateMult: 1, speedMult: 1, rangeMult: 1, maxHpMult: 1, extraProjectiles: 0, funnelCount: 0 };

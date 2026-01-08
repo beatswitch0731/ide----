@@ -13,6 +13,9 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
     if (player.reloading) return;
     if (player.omnislash && player.omnislash.active) return; // Disable primary fire during ult
 
+    // [Swordsman] Disable primary fire during Heavenly Sword Control
+    if (player.swordsmanState?.skill4?.active && (player.swordsmanState.skill4 as any).state === 'ACTIVE') return;
+
     const baseStats = CLASS_STATS[characterClass];
     const mods = player.modifiers || { damageMult: 1, fireRateMult: 1, speedMult: 1, rangeMult: 1, maxHpMult: 1, extraProjectiles: 0, funnelCount: 0 };
 

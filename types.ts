@@ -338,6 +338,7 @@ export interface PlayerModifiers {
     // S4 (Ultimate) Branches
     inkLandscape?: boolean; // S4 A
     swordTomb?: boolean;    // S4 B
+    heavenlySword?: boolean; // S4 C [NEW] 天剑分支
     interceptorMode?: boolean; // [V5] S2-B Interceptor Mode
     // Xuanmen (Mage) Modifiers
     // REWORKED UPGRADES
@@ -517,6 +518,7 @@ export interface Entity {
     facing?: number;
     animFrame?: number;
     attackAnim?: number;
+    castAnim?: number; // [NEW] For casting spells/skills
     castingTimer?: number;
     maxAttackAnim?: number;
 
@@ -572,7 +574,9 @@ export interface Entity {
     orbitSpeed?: number;
     targetOrbitAngle?: number; // Target angle for sword orbit animation
     scale?: number;
-    hitList?: string[];
+    hitList?: string[] | Set<string>;
+    bladeState?: string; // [V5] Spirit Blade specific state
+    params?: any; // Generic runtime params
 
     ricochetsLeft?: number;
     piercing?: boolean;
@@ -674,6 +678,15 @@ export interface SwordsmanState {
         chargeStart?: number;
         isCharging?: boolean;
         chargeProgress?: number; // [V5] Legacy charge ratio (0-1)
+        // [V5] Spirit Blade: Return properties
+        bladeAmmo?: number;
+        regenTimer?: number;
+        isBtnDown?: boolean;
+        pressStartTime?: number;
+        lastThrowTime?: number;
+        recallTriggered?: boolean;
+        isRecalling?: boolean;
+        recallStartTime?: number;
     };
     skill3: {
         active: boolean;

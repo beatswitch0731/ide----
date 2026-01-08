@@ -71,7 +71,7 @@ import { scoreManager } from '../src/features/rogue/systems/ScoreManager';
 import { AscensionPlatform } from '../src/features/rogue/endless/AscensionPlatform';
 import DebugPanel from '../src/features/debug/DebugPanel'; // [NEW] Sandbox UI
 import { drawGridBackground } from '../src/features/debug/GridRenderer';
-import { updateSpiritSwordsActive } from '@/src/features/characters/swordsman/SwordsmanS2Logic'; // [V5] 万剑归宗状态机
+// [REMOVED] import { updateSpiritSwordsActive } from '@/src/features/characters/swordsman/SwordsmanS2Logic'; // File deleted
 import { updateSwordsman } from '@/src/features/characters/swordsman/SwordsmanLogic'; // [V5] Main Swordsman Logic
 
 interface GameCanvasProps {
@@ -1060,6 +1060,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (code === 'Digit1') handleReleaseSkill(0);
                 if (code === 'Digit2') handleReleaseSkill(1);
             }
+            // [FIX] Samurai S2 Release
+            if (characterClass === 'SAMURAI') {
+                if (code === 'Digit2') handleReleaseSkill(1);
+            }
         });
 
         return () => {
@@ -1541,10 +1545,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             // --- SAMURAI SKILL 4: OMNISLASH UPDATE ---
             CombatSystem.updateOmnislash(combatCtx, timeScale);
 
-            // --- 万剑归宗: 飞剑状态机更新 ---
-            if (characterClass === CharacterClass.SAMURAI) {
-                updateSpiritSwordsActive(combatCtx, timeScale);
-            }
+            // --- 万剑归宗: 飞剑状态机更新 ---\n            // [REMOVED] Logic is now in updateSwordsman -> handleSkill2\n            // if (characterClass === CharacterClass.SAMURAI) {\n            //     updateSpiritSwordsActive(combatCtx, timeScale);\n            // }"
 
 
             const player = playerRef.current;
@@ -1598,6 +1599,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             if (characterClass === CharacterClass.SAMURAI) {
+                // [FIX] Set isSkill2Charging flag for handleSkill2 to detect input
+                playerRef.current.isSkill2Charging = keysRef.current.has('Digit2');
+
                 // [V5] Update Consolidate Swordsman Logic
                 updateSwordsman({
                     player: playerRef.current,
@@ -2839,6 +2843,37 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }
                     continue;
                 }
+                // [FIX] HEAVEN_EXECUTION Logic (Duration & Damage)
+                else if (p.projectileType === 'HEAVEN_EXECUTION') {
+                    p.duration! -= timeScale; // Frame-based duration (Standard)
+
+                    if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
+
+                    // Damage Logic (Phase 3 Impact)
+                    // Progress: 1 - (cur / max). Phase 3 starts at 0.7.
+                    const progress = 1 - (p.duration! / (p.maxDuration || 80));
+
+                    if (progress > 0.7) { // Impact Phase
+                        if (p.hitCooldown && p.hitCooldown > 0) {
+                            p.hitCooldown -= timeScale;
+                        } else {
+                            // Deal Damage
+                            p.hitCooldown = 15; // Reset cooldown (every ~0.25s)
+                            triggerShake(20, 5);
+
+                            const nearby = spatialHashRef.current.query(p.pos, p.radius);
+                            nearby.forEach(e => {
+                                if (e.deathTimer) return;
+                                if (Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < p.radius) {
+                                    e.hp -= p.damage!;
+                                    e.hitFlash = 10;
+                                    spawnParticle(e.pos, '#ef4444', 3, 5);
+                                }
+                            });
+                        }
+                    }
+                    continue;
+                }
                 else if (p.projectileType === 'GODLY_REPULSION' || p.projectileType === 'TALISMAN_BURST') {
                     // Visual only, expand and fade
                     p.duration! -= timeScale;
@@ -3575,13 +3610,40 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 statsRef.current, audioManager, addFloatingText, triggerShake, timeScale
             );
 
+            // [FIX] Update Swordsman Logic (Skills, Passives)
+            if (characterClass === CharacterClass.SAMURAI) {
+                // [FIX] Set isSkill2Charging flag for handleSkill2
+                player.isSkill2Charging = keysRef.current.has('Digit2');
+
+                const isDragonLoop = statsRef.current.currentMapType === MapType.DRAGON_PLATFORM;
+                const zoomLoop = isDragonLoop ? CAMERA_ZOOM : CAMERA_ZOOM;
+
+                updateSwordsman({
+                    player,
+                    enemies: enemiesRef.current,
+                    projectiles: projectilesRef.current,
+                    particles: particlesRef.current,
+                    stats: statsRef.current,
+                    audioManager,
+                    addFloatingText,
+                    triggerShake,
+                    mouse: mouseRef.current,
+                    camera: cameraRef.current,
+                    zoom: zoomLoop,
+                    lastShotTime: lastShotTimeRef.current,
+                    noCooldown: noCooldownRef.current, // [FIX] Support Sandbox No CD
+                } as any, timeScale * 16.67);
+            }
+
             if (characterClass === CharacterClass.SAMURAI && player.isIaidoCharged) {
                 // PERFORMANCE: Use cached activeSwords
                 if (activeSwordsCache.length > 0) {
                     const s2Skill = CLASS_STATS[CharacterClass.SAMURAI].skills[1];
                     if (s2Skill) {
-                        if (!player.cooldowns) player.cooldowns = {};
-                        player.cooldowns[s2Skill.id] = now + s2Skill.cooldown;
+                        if (!noCooldownRef.current) { // [FIX] Start CD only if not in Sandbox No CD
+                            if (!player.cooldowns) player.cooldowns = {};
+                            player.cooldowns[s2Skill.id] = now + s2Skill.cooldown;
+                        }
                     }
                 }
             }
@@ -3951,8 +4013,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     p.pos.y += p.velocity.y * timeScale;
                 }
                 else {
-                    p.pos.x += p.velocity.x * timeScale;
-                    p.pos.y += p.velocity.y * timeScale;
+                    // [FIX] Safety check for particles without velocity
+                    if (p.velocity) {
+                        p.pos.x += p.velocity.x * timeScale;
+                        p.pos.y += p.velocity.y * timeScale;
+                    }
                 }
 
                 if (p.duration) p.duration -= timeScale;

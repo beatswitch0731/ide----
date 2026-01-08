@@ -9,6 +9,7 @@
 
 import { IRenderContext } from '../../../core';
 import { CharacterClass, Entity } from '@/types';
+import { renderLightningTrail } from '../../effects/ThunderEffectRenderer';
 
 // ============================================================
 // 类型定义
@@ -41,6 +42,11 @@ export interface IPlayerEntity {
 export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, palette: any, time: number) => {
     // [雷神·降临] 冲刺期间隐藏角色模型 (化身雷电)
     if ((entity as any).isThunderDashing) {
+        // [UPGRADE] 渲染雷电化身轨迹
+        const s3 = (entity as any).swordsmanState?.skill3;
+        if (s3 && s3.dashTrailPoints) {
+            renderLightningTrail(ctx, s3.dashTrailPoints, time);
+        }
         return; // Skip rendering - player is invisible during thunder dash
     }
 
@@ -137,7 +143,54 @@ export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     const beltY = torsoTop + torsoHeight * 0.6; ctx.fillStyle = palette.ROBE_DARK; ctx.fillRect(-9, beltY, 18, 5); ctx.fillStyle = '#a7f3d0'; ctx.fillRect(-2, beltY, 4, 5);
 
     // Arms
-    ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(-9, torsoTop + 4); ctx.lineTo(-15, torsoTop + 16); ctx.lineTo(-11, torsoTop + 22); ctx.lineTo(-9, torsoTop + 18); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(-15, torsoTop + 16, 4, 2); ctx.fillStyle = palette.ROBE_BASE; ctx.beginPath(); ctx.moveTo(9, torsoTop + 4); ctx.lineTo(15, torsoTop + 16); ctx.lineTo(11, torsoTop + 22); ctx.lineTo(9, torsoTop + 18); ctx.fill(); ctx.fillStyle = palette.ACCENT; ctx.fillRect(11, torsoTop + 16, 4, 2);
+    // Arms
+    const isCasting = (entity as any).castAnim && (entity as any).castAnim > 0;
+
+    // Left Arm (Always Down)
+    ctx.fillStyle = palette.ROBE_BASE;
+    ctx.beginPath();
+    ctx.moveTo(-9, torsoTop + 4);
+    ctx.lineTo(-15, torsoTop + 16);
+    ctx.lineTo(-11, torsoTop + 22);
+    ctx.lineTo(-9, torsoTop + 18);
+    ctx.fill();
+    ctx.fillStyle = palette.ACCENT;
+    ctx.fillRect(-15, torsoTop + 16, 4, 2);
+
+    // Right Arm
+    if (isCasting) {
+        // Casting: Raised Arm (Pointing Forward/Up)
+        ctx.fillStyle = palette.ROBE_BASE;
+        ctx.beginPath();
+        ctx.moveTo(9, torsoTop + 4);
+        ctx.lineTo(16, torsoTop + 4); // Elbow out
+        ctx.lineTo(20, torsoTop - 2); // Hand up
+        ctx.lineTo(14, torsoTop);     // Inner arm
+        ctx.fill();
+
+        ctx.fillStyle = palette.ACCENT;
+        ctx.fillRect(16, torsoTop + 2, 4, 2);
+
+        // Casting Glow
+        ctx.save();
+        ctx.translate(20, torsoTop - 2);
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#22d3ee';
+        ctx.fillStyle = '#22d3ee';
+        ctx.beginPath(); ctx.arc(0, 0, 3 + Math.sin(t * 10), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    } else {
+        // Normal: Down
+        ctx.fillStyle = palette.ROBE_BASE;
+        ctx.beginPath();
+        ctx.moveTo(9, torsoTop + 4);
+        ctx.lineTo(15, torsoTop + 16);
+        ctx.lineTo(11, torsoTop + 22);
+        ctx.lineTo(9, torsoTop + 18);
+        ctx.fill();
+        ctx.fillStyle = palette.ACCENT;
+        ctx.fillRect(11, torsoTop + 16, 4, 2);
+    }
 
     // Gourd accessory
     ctx.save(); ctx.translate(10, beltY + 2); const breath = Math.sin(t * 3); const scale = 1.0 + breath * 0.1; ctx.scale(scale, scale); ctx.rotate(Math.PI / 8 + Math.sin(t * 2) * 0.1); ctx.fillStyle = palette.GOURD || '#a3e635'; ctx.beginPath(); ctx.arc(0, 3, 4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(0, -3, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(-2, 1, 2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.fillRect(-1, -6, 2, 2); ctx.restore();

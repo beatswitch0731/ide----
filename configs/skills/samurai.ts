@@ -35,7 +35,7 @@ export const SAMURAI_SKILLS: Skill[] = [
         name: '绝技·刹那芳华',
         description: '【时停斩】万物静止。进入黑白领域，期间冲刺无冷却。穿过敌人将施加【死线】。纳刀时引爆所有死线，造成次元崩坏伤害。',
         cooldown: 25000,
-        unlockLevel: 9,
+        unlockLevel: 7,
         icon: 'moon'
     },
 ];

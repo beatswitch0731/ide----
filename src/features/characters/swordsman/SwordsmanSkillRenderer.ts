@@ -238,166 +238,562 @@ export const renderWindDragon = (
 export const drawWindDragon = renderWindDragon;
 
 // ============================================================
-// 元素剑 (Elemental Sword)
+// 御剑·回锋 (Spirit Blade: Return)
 // ============================================================
 
-/**
- * 绘制元素飞剑
- * 支持 METAL, WOOD, WATER, FIRE, EARTH 五种形态
- */
-export const renderElementalSword = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
-    ctx.rotate(p.rotation || 0);
-    const length = 40;
-    const width = 8;
-    const element = p.element || 'METAL';
+import { inputManager } from '@/src/features/input/InputManager';
 
-    const drawHandle = (color: string, guardColor: string, gripColor: string) => {
-        ctx.fillStyle = guardColor;
-        ctx.beginPath();
-        ctx.moveTo(-width, 0);
-        ctx.lineTo(width, 0);
-        ctx.lineTo(0, 4);
-        ctx.fill();
-        ctx.fillStyle = color;
-        ctx.fillRect(-2, 2, 4, 12);
-        ctx.fillStyle = gripColor;
-        ctx.fillRect(-2, 5, 4, 1);
-        ctx.fillRect(-2, 9, 4, 1);
-        ctx.fillStyle = guardColor;
-        ctx.beginPath();
-        ctx.arc(0, 14, 3, 0, Math.PI * 2);
-        ctx.fill();
+// ============================================================
+// SHARED: Spirit Blade Sprite (Heavy Relic - "Dragon Slayer")
+// ============================================================
+const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: string, glowColor: string, scale: number = 1.0) => {
+    ctx.save();
+    ctx.scale(scale, scale);
+    // Reference Palettes
+    const C_BRONZE_DARK = '#78350f';
+    const C_BRONZE_MID = '#b45309';
+    const C_BRONZE_LIGHT = '#d97706';
+    const C_STONE_DARK = '#334155';
+    const C_STONE_MID = '#64748b';
+    const C_STONE_LIGHT = '#94a3b8';
+    const C_RUNE_GLOW = '#4ade80'; // Bright Green
+    const C_WRAP = '#3f2c2c'; // Dark Leather
+    // --- 1. BLADE (The Ancient Stone) ---
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(85, -6);
+    ctx.lineTo(100, 0);
+    ctx.lineTo(85, 6);
+    ctx.lineTo(0, 12);
+    ctx.closePath();
+
+    const bladeGrad = ctx.createLinearGradient(0, -12, 0, 12);
+    bladeGrad.addColorStop(0, C_STONE_DARK);
+    bladeGrad.addColorStop(0.3, C_STONE_MID);
+    bladeGrad.addColorStop(0.5, C_STONE_LIGHT);
+    bladeGrad.addColorStop(0.7, C_STONE_MID);
+    bladeGrad.addColorStop(1, C_STONE_DARK);
+    ctx.fillStyle = bladeGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Fuller (Blood Groove)
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(5, -5);
+    ctx.lineTo(75, -2);
+    ctx.lineTo(75, 2);
+    ctx.lineTo(5, 5);
+    ctx.fill();
+    // --- 2. RUNES ---
+    ctx.shadowColor = C_RUNE_GLOW;
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = C_RUNE_GLOW;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(15, -3); ctx.lineTo(15, 3);
+    ctx.moveTo(15, -3); ctx.lineTo(20, -1); ctx.lineTo(15, 0); ctx.lineTo(20, 3);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(35, 3); ctx.lineTo(38, -3); ctx.lineTo(41, 3);
+    ctx.moveTo(36, 1); ctx.lineTo(40, 1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(55, -2); ctx.lineTo(60, -2); ctx.lineTo(55, 2); ctx.lineTo(60, 2);
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    // --- 3. DRAGON GUARD ---
+    ctx.fillStyle = C_BRONZE_DARK;
+    ctx.fillRect(-15, -15, 18, 30);
+    ctx.fillStyle = C_BRONZE_MID;
+    ctx.beginPath();
+    ctx.moveTo(-5, -10);
+    ctx.quadraticCurveTo(0, -20, -12, -22);
+    ctx.quadraticCurveTo(-15, -15, -10, -10);
+    ctx.moveTo(-5, 10);
+    ctx.quadraticCurveTo(0, 20, -12, 22);
+    ctx.quadraticCurveTo(-15, 15, -10, 10);
+    ctx.rect(-12, -10, 14, 20);
+    ctx.fill();
+    ctx.fillStyle = C_BRONZE_LIGHT;
+    ctx.beginPath();
+    ctx.arc(-5, -6, 3, 0, Math.PI * 2);
+    ctx.arc(-5, 6, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.shadowColor = '#ef4444';
+    ctx.shadowBlur = 5;
+    ctx.beginPath();
+    ctx.arc(-5, -6, 1.5, 0, Math.PI * 2);
+    ctx.arc(-5, 6, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#3f2c2c';
+    ctx.beginPath();
+    ctx.arc(0, -2, 1, 0, Math.PI * 2);
+    ctx.arc(0, 2, 1, 0, Math.PI * 2);
+    ctx.fill();
+    // --- 4. HILT ---
+    ctx.fillStyle = C_WRAP;
+    ctx.fillRect(-45, -4, 30, 8);
+
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+        const x = -45 + i * 7;
+        ctx.moveTo(x, -4); ctx.lineTo(x + 5, 4);
+        ctx.moveTo(x, 4); ctx.lineTo(x + 5, -4);
+    }
+    ctx.stroke();
+    // --- 5. POMMEL ---
+    ctx.fillStyle = C_BRONZE_MID;
+    ctx.beginPath();
+    ctx.arc(-48, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = C_BRONZE_LIGHT;
+    ctx.beginPath();
+    ctx.moveTo(-48, -2);
+    ctx.lineTo(-54, -4);
+    ctx.lineTo(-50, 0);
+    ctx.lineTo(-54, 4);
+    ctx.lineTo(-48, 2);
+    ctx.fill();
+    // --- 6. TASSEL ---
+    ctx.strokeStyle = '#ecfccb';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-50, 4);
+    ctx.bezierCurveTo(-55, 10, -45, 15, -50, 25);
+    ctx.stroke();
+    ctx.fillStyle = C_RUNE_GLOW;
+    ctx.beginPath();
+    ctx.arc(-50, 15, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+};
+
+
+
+/**
+ * 绘制灵力光环 (Volumetric Spirit Aura)
+ * 包含多层径向渐变和旋转符文圈
+ */
+const drawSpiritAura = (ctx: CanvasRenderingContext2D, size: number, opacity: number, rotation: number) => {
+    ctx.save();
+    ctx.globalAlpha = opacity;
+
+    // 1. Core Energy (Bright Center)
+    const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.6);
+    coreGrad.addColorStop(0, 'rgba(200, 255, 255, 0.8)');
+    coreGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.2)');
+    coreGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Outer Ring (Energy Field)
+    const ringGrad = ctx.createRadialGradient(0, 0, size * 0.7, 0, 0, size);
+    ringGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+    ringGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.3)');
+    ringGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = ringGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, size, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Rotating Runes/Spikes
+    ctx.rotate(rotation);
+    ctx.strokeStyle = `rgba(165, 243, 252, ${0.6})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+        const angle = (Math.PI * 2 / 3) * i;
+        ctx.moveTo(Math.cos(angle) * size * 0.5, Math.sin(angle) * size * 0.5);
+        ctx.lineTo(Math.cos(angle) * size * 0.9, Math.sin(angle) * size * 0.9);
+    }
+    ctx.stroke();
+
+    // 4. Counter-Rotating Ring
+    ctx.rotate(-rotation * 1.5);
+    ctx.strokeStyle = `rgba(34, 211, 238, ${0.4})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.8, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+};
+
+export const renderSpiritBlades = (
+    ctx: CanvasRenderingContext2D,
+    player: Entity,
+    projectiles: Entity[],
+    camera?: { x: number; y: number },
+    zoom: number = 1.0
+): void => {
+    const s2 = (player as any).swordsmanState?.skill2;
+    if (!s2 || typeof s2.bladeAmmo === 'undefined') return;
+
+    // Time Constants
+    const time = Date.now();
+    const t = time * 0.001; // [FIX] Hoisted
+    const STARTUP_MS = 600;
+    const EXIT_MS = 1500; // [FIX] Slower exit for better visual impact
+    const CD_DURATION = 10000; // Must match config
+
+    // Logic State
+    const isActive = s2.isActive;
+    const isCooldown = s2.skillState === 'COOLDOWN';
+    const timeSinceStart = time - (s2.pressStartTime || 0);
+
+    // Detech Phase
+    let phase: 'HIDDEN' | 'STARTUP' | 'active' | 'EXIT' = 'HIDDEN';
+    let animProgress = 0; // 0..1
+
+    if (isActive) {
+        if (timeSinceStart < STARTUP_MS) {
+            phase = 'STARTUP';
+            animProgress = timeSinceStart / STARTUP_MS;
+        } else {
+            phase = 'active';
+            animProgress = 1;
+        }
+    } else if (isCooldown) {
+        // Did we just enter CD?
+        // We can estimate estimated CD start time
+        const cdStartTime = s2.cooldownEndTime - CD_DURATION;
+        const timeSinceCD = time - cdStartTime;
+        if (timeSinceCD < EXIT_MS && timeSinceCD >= 0) {
+            phase = 'EXIT';
+            animProgress = timeSinceCD / EXIT_MS;
+        }
+    }
+
+    if (phase === 'HIDDEN') return;
+
+    // Animation Parameters
+    let currentRadiusX = 80;
+    let currentRadiusY = 25;
+    let currentAlpha = 1.0;
+    let spinSpeedMult = 1.0;
+
+    // Easing Functions
+    const easeOutBack = (x: number): number => {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+    };
+    const easeInBack = (x: number): number => {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return c3 * x * x * x - c1 * x * x;
     };
 
-    if (element === 'METAL') {
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = '#facc15';
-        drawHandle('#e2e8f0', '#facc15', '#94a3b8');
-        const grad = ctx.createLinearGradient(0, -length, 0, 0);
-        grad.addColorStop(0, '#ffffff');
-        grad.addColorStop(0.5, '#e2e8f0');
-        grad.addColorStop(1, '#94a3b8');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(0, -length);
-        ctx.lineTo(width, 0);
-        ctx.lineTo(0, 5);
-        ctx.lineTo(-width, 0);
-        ctx.fill();
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(-1, -length * 0.8, 2, length * 0.8);
-        if (Math.sin(time * 0.5) > 0.95) { // Smoother glint
-            ctx.fillStyle = `rgba(255, 255, 255, ${Math.sin(time * 10) * 0.5 + 0.5})`;
+    // Apply Animation Params
+    if (phase === 'STARTUP') {
+        const ease = easeOutBack(animProgress);
+        currentRadiusX = 80 * ease;
+        currentRadiusY = 25 * ease;
+        currentAlpha = Math.min(1, animProgress * 2);
+
+        // Startup Spirit Burst (Volumetric Aura)
+        ctx.save();
+        ctx.translate(player.pos.x, player.pos.y);
+        ctx.scale(1, 0.4);
+        const burstSize = 120 * easeOutBack(animProgress);
+        const opacity = 1 - animProgress;
+
+        drawSpiritAura(ctx, burstSize, opacity, t * 2);
+        ctx.restore();
+    } else if (phase === 'EXIT') {
+        // Contract / Implosion
+        const ease = 1 - Math.pow(animProgress, 2);
+        currentRadiusX = 80 * ease;
+        currentRadiusY = 25 * ease;
+        currentAlpha = 1 - animProgress;
+        spinSpeedMult = 1 + animProgress * 5; // Spin much faster
+
+        // Implosion Aura
+        if (animProgress < 0.5) {
+            ctx.save();
+            ctx.translate(player.pos.x, player.pos.y);
+            ctx.scale(1, 0.4);
+            const size = 100 * (1 - animProgress * 2);
+            drawSpiritAura(ctx, size, currentAlpha * 0.5, -t * 2);
+            ctx.restore();
+        }
+    }
+
+    // --- RENDER BLADES ---
+    const ammo = s2.bladeAmmo;
+    if (ammo <= 0 && phase !== 'EXIT') return; // Even if active, if ammo 0, don't show (unless exiting?) 
+    // Actually if ammo 0 in active, we shouldn't show halo blades.
+    // In EXIT phase, we show "Phantom" blades retracting regardless of ammo count?
+    // User wants "Swords vanish".
+    // If we have 0 ammo, we Recalled them. They are in 'player'.
+    // So visual: 5 swords spin and fade.
+    const renderCount = phase === 'EXIT' ? 5 : ammo;
+
+    if (renderCount <= 0) return;
+
+
+    const rotationSpeed = 1.0 * spinSpeedMult;
+    const baseRotation = t * rotationSpeed;
+    const isAiming = (player as any).isSkill2Charging;
+
+    // Aiming calculation
+    let targetAngle = 0;
+    if (isAiming && camera) {
+        const mouse = inputManager.mouse;
+        const worldMouseX = (mouse.x / zoom) + camera.x;
+        const worldMouseY = (mouse.y / zoom) + camera.y;
+        targetAngle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
+    }
+
+    ctx.save();
+    ctx.translate(player.pos.x, player.pos.y);
+    const MAX_AMMO = 5;
+
+    for (let i = 0; i < renderCount; i++) {
+        const spread = (Math.PI * 2) / MAX_AMMO;
+        const angle = baseRotation + i * spread;
+        const bx = Math.cos(angle) * currentRadiusX;
+        const by = Math.sin(angle) * currentRadiusY;
+
+        const depth = Math.sin(angle); // -1 = Behind, +1 = Front
+        ctx.save();
+        ctx.translate(bx, by - 30); // Lift to waist height
+
+        // Depth-Based Alpha & Scale
+        const depthAlpha = 0.5 + depth * 0.5;
+        const depthScale = 0.7 + depth * 0.3;
+
+        ctx.globalAlpha = currentAlpha * (0.4 + 0.6 * depthAlpha); // Combine fade with depth
+        ctx.scale(depthScale, depthScale);
+
+        if (isAiming && phase === 'active') {
+            ctx.rotate(targetAngle);
+        } else {
+            ctx.rotate(angle + Math.PI / 2);
+        }
+
+        const bladeColor = isAiming ? '#bef264' : '#a5f3fc';
+        const glowColor = isAiming ? '#bef264' : '#22d3ee';
+
+        // Draw Sprite
+        drawSpiritBladeSprite(ctx, bladeColor, glowColor, 0.7);
+
+        // Trail (Only in Startup/Exit for dynamic feel)
+        if (phase === 'STARTUP' || phase === 'EXIT') {
+            ctx.rotate(Math.PI); // Trail behind
+            ctx.fillStyle = `rgba(34, 211, 238, ${currentAlpha * 0.5})`;
             ctx.beginPath();
-            ctx.arc(0, -length * 0.8, 3, 0, Math.PI * 2);
+            ctx.moveTo(-10, 0);
+            ctx.lineTo(0, 40); // Long trail
+            ctx.lineTo(10, 0);
             ctx.fill();
         }
-    } else if (element === 'WOOD') {
-        ctx.shadowBlur = 5;
-        ctx.shadowColor = '#22c55e';
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(-2, 0, 4, 14);
-        ctx.fillStyle = '#22c55e';
-        ctx.beginPath();
-        ctx.ellipse(-5, 2, 4, 8, Math.PI / 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(5, 2, 4, 8, -Math.PI / 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#15803d';
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(width, -10, 0, -length);
-        ctx.quadraticCurveTo(-width, -10, 0, 0);
-        ctx.stroke();
-        ctx.fillStyle = '#4ade80';
-        ctx.fill();
-        ctx.fillStyle = '#facc15';
-        for (let i = 0; i < 3; i++) {
-            // Right Spikes
-            ctx.beginPath();
-            ctx.moveTo(width, -10 - i * 10);
-            ctx.lineTo(width + 4, -10 - i * 10 - 2);
-            ctx.lineTo(width, -10 - i * 10 - 4);
-            ctx.fill();
-            // [FIX] Left Spikes (Symmetry)
-            ctx.beginPath();
-            ctx.moveTo(-width, -10 - i * 10);
-            ctx.lineTo(-width - 4, -10 - i * 10 - 2);
-            ctx.lineTo(-width, -10 - i * 10 - 4);
-            ctx.fill();
-        }
-        ctx.fillStyle = '#22c55e';
-        ctx.beginPath();
-        ctx.ellipse(0, -length / 2, 4, 8, Math.PI / 4, 0, Math.PI * 2);
-        ctx.fill();
-    } else if (element === 'WATER') {
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = '#38bdf8';
-        drawHandle('#0c4a6e', '#38bdf8', '#0ea5e9');
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.8)';
-        ctx.beginPath();
-        ctx.moveTo(0, -length);
-        for (let y = -length; y < 0; y += 5) {
-            const wave = Math.sin(y * 0.3 + time * 0.2) * 3;
-            ctx.lineTo(width + wave, y);
-        }
-        ctx.lineTo(0, 5);
-        for (let y = 0; y > -length; y -= 5) {
-            const wave = Math.sin(y * 0.3 + time * 0.2) * 3;
-            ctx.lineTo(-width + wave, y);
-        }
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        // [FIX] Removed random blinking bubbles
-    } else if (element === 'FIRE') {
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = '#ef4444';
-        drawHandle('#1c1917', '#7f1d1d', '#b91c1c');
-        ctx.fillStyle = '#f97316';
-        ctx.beginPath();
-        ctx.moveTo(0, -length);
-        ctx.lineTo(width * 1.5, 0);
-        ctx.lineTo(0, 5);
-        ctx.lineTo(-width * 1.5, 0);
-        ctx.fill();
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        const flick = Math.sin(time * 0.5) * 2;
-        ctx.moveTo(0, -length - 5 + flick);
-        ctx.lineTo(width, -length / 2);
-        ctx.lineTo(width + flick, 0);
-        ctx.lineTo(0, 5);
-        ctx.lineTo(-width - flick, 0);
-        ctx.lineTo(-width, -length / 2);
-        ctx.fill();
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(-2, -length / 2, 4, length / 2);
-    } else if (element === 'EARTH') {
-        ctx.shadowBlur = 5;
-        ctx.shadowColor = '#000';
-        drawHandle('#78350f', '#92400e', '#573010');
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(-width, -length, width * 2, length);
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(-width + 2, -length + 2, width * 2 - 4, length - 4);
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-width + 4, -length + 10);
-        ctx.lineTo(0, -length + 20);
-        ctx.lineTo(-2, -length + 25);
-        ctx.stroke();
+
+        ctx.restore();
     }
     ctx.restore();
 };
 
+export const renderSpiritBladeProjectile = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity,
+    time: number
+): void => {
+    // CRITICAL: Skip rendering if projectile is marked for deletion
+    // This prevents double-rendering when bladeAmmo was already refunded
+    if ((p as any).duration <= 0) return;
+
+    ctx.save();
+
+    // Apply alpha if set (for fade out on recall)
+    if (typeof (p as any).params?.alpha !== 'undefined') {
+        ctx.globalAlpha = (p as any).params.alpha;
+    }
+
+    const z = (p as any).params?.z || 0;
+    ctx.translate(p.pos.x, p.pos.y);
+    const isStuck = p.bladeState === 'STUCK';
+    const isReturning = p.bladeState === 'RETURNING';
+    const isFlying = p.bladeState === 'FLYING';
+    // --- 1. SHADOW ---
+    if (z > 5 || isStuck) {
+        ctx.save();
+        ctx.scale(1, 0.4);
+        const shadowSize = isStuck ? 30 : 15 * (1 - Math.min(1.0, z / 400));
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, shadowSize);
+        grad.addColorStop(0, 'rgba(0,0,0,0.8)');
+        grad.addColorStop(0.5, 'rgba(0,0,0,0.4)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, shadowSize, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+    // --- 2. IMPACT FISSURES ---
+    if (isStuck) {
+        ctx.save();
+        ctx.scale(1, 0.5);
+        const seed = p.id.charCodeAt(p.id.length - 1);
+        ctx.shadowColor = '#4ade80';
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = '#bef264';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+            const baseAngle = (Math.PI * 2 / 5) * i + (seed * 0.1);
+            let cx = 0, cy = 0;
+            ctx.moveTo(cx, cy);
+            const segments = 3;
+            const lenPerSeg = 15 + (seed % 10);
+            for (let j = 0; j < segments; j++) {
+                const angleVar = (Math.sin(i * 10 + j * 20 + seed) - 0.5) * 1.0;
+                const r = lenPerSeg;
+                cx += Math.cos(baseAngle + angleVar) * r;
+                cy += Math.sin(baseAngle + angleVar) * r;
+                ctx.lineTo(cx, cy);
+            }
+        }
+        ctx.stroke();
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+    }
+    // --- 3. SWORD TRANSFORM ---
+    ctx.translate(0, -z);
+    if (isStuck) {
+        ctx.rotate(-(p.rotation || 0));
+        ctx.rotate(Math.PI / 2 - 0.3); // ~75 degrees
+        const seed = p.id.charCodeAt(p.id.length - 1);
+        const roll = ((seed % 10) - 5) * 0.05;
+        ctx.transform(1, roll, 0, 1, 0, 0);
+        ctx.beginPath();
+        ctx.rect(-200, -100, 210, 200);
+        ctx.clip();
+        ctx.translate(-20, 0);
+    } else {
+        // Apply rotation + pitch (Tilt up/down based on trajectory)
+        // In 2.5D, we can simulate pitch by adjusting rotation if the texture supports it
+        const pitch = (p as any).params?.pitch || 0;
+        ctx.rotate((p.rotation || 0) - pitch);
+    }
+    // --- 4. FLIGHT / RETURN FX ---
+    // --- 4. FLIGHT / RETURN FX (Motion Blur / Trails) ---
+    if (isFlying || isReturning) {
+        // Dramatic Motion Trail for speed sensation
+        const tailLen = isReturning ? 140 : 200; // Longer trail on throw
+
+        const grad = ctx.createLinearGradient(80, 0, -tailLen, 0);
+        grad.addColorStop(0, 'rgba(200, 255, 255, 0.5)');
+        grad.addColorStop(0.2, 'rgba(100, 240, 255, 0.2)');
+        grad.addColorStop(1, 'rgba(34, 211, 238, 0)'); // Fade out
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        // Streamlined shape
+        ctx.moveTo(80, 0);
+        ctx.lineTo(-20, 25);
+        ctx.lineTo(-tailLen, 0);
+        ctx.lineTo(-20, -25);
+        ctx.closePath();
+        ctx.fill();
+
+        // Speed Lines (Anime style)
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.moveTo(40, 12);
+        ctx.lineTo(-tailLen * 0.7, 12);
+        ctx.moveTo(40, -12);
+        ctx.lineTo(-tailLen * 0.7, -12);
+        ctx.stroke();
+    }
+    // Trail removed for cleaner look as per feedback
+    // --- 5. DRAW SPRITE ---
+    let color = '#cbd5e1';
+    let glow = '#22d3ee';
+    if (isReturning) {
+        glow = '#eab308';
+    } else if (isStuck) {
+        glow = 'rgba(0,0,0,0)';
+    }
+    drawSpiritBladeSprite(ctx, color, glow, 1.2);
+    ctx.restore();
+};
+
 // 向后兼容导出
-export const drawElementalSword = renderElementalSword;
+export const drawSpiritBlades = renderSpiritBlades;
+
+// drawElementalSword - Legacy renderer for old SPIRIT_SWORD projectiles (single-projectile signature)
+export const drawElementalSword = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity,
+    time: number
+): void => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // Rotate blade towards velocity or use stored rotation
+    const rotation = p.rotation || (p.velocity ? Math.atan2(p.velocity.y, p.velocity.x) + Math.PI / 2 : 0);
+    ctx.rotate(rotation);
+
+    // Elemental color based on element type
+    let color = '#22d3ee'; // Default cyan
+    let glowColor = '#22d3ee';
+    if ((p as any).element === 'FIRE') { color = '#ef4444'; glowColor = '#f97316'; }
+    else if ((p as any).element === 'WATER') { color = '#3b82f6'; glowColor = '#60a5fa'; }
+    else if ((p as any).element === 'EARTH') { color = '#d97706'; glowColor = '#fbbf24'; }
+    else if ((p as any).element === 'METAL') { color = '#e2e8f0'; glowColor = '#f8fafc'; }
+    else if ((p as any).element === 'WOOD') { color = '#22c55e'; glowColor = '#4ade80'; }
+
+    // Glow
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = glowColor;
+
+    // Blade Body
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -30);
+    ctx.lineTo(6, -5);
+    ctx.lineTo(3, 25);
+    ctx.lineTo(-3, 25);
+    ctx.lineTo(-6, -5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Blade Edge Highlight
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.lineTo(2, -5);
+    ctx.lineTo(1, 20);
+    ctx.lineTo(-1, 20);
+    ctx.lineTo(-2, -5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Guard
+    ctx.fillStyle = glowColor;
+    ctx.fillRect(-8, 22, 16, 4);
+
+    ctx.restore();
+};
+
 
 // ============================================================
 // 秘剑·风暴 (Wind God Tornado)
@@ -577,3 +973,737 @@ export const renderTornado = (
 
 // 向后兼容导出
 export const drawTornado = renderTornado;
+
+// ============================================================
+// 天剑 (Heavenly Sword)
+// ============================================================
+
+// [ASSET] 预加载天剑图片并去除白底
+const heavenlySwordImg = new Image();
+let processedSwordImg: HTMLCanvasElement | null = null; // 缓存去白底后的图片
+
+// 使用高清 5x Upscayl 版本
+heavenlySwordImg.src = "/assets/mapplants/可用资产库/skysword_upscayl_5x_upscayl-standard-4x.png";
+
+heavenlySwordImg.onload = () => {
+    try {
+        const canvas = document.createElement('canvas');
+        canvas.width = heavenlySwordImg.width;
+        canvas.height = heavenlySwordImg.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // 绘制原图
+        ctx.drawImage(heavenlySwordImg, 0, 0);
+
+        // 获取像素数据
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imgData.data;
+
+        // 遍历像素去白底
+        // [TUNING] 降低阈值到 200 以扣除更多近白背景
+        // 同时检测 Alpha 通道，如果原图已有透明度则保留
+        for (let i = 0; i < data.length; i += 4) {
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+
+            // 判断是否为浅色背景 (RGB > 200)
+            if (r > 200 && g > 200 && b > 200) {
+                // 简单的线性淡出，避免硬边缘锯齿
+                // 如果非常白 (>240) 则完全透明，否则半透明
+                const minVal = Math.min(r, g, b);
+                if (minVal > 240) {
+                    data[i + 3] = 0;
+                } else {
+                    // 200-240 之间过度
+                    const alpha = 255 - (minVal - 200) * 6;
+                    data[i + 3] = Math.max(0, Math.min(255, alpha));
+                }
+            }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+        processedSwordImg = canvas; // 保存处理后的 Canvas
+        console.log('[HeavenlySword] HQ Image processed: White background removed.');
+    } catch (e) {
+        console.error('[HeavenlySword] Failed to process image:', e);
+    }
+};
+
+/**
+ * 绘制天剑效果
+ * Phase 1: 聚剑 (Gathering)
+ * Phase 2: 巨剑 (Giant Sword)
+ */
+export const renderHeavenlySword = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity, // Player Entity
+    time: number
+): void => {
+    const s4 = (p as any).swordsmanState?.skill4;
+    // [FIX] 必须检查 branch 为 HEAVENLY_SWORD 才渲染
+    if (!s4 || !s4.active || s4.branch !== 'HEAVENLY_SWORD') return;
+
+    // PHASE 1: CASTING (Gathering)
+    if (s4.state === 'CASTING') {
+        // 基准值必须与触发时的 castTimer 一致 (5000ms)
+        const castProgress = Math.max(0, Math.min(1, 1 - (s4.castTimer || 0) / 5000));
+
+        ctx.save();
+        ctx.translate(p.pos.x, p.pos.y);
+
+        // Energy Field - 确保 sphereSize >= 1 防止渲染错误
+        const sphereSize = Math.max(1, 100 * Math.min(1, castProgress * 2));
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, sphereSize);
+        grad.addColorStop(0, 'rgba(34, 211, 238, 0.4)'); // Cyan
+        grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, sphereSize, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Converging Swords
+        const numSwords = 20;
+        const radius = 300 * (1 - Math.pow(castProgress, 3)); // Shrink radius
+
+        for (let i = 0; i < numSwords; i++) {
+            const angle = time * 0.05 + (i / numSwords) * Math.PI * 2;
+            const x = Math.cos(angle) * radius;
+            const y = Math.sin(angle) * radius;
+
+            ctx.save();
+            ctx.translate(x, y);
+            // Orientation: Point OUTWARD
+            ctx.rotate(angle + Math.PI / 2);
+
+            // [ADVANCED] Draw Detailed Spirit Sword (V19: Dragonfly Spirit Reference)
+            // Style: Pixel-Art, Solid Teal Blade, Golden Dragonfly Guard, Swirling Ribbon
+            // Scale: 0.85
+            const scale = 0.85;
+            ctx.scale(scale, scale);
+
+            const length = 80;
+
+            // Helper: Draw "Pixel" Rect
+            const drawPixel = (px: number, py: number, color: string, w: number = 2, h: number = 2) => {
+                ctx.fillStyle = color;
+                ctx.fillRect(px, py, w, h);
+            };
+
+            const w = 12; // Broad blade (used for depth sorting)
+
+            // --- Spiral Aura (Pixel Particles) ---
+            const particles: { x: number, y: number, z: number, color: string }[] = [];
+            const spiralSteps = 40;
+            const swirlSpeed = time * 0.1 + i;
+
+            for (let j = 0; j < spiralSteps; j++) {
+                // [ANIMATION] Flow along the path
+                // p: 0 -> 1 loop
+                let p = (j / spiralSteps - time * 0.5) % 1;
+                if (p < 0) p += 1; // Wrap around
+
+                const spiralY = -length * (1.2 * p - 0.1); // Spread along length
+                const angle = p * Math.PI * 4 + i; // Static shape, particles move THROUGH it
+                // Note: removed swirlSpeed from angle base, so the helix shape is stable but particles flow
+
+                const radius = 25 + Math.sin(time * 2 + p * 10) * 2; // Breathing radius
+
+                const sx = Math.cos(angle) * radius;
+                const sz = Math.sin(angle); // Z-depth: >0 front, <0 back
+
+                // Color variation
+                const color = (j % 2 === 0) ? '#38bdf8' : '#bae6fd'; // Sky to White
+
+                particles.push({ x: sx, y: spiralY, z: sz, color });
+            }
+
+            // --- 0. Draw BACK Particles (z < 0) ---
+            particles.filter(p => p.z < 0).forEach(p => {
+                ctx.fillStyle = `rgba(56, 189, 248, 0.5)`;
+                ctx.fillRect(p.x, p.y, 4, 4); // Big pixels
+            });
+
+            // --- 1. Unified Spirit Blade ---
+
+            // Main Body (Teal Gradient)
+            ctx.fillStyle = '#0f766e'; // Dark Teal Base
+            ctx.beginPath();
+            ctx.moveTo(0, -length); // Tip
+            ctx.bezierCurveTo(w, -length + 10, w, -20, w, 0); // Right side
+            ctx.lineTo(-w, 0); // Base
+            ctx.bezierCurveTo(-w, -20, -w, -length + 10, 0, -length); // Left side
+            ctx.fill();
+
+            // Inner Light (Lighter Teal)
+            ctx.fillStyle = '#2dd4bf';
+            ctx.beginPath();
+            ctx.moveTo(0, -length + 4);
+            ctx.bezierCurveTo(w - 3, -length + 12, w - 3, -20, w - 3, 0);
+            ctx.lineTo(-(w - 3), 0);
+            ctx.bezierCurveTo(-(w - 3), -20, -(w - 3), -length + 12, 0, -length + 4);
+            ctx.fill();
+
+            // Central Channel (Gold)
+            ctx.fillStyle = '#0f5132'; // Dark Green backing
+            ctx.fillRect(-4, -length + 15, 8, length - 15);
+
+            // Gold Runes
+            ctx.fillStyle = '#fcd34d';
+            // Specific patterns from image
+            drawPixel(-2, -length + 20, '#fcd34d', 4, 3); // Top dot
+            drawPixel(-2, -length + 30, '#fcd34d', 4, 2); // Bar
+            drawPixel(-2, -length + 35, '#fcd34d', 2, 6); // Vertical
+            drawPixel(0, -length + 35, '#fcd34d', 2, 2);  // Side dot
+            drawPixel(-2, -length + 45, '#fcd34d', 4, 4); // Box
+            drawPixel(-2, -length + 55, '#fcd34d', 4, 2); // Bottom Bar
+
+            // Pixel Edge Highlights
+            // Left Rim
+            ctx.fillStyle = '#5eead4';
+            for (let py = -length + 10; py < 0; py += 4) drawPixel(-w, py, '#5eead4', 2, 2);
+            // Right Rim
+            for (let py = -length + 10; py < 0; py += 4) drawPixel(w - 2, py, '#5eead4', 2, 2);
+
+            // --- 1.5 Draw FRONT Particles (z >= 0) ---
+            particles.filter(p => p.z >= 0).forEach(p => {
+                ctx.fillStyle = p.color;
+                // Add simple bloom/glow
+                ctx.shadowBlur = 5;
+                ctx.shadowColor = p.color;
+                ctx.fillRect(p.x, p.y, 4, 4);
+                ctx.shadowBlur = 0;
+            });
+
+
+            // --- 3. Spirit Wood Guard (Minimalist) ---
+            // "Simple Block" - No wings, pure geometry
+
+            // Guard (Simple Gold Bar)
+            ctx.fillStyle = '#fcd34d'; // Gold
+            ctx.shadowBlur = 5;
+            ctx.shadowColor = '#f59e0b';
+
+            // Draw a simple chamfered rectangle
+            // Width 24 (wider than blade 12), Height 6
+            ctx.beginPath();
+            ctx.moveTo(-12, 0);
+            ctx.lineTo(12, 0);
+            ctx.lineTo(10, 8); // Taper in slightly
+            ctx.lineTo(-10, 8);
+            ctx.closePath();
+            ctx.fill();
+
+            // Jade Center Inlay (Square)
+            ctx.fillStyle = '#10b981'; // Emerald
+            ctx.fillRect(-3, 2, 6, 4);
+
+            ctx.shadowBlur = 0;
+
+            // --- 4. Hilt (Spirit Wood) ---
+            // Straight Cylindrical Handle
+            ctx.fillStyle = '#451a03'; // Deep Spirit Wood
+            ctx.fillRect(-3, 8, 6, 14);
+
+            // Gold Rings
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(-3, 10, 6, 2);
+            ctx.fillRect(-3, 20, 6, 2);
+
+            // Pommel (Square Cap)
+            ctx.fillStyle = '#fcd34d';
+            ctx.fillRect(-4, 22, 8, 4);
+
+            ctx.restore();
+        }
+
+        // Core Glow
+        if (castProgress > 0.8) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = `rgba(165, 243, 252, ${(castProgress - 0.8) * 5})`;
+            ctx.beginPath();
+            ctx.arc(0, 0, 60, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    // PHASE 2 & 3: ACTIVE & SHEATHING (Giant Sword)
+    else if ((s4.state === 'ACTIVE' || s4.state === 'SHEATHING') && s4.swordPos) {
+        ctx.save();
+
+        // [ANIMATION] Ascension Fade
+        let globalAlpha = 1.0;
+        if (s4.state === 'SHEATHING') {
+            const maxTime = 1500;
+            const remaining = (s4.sheathTimer || 0);
+            // Linear fade out: 1.0 -> 0.0
+            globalAlpha = Math.max(0, remaining / maxTime);
+        }
+        ctx.globalAlpha = globalAlpha;
+
+        // [FLIGHT PHYSICS] 计算飞行方向
+        const vx = s4.velocity?.x || 0;
+        const vy = s4.velocity?.y || 0;
+
+        // [SMOOTH] 速度向量平滑 (EMA 指数移动平均)
+        if (typeof s4.smoothVx === 'undefined') s4.smoothVx = 0;
+        if (typeof s4.smoothVy === 'undefined') s4.smoothVy = 0;
+        const smoothFactor = 0.15; // 平滑系数，越小越平滑
+        s4.smoothVx += (vx - s4.smoothVx) * smoothFactor;
+        s4.smoothVy += (vy - s4.smoothVy) * smoothFactor;
+
+        const smoothSpeed = Math.sqrt(s4.smoothVx * s4.smoothVx + s4.smoothVy * s4.smoothVy);
+
+        // 目标角度: 剑尖指向移动方向
+        // 当静止时，保持当前角度不变 (不跳回默认值)
+        if (typeof s4.currentAngle === 'undefined') s4.currentAngle = Math.PI / 2;
+
+        let targetAngle = s4.currentAngle; // 默认保持当前角度
+        if (smoothSpeed > 2.0) { // [FIX] 提高死区阈值，过滤微小抖动
+            // 有明显移动时，指向移动方向
+            targetAngle = Math.atan2(s4.smoothVy, s4.smoothVx) + Math.PI / 2;
+        }
+
+        // 角度差异处理 (处理跨越 ±π 边界)
+        let angleDiff = targetAngle - s4.currentAngle;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        // [FIX] 降低旋转速度，更稳定 (0.08 ~ 0.15)
+        const rotationSpeed = Math.min(0.15, 0.08 + smoothSpeed * 0.005);
+        s4.currentAngle += angleDiff * rotationSpeed;
+
+        // [TRAILS] Removed per user request
+
+        ctx.translate(s4.swordPos.x, s4.swordPos.y);
+
+        // Hover Float (轻微悬浮)
+        const floatY = Math.sin(time * 0.1) * 8;
+        ctx.translate(0, floatY);
+
+        // [ROTATION] 剑身朝向移动方向
+        ctx.rotate(s4.currentAngle);
+
+        // Shadow (Ground) - 不随旋转
+        ctx.save();
+        ctx.rotate(-s4.currentAngle); // 反向旋转
+        ctx.scale(1, 0.3);
+        ctx.translate(0, 200); // 阴影位置
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 60, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // GIANT SWORD GRAPHIC
+        // [SCALE] 缩小比例 0.2 -> 0.16 (User requested 0.8x of previous)
+        const scale = 0.16;
+        ctx.scale(scale, scale);
+
+        // Aura Glow
+        ctx.shadowBlur = 30;
+        ctx.shadowColor = '#22d3ee';
+
+        // 优先使用去背后的图片
+        const imgToDraw = processedSwordImg || (heavenlySwordImg.complete ? heavenlySwordImg : null);
+
+        if (imgToDraw) {
+            // [IMAGE RENDER]
+            const w = imgToDraw.width;
+            const h = imgToDraw.height;
+            // 绘制偏移，剑柄居中
+            ctx.drawImage(imgToDraw, -w / 2, -h + 100, w, h);
+        } else {
+            // [FALLBACK]
+            ctx.fillStyle = '#22d3ee';
+            ctx.fillRect(-20, -200, 40, 200);
+        }
+
+        // Particles around sword (Water/Spirit feel)
+        if (Math.random() < 0.5) {
+            const px = (Math.random() - 0.5) * 60;
+            const py = (Math.random() - 0.5) * 140 - 50;
+            ctx.fillStyle = '#a5f3fc'; // Light Cyan
+            ctx.beginPath();
+            ctx.arc(px, py, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+
+        // Render Custom Visual Particles (Xianxia Art Style) - Separated from Sword Transform
+        if (s4.visualParticles) {
+            s4.visualParticles.forEach((p: any) => {
+                ctx.save();
+                ctx.globalAlpha = p.life * (p.type === 'WIND' ? 0.3 : 1.0); // Fade out
+                // Particles are in world coordinates already (generated at sword pos)
+                // Draw them relative to world
+                // We need to translate to their POS.
+                // NOTE: 'p' in loops above was Entity used for skill 4 main logic.
+                // here 'p' is particle.
+                ctx.translate(p.x, p.y);
+
+                if (p.type === 'LEAF') {
+                    // Draw Bamboo Leaf (Diamond/Needle Shape)
+                    ctx.rotate(p.rotation);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -p.size);
+                    ctx.lineTo(p.size * 0.4, 0); // Narrow width
+                    ctx.lineTo(0, p.size);
+                    ctx.lineTo(-p.size * 0.4, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (p.type === 'WIND') {
+                    // Draw Swift Wind Streak
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(0, p.size); // Vertical streak (since vy is negative)
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            });
+        }
+    }
+};
+
+// 向后兼容导出
+export const drawHeavenlySword = renderHeavenlySword;
+
+// ============================================================
+// 剑圣三境 (Sword Saint's Three Realms)
+// ============================================================
+
+// Realm 1: Void Flash (High-Speed Piercing)
+export const renderVoidFlash = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    ctx.rotate(p.rotation || 0);
+
+    const progress = 1 - (p.duration! / (p.maxDuration || 15));
+    const alpha = 1 - progress;
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha;
+
+    // 1. Core Beam (Thicker, Intense)
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = '#22d3ee';
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    // Diamond shape beam
+    ctx.moveTo(0, 0);
+    ctx.lineTo(p.radius * 0.5, -6); // Thicker start
+    ctx.lineTo(p.radius * 4, 0); // Long trail
+    ctx.lineTo(p.radius * 0.5, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Wide Glow Aura
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.3)'; // Cyan
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(p.radius * 0.5, -15);
+    ctx.lineTo(p.radius * 3.5, 0);
+    ctx.lineTo(p.radius * 0.5, 15);
+    ctx.fill();
+
+    // 3. Distortion Rings (Sonic Boom)
+    ctx.strokeStyle = '#a5f3fc';
+    ctx.lineWidth = 3; // Thicker lines
+    for (let i = 0; i < 3; i++) {
+        const offset = i * 40 - progress * 60;
+        const ringSize = 10 + progress * 20;
+        if (offset > 0) {
+            ctx.beginPath();
+            ctx.ellipse(-offset, 0, 8, ringSize, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+    }
+
+    // 4. Impact Flash Cross (Front)
+    ctx.fillStyle = '#ccfbf1';
+    ctx.translate(p.radius * 3.8, 0);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-15, -2, 30, 4);
+    ctx.fillRect(-2, -15, 4, 30);
+
+    ctx.restore();
+};
+
+// Realm 2: Chaos Tide (Ink & Wind Tsunami)
+export const renderChaosTide = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    ctx.rotate(p.rotation || 0);
+
+    const progress = 1 - (p.duration! / (p.maxDuration || 40));
+
+    // Wave Expansion
+    const scale = 1 + progress * 0.4;
+    ctx.scale(scale, scale);
+
+    ctx.globalAlpha = 0.95;
+
+    // 1. Ink Brush Base (Jagged, Natural)
+    const radius = p.radius;
+    // Gradient: Black -> Cyan -> Transparent
+    const grad = ctx.createRadialGradient(0, 0, radius * 0.5, 0, 0, radius);
+    grad.addColorStop(0, '#020617'); // Slate 950 (Ink)
+    grad.addColorStop(0.6, '#115e59'); // Teal 800
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    // Brush stroke shape
+    ctx.arc(0, 0, radius, -Math.PI / 2.5, Math.PI / 2.5);
+    // Inner jagged edge
+    for (let i = 0; i < 6; i++) {
+        const angle = Math.PI / 2.5 - (i / 5) * (Math.PI * 0.8);
+        const rVar = radius * (0.6 + Math.random() * 0.2);
+        ctx.lineTo(Math.cos(angle) * rVar, Math.sin(angle) * rVar);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Wind Energy Edge (Cyan)
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#22d3ee';
+    ctx.shadowBlur = 10;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.95, -Math.PI / 2.5, Math.PI / 2.5);
+    ctx.stroke();
+
+    // 3. Ink Splashes (Particles)
+    // Style: "Droplets" flying off
+    ctx.fillStyle = '#0f172a';
+    for (let i = 0; i < 12; i++) {
+        // Random positions along the arc
+        const angle = (Math.random() - 0.5) * (Math.PI * 0.8);
+        const dist = radius * (0.9 + Math.random() * 0.2);
+        const size = Math.random() * 8;
+
+        ctx.beginPath();
+        ctx.arc(Math.cos(angle) * dist, Math.sin(angle) * dist, size, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Trail line
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * (dist - 10), Math.sin(angle) * (dist - 10));
+        ctx.lineTo(Math.cos(angle) * dist, Math.sin(angle) * dist);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+};
+
+// Realm 3: Heaven's Execution (Divine Judgment)
+export const renderHeavenExecution = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    // console.log('Render Heaven Execution:', p.pos.x, p.pos.y, p.duration, p.maxDuration);
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // Config
+    const maxDur = p.maxDuration || 130;
+    const progress = 1 - (p.duration! / maxDur);
+
+    // Timeline
+    const PHASE_OMEN_END = 0.5;
+    const PHASE_DROP_START = 0.5;
+    const PHASE_DROP_END = 0.7;
+    const PHASE_IMPACT_START = 0.7;
+
+    // --- Phase 1: The Omen (Runes & Atmosphere) ---
+    if (progress < PHASE_IMPACT_START) {
+        // [FIX] Force visibility: Remove complex alpha ramp that starts at 0
+        const omenP = Math.min(progress, PHASE_OMEN_END) / PHASE_OMEN_END;
+        const baseAlpha = 0.5 + omenP * 0.5; // Start at 0.5 alpha
+
+        // 2. Ground Runes (Spinning Logic)
+        ctx.save();
+        ctx.scale(1, 0.5); // Perspective
+
+        // Outer Ring (Red, Slow)
+        ctx.globalAlpha = baseAlpha;
+        ctx.strokeStyle = '#991b1b'; // Dark Red
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 150, 0, Math.PI * 2); // Fixed size to ensure visibility
+        ctx.stroke();
+
+        // Middle Rune Ring (Gold, Fast, Rotating)
+        ctx.save();
+        ctx.rotate(time * 0.05); // Clockwise
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([15, 10]); // Rune segments
+        ctx.beginPath();
+        ctx.arc(0, 0, 100, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Inner Rune Ring (Red, Counter-Rotating, High Tech)
+        ctx.save();
+        ctx.rotate(-time * 0.08); // Counter-Clockwise
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5, 20, 5]); // Complex pattern
+        ctx.beginPath();
+        ctx.arc(0, 0, 75, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Inner Core (Charging Pulsation)
+        const pulse = Math.sin(time * 0.2) * 0.2 + 1.0; // 0.8x to 1.2x scale
+        const coreGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 50 * pulse);
+        coreGradient.addColorStop(0, 'rgba(255, 255, 255, 0.8)'); // High energy center
+        coreGradient.addColorStop(0.5, 'rgba(239, 68, 68, 0.6)'); // Red mid
+        coreGradient.addColorStop(1, 'rgba(153, 27, 27, 0)'); // Fade out
+
+        ctx.fillStyle = coreGradient;
+        ctx.beginPath();
+        ctx.arc(0, 0, 50 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // --- Phase 2: The Descent (Sword Drop) ---
+    if (progress > PHASE_DROP_START && progress < PHASE_DROP_END + 0.1) {
+        const dropP = (progress - PHASE_DROP_START) / (PHASE_DROP_END - PHASE_DROP_START);
+        if (dropP < 1.0) {
+            // Drop Y Calculation
+            const h = 1000;
+            const y = -h * (1 - Math.pow(dropP, 4));
+
+            ctx.save();
+            ctx.translate(0, y);
+
+            // --- DETAILED SWORD RENDER ---
+            const bladeGrad = ctx.createLinearGradient(-30, 0, 30, 0);
+            bladeGrad.addColorStop(0, '#0f172a');
+            bladeGrad.addColorStop(0.5, '#475569');
+            bladeGrad.addColorStop(1, '#0f172a');
+
+            ctx.fillStyle = bladeGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, 0); // Tip
+            ctx.lineTo(-40, -300); // Wide base
+            ctx.lineTo(40, -300);
+            ctx.closePath();
+            ctx.fill();
+
+            // Golden Runes
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath(); ctx.arc(0, -390, 12, 0, Math.PI * 2); ctx.fill();
+
+            // Trail
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.3)';
+            ctx.fillRect(-40, -400, 80, 400);
+
+            ctx.restore();
+        }
+    }
+
+    // --- Phase 3: The Annihilation (Impact) ---
+    if (progress >= PHASE_DROP_END) {
+        const impactP = (progress - PHASE_DROP_END) / (1 - PHASE_DROP_END);
+
+        ctx.save();
+
+        // 1. Ground Fissures
+        ctx.save();
+        ctx.scale(1, 0.5);
+        ctx.strokeStyle = `rgba(251, 146, 60, ${1 - impactP})`;
+        ctx.lineWidth = 3;
+
+        const seed = p.id ? parseInt(p.id.substring(p.id.length - 3)) : 123;
+        for (let i = 0; i < 8; i++) {
+            ctx.save();
+            ctx.rotate((i * Math.PI / 4) + seed);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            let cx = 0, cy = 0;
+            for (let j = 0; j < 4; j++) {
+                cx += 20 + Math.sin(seed + j + i) * 20;
+                cy += (Math.cos(seed * j) - 0.5) * 20;
+                ctx.lineTo(cx, cy);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+        ctx.restore();
+
+        // 2. HIGH FIDELITY LIGHT PILLAR
+        const beamW = 120 * (1 + impactP * 0.2);
+        const beamAlpha = Math.max(0, 1 - impactP * 1.2);
+
+        if (beamAlpha > 0.01) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.translate(-beamW / 2, 0);
+
+            // Layer 1: Core
+            const coreGrad = ctx.createLinearGradient(0, 0, beamW, 0);
+            coreGrad.addColorStop(0, 'rgba(255,255,255,0)');
+            coreGrad.addColorStop(0.3, `rgba(255,255,255,${beamAlpha})`);
+            coreGrad.addColorStop(0.7, `rgba(255,255,255,${beamAlpha})`);
+            coreGrad.addColorStop(1, 'rgba(255,255,255,0)');
+
+            ctx.fillStyle = coreGrad;
+            ctx.fillRect(0, -1200, beamW, 1200);
+
+            // Layer 2: Outer Glow
+            const glowGrad = ctx.createLinearGradient(0, 0, beamW, 0);
+            glowGrad.addColorStop(0, 'rgba(220,38,38,0)');
+            glowGrad.addColorStop(0.2, `rgba(220,38,38,${beamAlpha * 0.5})`);
+            glowGrad.addColorStop(0.8, `rgba(251,191,36,${beamAlpha * 0.5})`);
+            glowGrad.addColorStop(1, 'rgba(220,38,38,0)');
+
+            ctx.fillStyle = glowGrad;
+            ctx.fillRect(-beamW * 0.2, -1200, beamW * 1.4, 1200);
+
+            // Layer 3: Particles
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 8; i++) {
+                const yPos = -((time * 20 + i * 150) % 1000);
+                const xPos = beamW * 0.2 + (Math.sin(time * 0.1 + i) * beamW * 0.3);
+                ctx.globalAlpha = beamAlpha * (0.5 + Math.sin(i) * 0.5);
+                ctx.fillRect(xPos, yPos, 4, 15);
+            }
+
+            ctx.translate(beamW / 2, 0);
+        }
+
+        // 3. Floating Debris
+        ctx.restore();
+        ctx.save();
+        ctx.translate(p.pos.x, p.pos.y);
+        ctx.fillStyle = '#000000';
+        for (let i = 0; i < 15; i++) {
+            const dAge = impactP * 120 + i * 10;
+            const dy = -dAge * 1.5;
+            const dx = Math.sin(dAge * 0.1 + i) * 60;
+            const alpha = 1 - impactP;
+
+            if (alpha > 0) {
+                ctx.globalAlpha = alpha;
+                ctx.fillRect(dx, dy, 4 + (i % 3), 4 + (i % 3));
+            }
+        }
+        ctx.restore();
+    }
+
+    ctx.restore();
+};
+
+export const drawVoidFlash = renderVoidFlash;
+export const drawChaosTide = renderChaosTide;
+export const drawHeavenExecution = renderHeavenExecution;

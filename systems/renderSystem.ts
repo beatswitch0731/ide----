@@ -44,7 +44,7 @@ import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderC
 import { renderBoatSprite as _renderBoatSprite } from '@/src/features/props/VehicleRenderer';
 import { drawShrine as _drawShrine } from '@/src/features/props/ShrineRenderer';
 import { drawTornado as _drawWeatherTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '@/src/features/effects/WeatherEffectRenderer';
-import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
+import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado, drawVoidFlash as _drawVoidFlash, drawChaosTide as _drawChaosTide, renderHeavenExecution as _drawHeavenExecution, renderSpiritBladeProjectile as _renderSpiritBladeProjectile } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
 import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawNebulaField as _drawNebulaField, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
 import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave } from '@/src/features/bosses/titan/TitanSkillRenderer';
@@ -55,6 +55,7 @@ import { drawXuanmenSprite as _drawXuanmenSprite } from '@/src/features/characte
 export { drawShadowClone } from '@/src/features/effects/ShadowCloneRenderer';
 export { drawInkRider } from '@/src/features/effects/InkRiderRenderer';
 import { renderThunderBurst as _renderThunderBurst } from '@/src/features/effects/ThunderEffectRenderer';
+
 
 // Helper for drawing rectangles
 const r = (ctx: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number) => {
@@ -2345,11 +2346,83 @@ const drawChibakuShockwave = (ctx: CanvasRenderingContext2D, p: Entity) => {
     ctx.restore();
 };
 
+// [NEW] Ink Shadow Renderer (Black & White Transparent Model)
+const _drawShadowClone = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // Facing Flip
+    const facing = p.facing || 1;
+    ctx.scale(facing, 1); // Flip x if facing left
+
+    const alpha = p.alpha || 0.6;
+    ctx.globalAlpha = alpha;
+
+    // Bobbing Animation (Idle)
+    const bob = Math.sin(time * 0.1) * 3;
+    ctx.translate(0, bob);
+
+    // 1. Shadow Body (Ink Block)
+    ctx.fillStyle = 'rgba(20, 20, 20, 0.8)'; // Almost black
+    // Robe Shape
+    ctx.beginPath();
+    ctx.moveTo(-10, -30); // Shoulder L
+    ctx.lineTo(10, -30);  // Shoulder R
+    ctx.lineTo(15, 20);   // Hem R
+    ctx.lineTo(-15, 20);  // Hem L
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Head (Silhouette)
+    ctx.beginPath();
+    ctx.arc(0, -40, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Scarf / Hair (Flowing Ink)
+    ctx.strokeStyle = '#e2e8f0'; // White/Grey Rim
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+
+    // Flowing Scarf
+    ctx.beginPath();
+    ctx.moveTo(8, -38);
+    for (let i = 0; i < 5; i++) {
+        const x = 15 + i * 8;
+        const y = -35 + Math.sin(time * 0.2 + i * 0.5) * 5;
+        ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 4. Weapon (Sword on Back - Silhouette)
+    ctx.save();
+    ctx.rotate(-Math.PI / 4);
+    ctx.fillStyle = 'rgba(40, 40, 40, 0.9)';
+    ctx.fillRect(-2, -50, 4, 60); // Blade
+    ctx.fillStyle = '#cbd5e1'; // Hilt Grey
+    ctx.fillRect(-5, 5, 10, 4); // Guard
+    ctx.restore();
+
+    // 5. Ink Smoke/Aura at feet
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    for (let i = 0; i < 3; i++) {
+        const angle = time * 0.1 + i * 2;
+        const dist = 10 + Math.sin(time * 0.2 + i) * 5;
+        const px = Math.cos(angle) * dist;
+        const py = 20 + Math.sin(angle) * 3;
+        ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+};
+
 export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectiles: Entity[], time: number, camera: Vector2) => {
     projectiles.forEach(p => {
         if (p.projectileType === 'INK_DOMAIN') return; // Do not render controller
 
         if (p.projectileType === 'BULLET') _drawDetailedBullet(ctx, p);
+        else if (p.projectileType === 'VOID_FLASH') _drawVoidFlash(ctx, p, time);
+        else if (p.projectileType === 'CHAOS_TIDE') _drawChaosTide(ctx, p, time);
+        else if (p.projectileType === 'HEAVEN_EXECUTION') _drawHeavenExecution(ctx, p, time);
         else if (p.projectileType === 'ELECTRO_LASSO_THROW') _drawElectroLasso(ctx, p, time);
         else if (p.projectileType === 'MAGNETIC_FIELD') _drawMagneticField(ctx, p, time);
         else if (p.projectileType === 'ELECTRO_BLAST') _drawElectroBlast(ctx, p, time);
@@ -2358,6 +2431,7 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'VOID_SLASH') _drawVoidSlash(ctx, p, time);
         else if (p.projectileType === 'INK_PUDDLE') _drawInkSlash(ctx, p, time);
         else if (p.projectileType === 'SPIRIT_SWORD') drawElementalSword(ctx, p, time);
+        else if (p.projectileType === 'SPIRIT_BLADE_V2') _renderSpiritBladeProjectile(ctx, p, time);
         else if (p.projectileType === 'ELEMENTAL_STAB') drawElementalSword(ctx, p, time);
         else if (p.projectileType === 'WIND_DRAGON') _drawWindDragon(ctx, p, time);
         else if (p.projectileType === 'SLASH_WAVE') drawSlash(ctx, p, true);
@@ -2461,6 +2535,8 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
             }
             ctx.restore();
         }
+        // [NEW] Ink Shadow (Shadow Clone Visual)
+        else if (p.projectileType === 'SHADOW_CLONE') _drawShadowClone(ctx, p, time);
         else if (p.projectileType === 'TAIJI_STANCE') {
             // [NEW] Visual Only: Hand Sweep Animation
             ctx.save();
