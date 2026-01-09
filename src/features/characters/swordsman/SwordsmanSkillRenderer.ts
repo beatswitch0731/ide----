@@ -378,6 +378,54 @@ const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: string, glo
     ctx.restore();
 };
 
+const drawChineseBorder = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
+    ctx.save();
+
+    // Jade Glow (Green instead of Black Shadow) -> Fits Grass Map
+    ctx.shadowColor = 'rgba(20, 83, 45, 0.6)'; // Dark Green Glow
+    ctx.shadowBlur = 15;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 4;
+
+    // 1. Wood Frame (Main)
+    ctx.strokeStyle = '#3f2c22'; // Dark Wood
+    ctx.lineWidth = 6;
+    ctx.strokeRect(x, y, w, h);
+
+    // 2. Jade Inner Inlay (Accent)
+    ctx.shadowColor = 'transparent'; // No shadow for inner lines
+    ctx.strokeStyle = '#10b981'; // Emerald/Jade
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+
+    // 3. Bamboo Corner Accents
+    ctx.strokeStyle = '#065f46'; // Dark Green
+    ctx.lineWidth = 3;
+    const s = 25;
+
+    // Simple Bamboo Joints L-Shape
+    const drawCorner = (cx: number, cy: number, rot: number) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        // L
+        ctx.moveTo(0, s); ctx.lineTo(0, 0); ctx.lineTo(s, 0);
+        // Joint Detail
+        ctx.moveTo(0, s / 2); ctx.lineTo(-4, s / 2);
+        ctx.moveTo(s / 2, 0); ctx.lineTo(s / 2, -4);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    drawCorner(x, y, 0);
+    drawCorner(x + w, y, Math.PI / 2);
+    drawCorner(x + w, y + h, Math.PI);
+    drawCorner(x, y + h, -Math.PI / 2);
+
+    ctx.restore();
+};
+
 
 
 /**
@@ -1610,40 +1658,37 @@ export const renderHeavenExecution = (ctx: CanvasRenderingContext2D, p: Entity, 
 
     // --- Phase 2: The Descent (Sword Drop) ---
     if (progress > PHASE_DROP_START && progress < PHASE_DROP_END + 0.1) {
-        const dropP = (progress - PHASE_DROP_START) / (PHASE_DROP_END - PHASE_DROP_START);
-        if (dropP < 1.0) {
-            // Drop Y Calculation
-            const h = 1000;
-            const y = -h * (1 - Math.pow(dropP, 4));
+        // Drop Y Calculation
+        const h = 1000;
+        const y = -h * (1 - Math.pow(dropP, 4));
 
-            ctx.save();
-            ctx.translate(0, y);
+        ctx.save();
+        ctx.translate(0, y);
 
-            // --- DETAILED SWORD RENDER ---
-            const bladeGrad = ctx.createLinearGradient(-30, 0, 30, 0);
-            bladeGrad.addColorStop(0, '#0f172a');
-            bladeGrad.addColorStop(0.5, '#475569');
-            bladeGrad.addColorStop(1, '#0f172a');
+        // --- DETAILED SWORD RENDER ---
+        const bladeGrad = ctx.createLinearGradient(-30, 0, 30, 0);
+        bladeGrad.addColorStop(0, '#0f172a');
+        bladeGrad.addColorStop(0.5, '#475569');
+        bladeGrad.addColorStop(1, '#0f172a');
 
-            ctx.fillStyle = bladeGrad;
-            ctx.beginPath();
-            ctx.moveTo(0, 0); // Tip
-            ctx.lineTo(-40, -300); // Wide base
-            ctx.lineTo(40, -300);
-            ctx.closePath();
-            ctx.fill();
+        ctx.fillStyle = bladeGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0); // Tip
+        ctx.lineTo(-40, -300); // Wide base
+        ctx.lineTo(40, -300);
+        ctx.closePath();
+        ctx.fill();
 
-            // Golden Runes
-            ctx.fillStyle = '#fbbf24';
-            ctx.beginPath(); ctx.arc(0, -390, 12, 0, Math.PI * 2); ctx.fill();
+        // Golden Runes
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.arc(0, -390, 12, 0, Math.PI * 2); ctx.fill();
 
-            // Trail
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.fillStyle = 'rgba(239, 68, 68, 0.3)';
-            ctx.fillRect(-40, -400, 80, 400);
+        // Trail
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.3)';
+        ctx.fillRect(-40, -400, 80, 400);
 
-            ctx.restore();
-        }
+        ctx.restore();
     }
 
     // --- Phase 3: The Annihilation (Impact) ---
@@ -1740,3 +1785,190 @@ export const renderHeavenExecution = (ctx: CanvasRenderingContext2D, p: Entity, 
 export const drawVoidFlash = renderVoidFlash;
 export const drawChaosTide = renderChaosTide;
 export const drawHeavenExecution = renderHeavenExecution;
+
+// ============================================================
+// 水墨江山 (Ink Landscape) - V6 INK DIFFUSION
+// ============================================================
+
+// [ASSET] Preload
+const s4ScrollImg = new Image();
+s4ScrollImg.src = "/assets/mapplants/可用资产库/剑客s4/s4pro.png";
+
+export const renderInkLandscape = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity,
+    time: number
+): void => {
+    const s4 = (p as any).swordsmanState?.skill4;
+    if (!s4 || s4.branch !== 'INK_LANDSCAPE' || !s4.active) return;
+
+    const cx = s4.domainPos ? s4.domainPos.x : p.pos.x;
+    const cy = s4.domainPos ? s4.domainPos.y : p.pos.y;
+
+    // Diffusion Progress (Linked to Logic's 2.0s Unfurl)
+    // s4.domainRadius goes 0->400 in 2s.
+    // Normalized Progress 0->1
+    const pNorm = Math.min(1.0, (s4.domainRadius || 0) / 400);
+
+    // Easing: Quintic Out for "Explosive" start then slow spread?
+    // User wants "Dynamic extenstion".
+    // 0 -> 0.2 (Drop Phase)
+    // 0.2 -> 1.0 (Spread Phase)
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    const maxSpread = 1500; // Screen coverage
+    const currentSpread = pNorm * maxSpread;
+
+    // 1. INK DROP PHASE (Start)
+    if (pNorm < 0.15) {
+        // Draw the initial drop
+        const dropSize = 20 + pNorm * 400; // 20 -> 80
+        ctx.fillStyle = '#020617';
+
+        ctx.beginPath();
+        ctx.arc(0, 0, dropSize, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Splatter particles
+        // Deterministic random
+        const seed = Math.floor(time / 100); // jitter?
+        for (let i = 0; i < 8; i++) {
+            const ang = i * (Math.PI / 4) + pNorm * 10;
+            const dist = dropSize * (1.2 + Math.sin(i * 13) * 0.5);
+            const r = dropSize * 0.2;
+            ctx.beginPath();
+            ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist, r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    // 2. DIFFUSION PHASE (Main)
+    // Clip the texture
+    ctx.save();
+    ctx.beginPath();
+
+    // Fractal Shape for Ink Edge
+    // When animation is nearly complete (pNorm >= 0.95), use full rectangle to show complete texture
+    if (pNorm >= 0.95) {
+        // Full rectangle mask - show complete texture
+        ctx.rect(-1500, -1500, 3000, 3000);
+    } else if (pNorm > 0.05) {
+        const points = 60;
+        const radius = currentSpread;
+        // Animating noise: "time"
+        const noiseOffset = time * 0.002;
+
+        for (let i = 0; i <= points; i++) {
+            const theta = (i / points) * Math.PI * 2;
+
+            // FBM Noise approximation
+            // 3 Layers of sin waves
+            const n1 = Math.sin(theta * 6 + noiseOffset) * 0.1;
+            const n2 = Math.sin(theta * 13 - noiseOffset * 2) * 0.05;
+            const n3 = Math.sin(theta * 29 + noiseOffset * 5) * 0.02;
+            const noise = 1 + n1 + n2 + n3;
+
+            const r = radius * noise;
+            const px = Math.cos(theta) * r;
+            const py = Math.sin(theta) * r;
+
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+    } else {
+        // Just nothing or tiny circle
+        ctx.rect(0, 0, 0, 0);
+    }
+
+    ctx.clip();
+
+    // 3. DRAW TEXTURE
+    // Texture should be STATIC relative to screen (or center), revealing it.
+    // User wants "s4 full texture".
+    if (s4ScrollImg.complete && s4ScrollImg.naturalWidth > 0) {
+        // Scale to cover typical screen height 1080 -> 1200
+        const H = 1200;
+        const scale = H / s4ScrollImg.height;
+        const W = s4ScrollImg.width * scale;
+
+        ctx.globalAlpha = 1.0;
+        // Draw centered
+        ctx.drawImage(s4ScrollImg, -W / 2, -H / 2, W, H);
+
+        // [BORDER] Chinese Style Elegant Frame
+        drawChineseBorder(ctx, -W / 2, -H / 2, W, H);
+
+        // [EDGE FEATHERING] Alpha Fade
+        // Uses destination-out to erase edges softly
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-out';
+
+        const featherSize = 150; // Fade width (px)
+
+        // Top
+        const gTop = ctx.createLinearGradient(0, -H / 2, 0, -H / 2 + featherSize);
+        gTop.addColorStop(0, 'rgba(0,0,0,1)');
+        gTop.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gTop;
+        ctx.fillRect(-W / 2, -H / 2, W, featherSize);
+
+        // Bottom
+        const gBot = ctx.createLinearGradient(0, H / 2, 0, H / 2 - featherSize);
+        gBot.addColorStop(0, 'rgba(0,0,0,1)');
+        gBot.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gBot;
+        ctx.fillRect(-W / 2, H / 2 - featherSize, W, featherSize);
+
+        // Left
+        const gLeft = ctx.createLinearGradient(-W / 2, 0, -W / 2 + featherSize, 0);
+        gLeft.addColorStop(0, 'rgba(0,0,0,1)');
+        gLeft.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gLeft;
+        ctx.fillRect(-W / 2, -H / 2, featherSize, H);
+
+        // Right
+        const gRight = ctx.createLinearGradient(W / 2, 0, W / 2 - featherSize, 0);
+        gRight.addColorStop(0, 'rgba(0,0,0,1)');
+        gRight.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gRight;
+        ctx.fillRect(W / 2 - featherSize, -H / 2, featherSize, H);
+
+        ctx.restore();
+
+    } else {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-1000, -1000, 2000, 2000);
+    }
+
+    ctx.restore(); // End Clip
+
+    // 4. WET EDGE (The "Sheng" Effect)
+    // Re-draw the outline with a blurred stroke
+    if (pNorm > 0.05 && pNorm < 0.95) {
+        const radius = currentSpread;
+        const noiseOffset = time * 0.002;
+        ctx.beginPath();
+        const points = 60;
+        for (let i = 0; i <= points; i++) {
+            const theta = (i / points) * Math.PI * 2;
+            const n1 = Math.sin(theta * 6 + noiseOffset) * 0.1;
+            const n2 = Math.sin(theta * 13 - noiseOffset * 2) * 0.05;
+            const n3 = Math.sin(theta * 29 + noiseOffset * 5) * 0.02;
+            const noise = 1 + n1 + n2 + n3;
+            const r = radius * noise;
+            ctx.lineTo(Math.cos(theta) * r, Math.sin(theta) * r);
+        }
+        ctx.closePath();
+
+        ctx.lineWidth = 15 * (1.0 - pNorm) + 2; // Thinner as it expands
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.8)'; // Dark Ink
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#000';
+        ctx.stroke();
+    }
+
+    ctx.restore();
+};

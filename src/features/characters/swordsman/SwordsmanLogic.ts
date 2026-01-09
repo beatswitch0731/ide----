@@ -1033,6 +1033,116 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
     const now = Date.now();
 
     // 天剑状态机
+    // [S4 BRANCH] 水墨江山 (Ink Landscape)
+    if (s4.branch === 'INK_LANDSCAPE') {
+        const domainRadius = 400;
+
+        // [PHASE 1] UNFURLING (2.0s for Vivid Ink Drop)
+        if (s4.state === 'UNFURLING') {
+            // Expand radius target: 400 (Game Logic Radius)
+            // But visual animation will use its own timer 0-2s.
+            // checking 'domainRadius' logic:
+            s4.domainRadius = (s4.domainRadius || 0) + domainRadius * (dt / 2000);
+            if (s4.domainRadius >= domainRadius) {
+                s4.domainRadius = domainRadius;
+                s4.state = 'ACTIVE';
+            }
+        }
+
+        // [PHASE 2] ACTIVE (Duration reduced)
+        if (s4.state === 'ACTIVE' || s4.state === 'UNFURLING') {
+            s4.duration -= dt;
+            if (s4.duration <= 0) {
+                s4.state = 'FINISHING';
+                s4.finishTimer = 800; // 0.8s finish
+
+                // Audio: Close Scroll
+                NewAudioManager.playSwordUnsheathe();
+                addFloatingText("画境·收!", player.pos.x, player.pos.y - 120, '#0f172a', 3.0);
+            }
+
+            // Domain Logic
+            if (!s4.domainPos) s4.domainPos = { ...player.pos };
+
+            // Tick Timer for Ink Slashes
+            s4.tickTimer = (s4.tickTimer || 0) + dt;
+            const shouldTick = s4.tickTimer >= 400; // Every 0.4s
+            if (shouldTick) s4.tickTimer = 0;
+
+            enemies.forEach(e => {
+                if (e.deathTimer) return;
+                const dx = e.pos.x - s4.domainPos.x;
+                const dy = e.pos.y - s4.domainPos.y;
+                const distSq = dx * dx + dy * dy;
+
+                if (distSq < s4.domainRadius * s4.domainRadius) {
+                    // 1. Slow Effect (Ink Stifle)
+                    e.velocity.x *= 0.85;
+                    e.velocity.y *= 0.85;
+
+                    // 2. Random Ink Slash (Tick)
+                    if (shouldTick && Math.random() < 0.4) {
+                        e.hp -= (stats.currentDamage || 10) * 0.8;
+                        e.hitFlash = 5;
+                        addFloatingText("墨", e.pos.x, e.pos.y - 40, '#1e293b', 1.2);
+
+                        // Stack 'Ink' Mod
+                        if (!s4.inkStacks) s4.inkStacks = {};
+                        s4.inkStacks[e.id] = (s4.inkStacks[e.id] || 0) + 1;
+
+                        // Ink Splash Particle
+                        for (let i = 0; i < 3; i++) {
+                            particles.push({
+                                id: Math.random().toString(), type: 'particle',
+                                pos: { ...e.pos },
+                                velocity: { x: (Math.random() - 0.5) * 5, y: (Math.random() - 0.5) * 5 },
+                                radius: 3 + Math.random() * 4, color: '#0f172a',
+                                duration: 30
+                            } as any);
+                        }
+                    }
+                }
+            });
+        }
+
+        // [PHASE 3] FINISHING (Implosion)
+        if (s4.state === 'FINISHING') {
+            s4.finishTimer -= dt;
+            // Pull enemies to center strongly
+            enemies.forEach(e => {
+                if (e.deathTimer) return;
+                const dx = s4.domainPos.x - e.pos.x;
+                const dy = s4.domainPos.y - e.pos.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 450) { // Slightly larger grab range
+                    e.velocity.x += (dx / dist) * 2.0; // Strong Pull
+                    e.velocity.y += (dy / dist) * 2.0;
+                }
+            });
+
+            if (s4.finishTimer <= 0) {
+                // FINAL BURST
+                s4.active = false;
+                ctx.triggerShake(15, 20);
+
+                enemies.forEach(e => {
+                    if (e.deathTimer) return;
+                    const dx = e.pos.x - s4.domainPos.x;
+                    const dy = e.pos.y - s4.domainPos.y;
+                    if (dx * dx + dy * dy < 400 * 400) {
+                        // Execution Damage based on stacks? Or just massive flat
+                        const stacks = (s4.inkStacks && s4.inkStacks[e.id]) || 0;
+                        const dmg = (stats.currentDamage || 10) * (3.0 + stacks * 0.5); // Base 300% + 50% per stack
+                        e.hp -= dmg;
+                        e.hitFlash = 20;
+                        addFloatingText("绝笔!", e.pos.x, e.pos.y - 60, '#ef4444', 2.0);
+                    }
+                });
+            }
+        }
+        return;
+    }
+
     if (s4.branch === 'HEAVENLY_SWORD' || !s4.branch) { // [FIX] Default to Heavenly Sword
 
         // ===== PHASE 1: CASTING (聚剑) 5秒 =====
@@ -1575,8 +1685,19 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
     } else if (slotIndex === 3) {
         const s4 = player.swordsmanState.skill4 as any;
 
-        // [LOGIC] 如果已经在 ACTIVE 状态，再次按下则进入收剑阶段 (SHEATHING)
+        // [LOGIC] Early Cancel / Sheathe Logic
         if (s4.active) {
+            // [INK] Early Cancel
+            if (s4.branch === 'INK_LANDSCAPE' && s4.state === 'ACTIVE') {
+                s4.state = 'FINISHING';
+                s4.finishTimer = 800;
+                s4.duration = 0;
+                NewAudioManager.playSwordUnsheathe();
+                addFloatingText("画境·收!", player.pos.x, player.pos.y - 100, '#0f172a', 2.0);
+                return;
+            }
+
+            // [HEAVENLY] Sheathe
             if (s4.state === 'ACTIVE') {
                 s4.state = 'SHEATHING';
                 s4.sheathTimer = 1500; // 1.5秒收剑动画
@@ -1601,8 +1722,27 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
             }
         }
 
+        // Check Branch: If Ink Landscape Mod is active
+        if (mods.inkLandscape) {
+            // 水墨江山 (Ink Landscape)
+            s4.active = true;
+            s4.branch = 'INK_LANDSCAPE';
+            s4.state = 'UNFURLING';
+            s4.duration = 15000; // 15s Duration
+            s4.domainPos = { ...player.pos }; // Static Domain
+            s4.domainRadius = 0;
+            s4.inkStacks = {};
+            s4.tickTimer = 0;
+
+            (player as any).isInvincible = true; // Invincible briefly? Or assume Domain is safe? 
+            // Let's give brief Invincibility like cast
+            setTimeout(() => { (player as any).isInvincible = false; }, 1000);
+
+            addFloatingText("水墨·江山!", player.pos.x, player.pos.y - 80, '#1e293b', 2.5);
+            NewAudioManager.playSwordUnsheathe();
+        }
         // Check Branch: If Heavenly Sword Mod is active
-        if (mods.heavenlySword) {
+        else if (mods.heavenlySword) {
             // 天剑 (Heavenly Sword)
             s4.active = true;
             s4.branch = 'HEAVENLY_SWORD';

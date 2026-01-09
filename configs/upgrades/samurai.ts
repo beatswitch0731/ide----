@@ -127,7 +127,7 @@ export const SAMURAI_EVOLUTIONS: Upgrade[] = [
     {
         id: 'ink_landscape',
         name: '绝景·水墨江山',
-        description: '【S4分支】大招变为全屏泼墨，对所有敌人造成巨额伤害并定身。',
+        description: '【S4分支】展开水墨山水领域，迟滞并持续杀伤范围内敌人，最后收卷造成终结伤害。',
         rarity: 'LEGENDARY',
         icon: 'image',
         classSpecific: CharacterClass.SAMURAI,

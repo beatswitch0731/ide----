@@ -22,7 +22,7 @@ import { renderLanding } from '@/src/features/ascension/AscensionRenderer';
 import { renderLevelAltar, renderBossAltar } from '@/src/features/props/AltarRenderer';
 import { drawEastSea } from '@/src/features/environment/WaterRenderer';
 import { drawGridBackground } from '@/src/features/debug/GridRenderer';
-import { renderHeavenlySword, renderSpiritBlades } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
+import { renderHeavenlySword, renderSpiritBlades, renderInkLandscape } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 
 // Local Type Definitions
 export type Player = Entity;
@@ -278,6 +278,7 @@ export class RenderPipeline {
             else if (e.type === 'player') {
                 // [V5] Global Skill Renders (e.g. Heavenly Sword)
                 renderHeavenlySword(ctx, e, time);
+                renderInkLandscape(ctx, e, time); // [S4] Ink Landscape
 
                 if (inkDomain) {
                     const p = e as Player;
