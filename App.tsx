@@ -307,7 +307,7 @@ const App: React.FC = () => {
                                 <div className="text-slate-500 font-bold">达成等级</div><div className="text-right font-black text-slate-900 text-xl">{gameState.level}</div>
                             </div>
                             <div className="flex gap-4 justify-center">
-                                <button onClick={() => handleStartGame(selectedClass, GameMode.ROGUE)} className="flex items-center gap-2 px-8 py-3 bg-red-800 hover:bg-red-700 text-[#eaddcf] rounded-sm font-bold transition-colors shadow-lg">
+                                <button onClick={() => handleStartGame(selectedClass, gameMode)} className="flex items-center gap-2 px-8 py-3 bg-red-800 hover:bg-red-700 text-[#eaddcf] rounded-sm font-bold transition-colors shadow-lg">
                                     <RefreshCcw size={20} /> 卷土重来
                                 </button>
                                 <button onClick={handleReturnToMenu} className="flex items-center gap-2 px-8 py-3 bg-slate-700 hover:bg-slate-600 text-[#eaddcf] rounded-sm font-bold transition-colors shadow-lg">

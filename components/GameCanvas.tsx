@@ -1139,7 +1139,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 const skillSlotOrder = [0, 1, 2, 3]; // S1, S2, S3, S4
 
                 for (const targetSlot of skillSlotOrder) {
-                    // 找到该槽位的两个分支
+                    // 找到该槽位的所有分支
                     const slotEvolutions = SAMURAI_EVOLUTIONS.filter(u =>
                         u.skillSlot === targetSlot && !currentUpgrades[u.id]
                     );
@@ -1149,9 +1149,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         u.skillSlot === targetSlot && currentUpgrades[u.id]
                     );
 
-                    // 如果该槽位还没选过，且有至少2个可选分支，展示二选一
+                    // 如果该槽位还没选过，且有至少2个可选分支，展示选项
+                    // [FIX] S4 has 3 branches, so show all available (up to 3)
                     if (!hasSlotEvolution && slotEvolutions.length >= 2) {
-                        availableEvolutions = slotEvolutions.slice(0, 2);
+                        availableEvolutions = slotEvolutions.slice(0, 3); // [FIX] Show up to 3
                         break;
                     }
                 }

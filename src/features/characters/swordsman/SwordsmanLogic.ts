@@ -429,7 +429,7 @@ const recallSpiritBlades = (ctx: CombatContext, s2: any) => {
         // Increase damage for return
         p.damage = p.damage * (SPIRIT_BLADE_CONFIG.DAMAGE_RECALL / SPIRIT_BLADE_CONFIG.DAMAGE_THROW);
         p.radius = SPIRIT_BLADE_CONFIG.RECALL_HITBOX;
-        p.color = '#facc15'; // Gold on return
+        // p.color = '#facc15'; // [FIX] Removed Gold Tint override (User Request)
 
         // Initial "Pull" vfx could go here
     });
@@ -643,76 +643,90 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
             }
         }
 
-        // --- STATE: RETURNING ---
+        // --- STATE: RETURNING (Xayah Style) ---
         else if (p.bladeState === 'RETURNING') {
-            // Initializing Return Params
+            // Initializing Return Params - SNAP START
             if (!p.params.recallState) {
-                p.params.recallState = 'PULL'; // States: PULL -> FLY
-                p.params.recallTimer = 0;
-                p.params.recallStartX = p.pos.x;
-                p.params.recallStartY = p.pos.y;
-                p.params.recallTotalDist = Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y) || 1;
-                // Init Velocity for Physics return
+                p.params.recallState = 'FLY';
                 p.velocity = { x: 0, y: 0 };
+                // Snap Rotation immediately to player on start
+                const dx = player.pos.x - p.pos.x;
+                const dy = player.pos.y - p.pos.y;
+                p.rotation = Math.atan2(dy, dx) + Math.PI / 2;
+                p.params.recallTimer = 0;
             }
 
             p.params.recallTimer += dt;
 
-            // Phase 1: Pull Out (Lift from ground)
-            const PULL_DURATION = 0.4; // [DEBUG] Increased to 0.4s to be very obvious
-            if (p.params.recallState === 'PULL') {
-                if (p.params.recallTimer < PULL_DURATION) {
-                    // Slight Shake (Increased intensity)
-                    p.pos.x = p.params.recallStartX + (Math.random() - 0.5) * 8;
-                    p.pos.y = p.params.recallStartY + (Math.random() - 0.5) * 8;
-                    // Lift Z linearly
-                    p.params.z = (p.params.recallTimer / PULL_DURATION) * 40;
-                } else {
-                    p.params.recallState = 'FLY';
-                    // Reset position to exact start to avoid drift error
-                    p.pos.x = p.params.recallStartX;
-                    p.pos.y = p.params.recallStartY;
+            // Xayah Flight: Accelerate quickly, fly straight
+            const dx = player.pos.x - p.pos.x;
+            const dy = player.pos.y - p.pos.y;
+            const dist = Math.hypot(dx, dy);
+
+            // Acceleration Logic: Start fast, get faster
+            // Base Speed: 12 -> Max 20 (Reduced by ~50% per user request)
+            const accel = Math.min(1.0, p.params.recallTimer / 30); // Slower buildup
+            const currentSpeed = (12 + accel * 10) * (dt / 16.67);
+
+            if (dist < currentSpeed) {
+                // Arrived
+                p.pos.x = player.pos.x;
+                p.pos.y = player.pos.y;
+            } else {
+                // Linear Movement
+                const vx = (dx / dist) * currentSpeed;
+                const vy = (dy / dist) * currentSpeed;
+                p.pos.x += vx;
+                p.pos.y += vy;
+
+                // Rotation: Always face target (Aerodynamic)
+                p.rotation = Math.atan2(dy, dx) + Math.PI / 2;
+
+                // [VFX] P2 Wind Howl Trail (Volumetric Dust Clouds - INTENSIFIED)
+                const density = 4; // Dense Wake
+                for (let i = 0; i < density; i++) {
+                    const distBehind = 10 + Math.random() * 30; // Longer Trail
+
+                    const motionAngle = p.rotation - Math.PI / 2;
+                    const tailX = p.pos.x - Math.cos(motionAngle) * distBehind;
+                    const tailY = p.pos.y - Math.sin(motionAngle) * distBehind;
+
+                    particles.push({
+                        id: Math.random().toString(),
+                        type: 'particle',
+                        particleType: 'SMOKE_SPRITE',
+                        pos: {
+                            x: tailX + (Math.random() - 0.5) * 15,
+                            y: tailY + (Math.random() - 0.5) * 15
+                        },
+                        rotation: Math.random() * Math.PI * 2,
+                        velocity: { x: 0, y: 0 },
+                        radius: 18 + Math.random() * 12, // Bigger clouds
+                        color: Math.random() > 0.5 ? '#e7e5e4' : '#d6d3d1', // Mixed Dust
+                        alpha: 0.7, // More visible
+                        duration: 15 + Math.random() * 10,
+                        scale: 0.8 + Math.random() * 0.4
+                    } as any);
+                }
+
+                // [VFX] Wind Speed Lines
+                if (Math.random() < 0.3) {
+                    particles.push({
+                        id: Math.random().toString(),
+                        type: 'particle',
+                        particleType: 'WIND_LINE',
+                        pos: { x: p.pos.x, y: p.pos.y },
+                        rotation: p.rotation,
+                        radius: 2,
+                        color: '#ffffff',
+                        alpha: 0.4,
+                        duration: 5,
+                        velocity: { x: 0, y: 0 }
+                    } as any);
                 }
             }
 
-            // Phase 2: Straight Flight
-            else if (p.params.recallState === 'FLY') {
-                const dx = player.pos.x - p.pos.x;
-                const dy = player.pos.y - p.pos.y;
-                const dist = Math.hypot(dx, dy);
 
-                // Constant Speed (User request: "Speed not so fast", linear)
-                // [DEBUG] Slowed down to 15 * 60 = 900 px/s
-                const SPEED = 15 * 60 * dt;
-
-                if (dist < SPEED) {
-                    // Arrived
-                    p.pos.x = player.pos.x;
-                    p.pos.y = player.pos.y;
-                } else {
-                    const vx = (dx / dist) * SPEED;
-                    const vy = (dy / dist) * SPEED;
-                    p.pos.x += vx;
-                    p.pos.y += vy;
-                }
-
-                // Align rotation to movement (Point at player)
-                // Note: Sprite is Tip=-Y. So if we want Tip pointing at player, we rotate?
-                // Actually usually "Returning" implies Hilt-First or Tip-First?
-                // User said "straight line fly back". Usually Hilt First if magnetically pulled?
-                // Or Tip First if "attacking" player?
-                // Let's assume Tip points TO player (Aerodynamic).
-                // velocity angle = atan2(dy, dx).
-                // sprite -Y = Tip.
-                // So rotation = angle + PI/2.
-                const moveAngle = Math.atan2(dy, dx);
-                p.rotation = moveAngle + Math.PI / 2;
-
-                // Z-height: Keep slightly elevated (waist height)
-                // Smooth interp from PULL height (40) to Player Waist (60)
-                // or just keep flat.
-                p.params.z = 40;
-            }
 
             // Calculate Alpha (Fade near player)
             const distToPlayer = Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y);
@@ -726,19 +740,45 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
 
 
             // Damage Logic (Pass through)
+            // Damage Logic (Pass through)
             for (const e of enemies) {
                 if (e.hp <= 0) continue;
                 const hitDist = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
                 if (hitDist < e.radius + p.radius) {
                     if (!(p.params.hasHitEnemies as Set<string>).has(e.id)) {
                         (p.params.hasHitEnemies as Set<string>).add(e.id);
+
+                        console.log('[S2 DEBUG] Return Hit!', e.id, 'Dmg:', p.damage);
+
+                        // Apply Damage
                         e.hp -= p.damage;
                         e.hitFlash = 10;
+
+                        // [VFX] Enhanced Hit Feedback
                         addFloatingText("斩!", e.pos.x, e.pos.y - 40, '#facc15', 2.0);
+                        ctx.triggerShake(5, 8); // Add Shake
+                        // NewAudioManager.playHitSound(); // [FIX] Method missing, removed for now
+
+                        // Impact Shockwave
                         particles.push({
                             id: Math.random().toString(), type: 'shockwave',
-                            pos: { x: e.pos.x, y: e.pos.y }, color: '#facc15', radius: 30, duration: 15
+                            pos: { x: e.pos.x, y: e.pos.y },
+                            color: '#facc15',
+                            radius: 50, // Larger (30->50)
+                            duration: 20
                         } as any);
+
+                        // Spark Particles
+                        for (let i = 0; i < 5; i++) {
+                            particles.push({
+                                id: Math.random().toString(), type: 'particle',
+                                pos: { x: e.pos.x, y: e.pos.y },
+                                velocity: { x: (Math.random() - 0.5) * 10, y: (Math.random() - 0.5) * 10 },
+                                radius: 2 + Math.random() * 3,
+                                color: '#fef08a',
+                                duration: 15
+                            } as any);
+                        }
                     }
                 }
             }
@@ -1255,6 +1295,8 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
         if (s4.state === 'CASTING') {
             (player as any).isInvincible = true;
             s4.castTimer -= dt;
+
+            // [VFX] Gathering Swords - REMOVED per user request
 
             // 时间到 → 转换到 ACTIVE
             if (s4.castTimer <= 0) {
@@ -1850,9 +1892,8 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
             // Trigger Audio in Renderer based on phase
             addFloatingText("点墨·江山", player.pos.x, player.pos.y - 80, '#1e293b', 2.5);
         }
-        // Check Branch: If Heavenly Sword Mod is active
+        // [BRANCH] Heavenly Sword (天剑诀)
         else if (mods.heavenlySword) {
-            // 天剑 (Heavenly Sword)
             s4.active = true;
             s4.branch = 'HEAVENLY_SWORD';
             s4.state = 'CASTING';
@@ -1863,11 +1904,11 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
 
             addFloatingText("天剑诀!", player.pos.x, player.pos.y - 80, '#facc15', 2.0);
             NewAudioManager.playChargeReady();
-        } else {
-            // [DEFAULT] Instant Flower (刹那芳华 / Omnislash)
+        }
+        // [DEFAULT] No branch selected -> Momentary Beauty (刹那芳华)
+        else {
             if (!player.omnislash) player.omnislash = { active: false, count: 0, timer: 0 };
 
-            // Reset if already active (re-trigger?)
             player.omnislash.active = true;
             player.omnislash.count = 0;
             player.omnislash.timer = 0;
@@ -1875,8 +1916,7 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
             (player as any).isInvincible = true;
 
             addFloatingText("刹那芳华!", player.pos.x, player.pos.y - 80, '#f472b6', 2.0);
-            // NewAudioManager.playOmnislashStart(); // If exists, else generic
-            NewAudioManager.playSwordUnsheathe(); // Mystical sound
+            NewAudioManager.playSwordUnsheathe();
         }
     }
 };

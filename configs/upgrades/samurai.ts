@@ -135,17 +135,7 @@ export const SAMURAI_EVOLUTIONS: Upgrade[] = [
         maxStacks: 1,
         apply: (m) => m.inkLandscape = true
     },
-    {
-        id: 'sword_tomb',
-        name: '绝景·无量剑冢',
-        description: '【S4分支】大招召唤无数神剑从天而降，轰炸鼠标指向的区域。',
-        rarity: 'LEGENDARY',
-        icon: 'download',
-        classSpecific: CharacterClass.SAMURAI,
-        skillSlot: 3,
-        maxStacks: 1,
-        apply: (m) => m.swordTomb = true
-    },
+    // [REMOVED] sword_tomb - User Request
     {
         id: 'heavenly_sword',
         name: '绝景·天剑降临',

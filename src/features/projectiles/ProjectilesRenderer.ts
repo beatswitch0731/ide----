@@ -1032,10 +1032,20 @@ export const renderSmokeSprite = (
     qualities.forEach(q => {
         const r = radius * q.r;
         const grad = ctx.createRadialGradient(q.x * radius, q.y * radius, 0, q.x * radius, q.y * radius, r);
+
+        // Parse Color from p.color or default to Stone Grey
+        let baseR = 180, baseG = 175, baseB = 170;
+        if (p.color && p.color.startsWith('#')) {
+            const hex = parseInt(p.color.slice(1), 16);
+            baseR = (hex >> 16) & 255;
+            baseG = (hex >> 8) & 255;
+            baseB = hex & 255;
+        }
+
         // Earthy Dust - Very Delicate Fade
-        grad.addColorStop(0, 'rgba(180, 175, 170, ' + q.op + ')');
-        grad.addColorStop(0.7, 'rgba(170, 165, 160, ' + (q.op * 0.3) + ')');
-        grad.addColorStop(1, 'rgba(170, 165, 160, 0)');
+        grad.addColorStop(0, `rgba(${baseR}, ${baseG}, ${baseB}, ${q.op})`);
+        grad.addColorStop(0.7, `rgba(${baseR}, ${baseG}, ${baseB}, ${q.op * 0.3})`);
+        grad.addColorStop(1, `rgba(${baseR}, ${baseG}, ${baseB}, 0)`);
 
         ctx.fillStyle = grad;
         ctx.beginPath();
