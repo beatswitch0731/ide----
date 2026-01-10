@@ -143,22 +143,84 @@ export const drawHanLiSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
     const beltY = torsoTop + torsoHeight * 0.6; ctx.fillStyle = palette.ROBE_DARK; ctx.fillRect(-9, beltY, 18, 5); ctx.fillStyle = '#a7f3d0'; ctx.fillRect(-2, beltY, 4, 5);
 
     // Arms
-    // Arms
     const isCasting = (entity as any).castAnim && (entity as any).castAnim > 0;
 
-    // Left Arm (Always Down)
-    ctx.fillStyle = palette.ROBE_BASE;
-    ctx.beginPath();
-    ctx.moveTo(-9, torsoTop + 4);
-    ctx.lineTo(-15, torsoTop + 16);
-    ctx.lineTo(-11, torsoTop + 22);
-    ctx.lineTo(-9, torsoTop + 18);
-    ctx.fill();
-    ctx.fillStyle = palette.ACCENT;
-    ctx.fillRect(-15, torsoTop + 16, 4, 2);
+    // [S4 CUSTOM ANIMATION] Ink Landscape Custom Poses
+    const s4 = (entity as any).swordsmanState?.skill4;
 
-    // Right Arm
-    if (isCasting) {
+    // 1. S4 CASTING (Point to Sky + Slam)
+    if (s4 && s4.active && s4.state === 'CASTING' && s4.branch === 'INK_LANDSCAPE') {
+        // Pose: Kneeling / Slamming
+        // Temporarily override body drawing or draw arms differently
+
+        // Left Arm (Reverse Grip)
+        ctx.fillStyle = palette.ROBE_BASE;
+        ctx.beginPath(); ctx.moveTo(-9, torsoTop + 4); ctx.lineTo(-16, torsoTop + 12); ctx.lineTo(-12, torsoTop + 16); ctx.fill();
+
+        // Right Arm (High Point -> Slam)
+        ctx.fillStyle = palette.ROBE_BASE;
+        const castProgress = s4.castTimer / 1000; // 1 -> 0
+        if (castProgress > 0.7) {
+            // Raising Hand (Pre-cast)
+            ctx.beginPath(); ctx.moveTo(9, torsoTop + 4); ctx.lineTo(18, torsoTop - 8); ctx.lineTo(22, torsoTop - 14); ctx.fill();
+        } else {
+            // Slammed Ground
+            ctx.beginPath(); ctx.moveTo(9, torsoTop + 4); ctx.lineTo(14, torsoTop + 20); ctx.lineTo(18, torsoTop + 24); ctx.fill();
+        }
+    }
+    // 2. S4 ACTIVE (Grandmaster Walk / Behind Back)
+    else if (s4 && s4.active && s4.state === 'ACTIVE' && s4.branch === 'INK_LANDSCAPE') {
+        // Both arms behind back
+        ctx.fillStyle = palette.ROBE_BASE;
+        // Left Back
+        ctx.beginPath(); ctx.moveTo(-9, torsoTop + 6); ctx.lineTo(-6, torsoTop + 14); ctx.lineTo(-2, torsoTop + 12); ctx.fill();
+        // Right Back
+        ctx.beginPath(); ctx.moveTo(9, torsoTop + 6); ctx.lineTo(6, torsoTop + 14); ctx.lineTo(2, torsoTop + 12); ctx.fill();
+
+        // [Sword Orbit Render]
+        // Draw floating ink sword nearby
+        ctx.save();
+        const orbitT = time * 0.002;
+        const orbitR = 40;
+        ctx.translate(Math.cos(orbitT) * orbitR, Math.sin(orbitT) * orbitR + Math.sin(time * 0.01) * 5);
+        ctx.rotate(orbitT + Math.PI / 2);
+
+        // Ink Sword Art (Black + Gold)
+        // Blade
+        ctx.fillStyle = '#0f172a'; // Ink Black
+        ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(4, 5); ctx.lineTo(0, 30); ctx.lineTo(-4, 5); ctx.fill();
+        // Gold Line
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-1, -20, 2, 45);
+        // Aura
+        ctx.shadowBlur = 10; ctx.shadowColor = '#0f172a';
+
+        ctx.restore();
+    }
+    // 3. S4 FINISHING (Vacuum / Burst)
+    else if (s4 && s4.active && s4.state === 'FINISHING' && s4.branch === 'INK_LANDSCAPE') {
+        const finishT = s4.finishTimer; // 800 -> 0
+
+        if (finishT > 300) {
+            // VACUUM POSE: Single Hand Open to Sky
+            // Right Arm Up
+            ctx.fillStyle = palette.ROBE_BASE;
+            ctx.beginPath(); ctx.moveTo(9, torsoTop + 4); ctx.lineTo(16, torsoTop - 5); ctx.lineTo(20, torsoTop - 12); ctx.fill();
+            // Left Arm Down
+            ctx.beginPath(); ctx.moveTo(-9, torsoTop + 4); ctx.lineTo(-15, torsoTop + 16); ctx.lineTo(-11, torsoTop + 22); ctx.fill();
+        } else {
+            // BURST POSE: Spin / Slash
+            // Draw horizontal blur for spin
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+            ctx.beginPath(); ctx.ellipse(0, torsoTop + 10, 40, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Arms Out
+            ctx.fillStyle = palette.ROBE_BASE;
+            ctx.fillRect(-20, torsoTop + 8, 40, 6);
+        }
+    }
+    // DEFAULT ARMS
+    else if (isCasting) {
         // Casting: Raised Arm (Pointing Forward/Up)
         ctx.fillStyle = palette.ROBE_BASE;
         ctx.beginPath();

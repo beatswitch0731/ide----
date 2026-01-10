@@ -783,10 +783,128 @@ export const renderImpactBurst = (ctx: CanvasRenderingContext2D, p: Entity) => {
 export const renderDebris = (ctx: CanvasRenderingContext2D, p: Entity) => {
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
-    ctx.rotate(p.rotation || 0);
-    ctx.fillStyle = p.color;
-    ctx.globalAlpha = p.alpha ?? 1;
-    ctx.fillRect(-p.radius, -p.radius, p.radius * 2, p.radius * 2);
+    const rotation = (p.rotation || 0) + (p.rotationSpeed || 0.1) * (1 - (p.duration || 0) / 60);
+    ctx.rotate(rotation);
+
+    const alpha = p.alpha ?? 1;
+    // Fade out faster at the end
+    const fadeOut = Math.min(1, (p.duration || 0) / 20);
+    ctx.globalAlpha = alpha * fadeOut;
+
+    // Classify Debris Type based on Color
+    const c = p.color || '#fff';
+    const isInk = c === '#000' || c === '#0f172a' || c === '#1e293b';
+    const isSpark = c === '#facc15' || c === '#fbbf24' || c === '#ef4444' || c === '#f97316';
+    const isIce = c === '#bae6fd' || c === '#e0f2fe';
+
+    const r = p.radius || 4;
+
+    if (isInk) {
+        // === INK SPLAT (Organic Blob) ===
+        // Random seed from position to keep shape consistent per particle
+        const seed = Math.abs(Math.floor(p.pos.x * 100));
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        for (let i = 0; i <= 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            // Irregular radius
+            const R = r * (0.8 + Math.sin(angle * 3 + seed) * 0.4);
+            const x = Math.cos(angle) * R;
+            const y = Math.sin(angle) * R;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.bezierCurveTo(
+                Math.cos(angle - 0.2) * R * 1.2, Math.sin(angle - 0.2) * R * 1.2,
+                Math.cos(angle) * R, Math.sin(angle) * R,
+                x, y
+            );
+        }
+        ctx.fill();
+
+        // Tiny satellite drops
+        if (r > 3) {
+            ctx.beginPath();
+            ctx.arc(r * 1.2, -r * 0.5, r * 0.3, 0, Math.PI * 2);
+            ctx.arc(-r * 0.8, r * 1.1, r * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+    } else if (isSpark) {
+        // === SPARK / EMBER (Glowing Diamond/Star) ===
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.shadowColor = c;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#fff'; // Hot center
+
+        // Draw Diamond
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.5);
+        ctx.lineTo(r * 0.8, 0);
+        ctx.lineTo(0, r * 1.5);
+        ctx.lineTo(-r * 0.8, 0);
+        ctx.fill();
+
+        // Glow Halo
+        ctx.fillStyle = c;
+        ctx.globalAlpha = alpha * fadeOut * 0.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 2, 0, Math.PI * 2);
+        ctx.fill();
+
+    } else if (isIce) {
+        // === ICE SHARD (Sharp Crystal) ===
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = c;
+
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.5);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r * 1.5);
+        ctx.lineTo(-r * 0.5, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    } else {
+        // === GENERIC DEBRIS / ROCKS (Realistic Jagged Shards) ===
+        // [UPGRADE] Detailed Rock Rendering based on User Feedback
+        const seed = Math.abs(Math.floor(p.pos.x * 10)) + Math.abs(Math.floor(p.pos.y * 10)); // Persistent shape seed
+
+        ctx.fillStyle = c;
+        ctx.beginPath();
+
+        // 1. Irregular Polygon Generation
+        const vertices = 5 + (seed % 3); // 5-7 sides
+        for (let i = 0; i < vertices; i++) {
+            const angle = (i / vertices) * Math.PI * 2;
+            const variance = 0.7 + ((seed * (i + 1)) % 10) * 0.05; // 0.7 - 1.2
+            const R = r * variance;
+            const x = Math.cos(angle) * R;
+            const y = Math.sin(angle) * R;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. Volume/Shading (Fake 3D Lighting)
+        // Light comes from top-left (-1, -1)
+        ctx.globalCompositeOperation = 'source-atop'; // Only draw on rock
+
+        // Highlight (Top-Left)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.beginPath();
+        ctx.arc(-r * 0.5, -r * 0.5, r * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Shadow (Bottom-Right)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.beginPath();
+        ctx.arc(r * 0.5, r * 0.5, r * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalCompositeOperation = 'source-over'; // Reset
+    }
+
     ctx.restore();
 };
 
@@ -867,3 +985,64 @@ export const drawAfterimage = (ctx: CanvasRenderingContext2D, p: Entity) => {
 
     ctx.restore();
 };
+
+// =====================================================================
+// [NEW] Texture-Based Smoke Renderer (P1 Realism)
+// =====================================================================
+export const renderSmokeSprite = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity,
+    img: HTMLImageElement
+) => {
+    if (!img || !img.complete) return;
+
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // Rotation
+    if (p.rotation) ctx.rotate(p.rotation);
+
+    // Alpha Fade
+    const maxDur = p.maxDuration || 60;
+    const progress = 1 - ((p.duration || maxDur) / maxDur);
+    const alpha = p.params?.alpha ?? (1 - progress); // Default fade out
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+    // Scale (Growth)
+    const startScale = p.params?.scale || 1.0;
+    const endScale = startScale * 2.0;
+    const growScale = startScale * (1 + progress * 0.8); // [TWEAK] Reduced growth (was 1.5)
+    ctx.scale(growScale, growScale);
+
+    const radius = p.radius || 30;
+
+    // Draw Organic Dust Cloud (Procedural)
+    // [FIX] "Delicate" Cloud: Use multiple small puffs to break the perfect circle shape.
+    // Very low opacity for "Ghostly" look, preventing obstruction.
+    // [FIX] "No Core" Cloud: Removed center puff entirely to avoid "Ball" look.
+    // Purely peripheral wisps for maximum transparency.
+    const qualities = [
+        // { x: 0, y: 0, r: 0.6, op: 0.12 },    // <-- REMOVED CORE
+        { x: 0.4, y: -0.2, r: 0.5, op: 0.08 },  // Right lobe
+        { x: -0.3, y: 0.4, r: 0.5, op: 0.08 },  // Bottom-Left lobe
+        { x: -0.4, y: -0.3, r: 0.5, op: 0.08 }, // Top-Left lobe
+        { x: 0.3, y: 0.5, r: 0.5, op: 0.08 }     // Bottom-Right lobe
+    ];
+
+    qualities.forEach(q => {
+        const r = radius * q.r;
+        const grad = ctx.createRadialGradient(q.x * radius, q.y * radius, 0, q.x * radius, q.y * radius, r);
+        // Earthy Dust - Very Delicate Fade
+        grad.addColorStop(0, 'rgba(180, 175, 170, ' + q.op + ')');
+        grad.addColorStop(0.7, 'rgba(170, 165, 160, ' + (q.op * 0.3) + ')');
+        grad.addColorStop(1, 'rgba(170, 165, 160, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(q.x * radius, q.y * radius, r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.restore();
+};
+

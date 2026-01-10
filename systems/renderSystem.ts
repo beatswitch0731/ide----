@@ -231,8 +231,7 @@ export { drawTNTBarrel, drawHighNoonTarget, drawHighNoonImpact, drawMuzzleFlash 
 export { drawVoidSlash, drawInkSlash, drawInkCyclone, drawWindDragon } from '../src/features/characters/swordsman/SwordsmanSkillRenderer';
 
 // [MIGRATED] drawElementalSword → src/features/characters/swordsman/SwordsmanSkillRenderer.ts
-import { drawElementalSword } from '../src/features/characters/swordsman/SwordsmanSkillRenderer';
-export { drawElementalSword };
+import { renderSpiritBladeProjectile as drawSpiritBlades, drawSpiritBladeSprite } from '../src/features/characters/swordsman/SwordsmanSkillRenderer';
 
 // [MIGRATED] Generic Projectiles & Effects → src/features/projectiles/ProjectilesRenderer.ts
 import { drawSlash, drawBloodRitual, drawDragon, drawLeaf, drawImpactBurst, drawDebris, drawInkVortex, drawAfterimage } from '../src/features/projectiles/ProjectilesRenderer';
@@ -2430,9 +2429,7 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'HIGH_NOON_IMPACT') _drawHighNoonImpact(ctx, p);
         else if (p.projectileType === 'VOID_SLASH') _drawVoidSlash(ctx, p, time);
         else if (p.projectileType === 'INK_PUDDLE') _drawInkSlash(ctx, p, time);
-        else if (p.projectileType === 'SPIRIT_SWORD') drawElementalSword(ctx, p, time);
-        else if (p.projectileType === 'SPIRIT_BLADE_V2') _renderSpiritBladeProjectile(ctx, p, time);
-        else if (p.projectileType === 'ELEMENTAL_STAB') drawElementalSword(ctx, p, time);
+        else if (p.projectileType === 'SPIRIT_BLADE_V2') drawSpiritBlades(ctx, p, time);
         else if (p.projectileType === 'WIND_DRAGON') _drawWindDragon(ctx, p, time);
         else if (p.projectileType === 'SLASH_WAVE') drawSlash(ctx, p, true);
         else if (p.projectileType === 'INK_CYCLONE') _drawInkCyclone(ctx, p, time);
@@ -2851,6 +2848,9 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
             ctx.beginPath(); ctx.arc(-6, -6, 3, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
         }
+        // SWORDSMAN SKILLS
+        else if (p.projectileType === 'SPIRIT_BLADE_V2') drawSpiritBlades(ctx, p, time); // NEW S2
+
         // DEVIL BOY SKILLS
         else if (p.projectileType === 'TRIDENT_RAIN') drawTridentProjectile(ctx, p);
         else if (p.projectileType === 'SHRIEK_WAVE') drawShriekWave(ctx, p);

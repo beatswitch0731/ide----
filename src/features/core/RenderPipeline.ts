@@ -23,6 +23,7 @@ import { renderLevelAltar, renderBossAltar } from '@/src/features/props/AltarRen
 import { drawEastSea } from '@/src/features/environment/WaterRenderer';
 import { drawGridBackground } from '@/src/features/debug/GridRenderer';
 import { renderHeavenlySword, renderSpiritBlades, renderInkLandscape } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
+import { renderSmokeSprite } from '@/src/features/projectiles/ProjectilesRenderer';
 
 // Local Type Definitions
 export type Player = Entity;
@@ -373,7 +374,19 @@ export class RenderPipeline {
             (p.particleType !== 'SCORCH' && p.particleType !== 'CRATER') &&
             p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY
         );
-        RenderSystem.batchRenderParticles(ctx, visibleParticles, time);
+
+        // [V5] Split for Texture Rendering
+        const smokeParticles = visibleParticles.filter(p => p.particleType === 'SMOKE_SPRITE');
+        const standardParticles = visibleParticles.filter(p => p.particleType !== 'SMOKE_SPRITE');
+
+        RenderSystem.batchRenderParticles(ctx, standardParticles, time);
+
+        // Render Smoke Sprites (Texture)
+        smokeParticles.forEach(p => {
+            if (assets.smoke1) {
+                renderSmokeSprite(ctx, p, assets.smoke1);
+            }
+        });
 
         if (weatherParticles.length > 0) {
             ctx.fillStyle = stats.weather === WeatherType.NEON_NIGHT ? 'rgba(56, 189, 248, 0.6)' : 'rgba(255, 255, 255, 0.4)';

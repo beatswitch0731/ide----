@@ -1617,7 +1617,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     triggerShake,
                     lastShotTime: lastShotTimeRef.current,
                     setLastShotTime: (t) => lastShotTimeRef.current = t,
-                    zoom: CAMERA_ZOOM
+                    zoom: CAMERA_ZOOM,
+                    noCooldown: noCooldownRef.current // [FIX] Add No CD support
                 }, 16.67 * timeScale);
 
                 // [NEW] Bullet Deflection Check (Buzzsaw)

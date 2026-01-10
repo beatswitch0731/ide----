@@ -7,6 +7,7 @@ export interface GameAssets {
     greenBush: HTMLImageElement;
     cherry1: HTMLImageElement;
     cherry2: HTMLImageElement;
+    smoke1: HTMLImageElement;
     loaded: boolean;
 }
 
@@ -28,6 +29,7 @@ export const useAssetLoader = (): GameAssets => {
         const greenBush = new Image();
         const cherry1 = new Image();
         const cherry2 = new Image();
+        const smoke1 = new Image();
 
         // Asset paths
         tree1.src = '/assets/mapplants/Tree1a.png';
@@ -36,9 +38,10 @@ export const useAssetLoader = (): GameAssets => {
         greenBush.src = `/assets/mapplants/树丛_processed.png?v=${Date.now()}`;
         cherry1.src = `/assets/mapplants/CherryBlossom1_processed.png?v=${Date.now()}`;
         cherry2.src = '/assets/mapplants/可用资产库/CherryBlossom2.png';
+        smoke1.src = '/assets/vfx/particles_smoke.png';
 
         let loadCount = 0;
-        const total = 6;
+        const total = 7;
 
         const checkLoad = () => {
             loadCount++;
@@ -51,6 +54,7 @@ export const useAssetLoader = (): GameAssets => {
                     greenBush,
                     cherry1,
                     cherry2,
+                    smoke1,
                     loaded: true
                 });
             }
@@ -70,6 +74,8 @@ export const useAssetLoader = (): GameAssets => {
         cherry1.onerror = (e) => { console.error('Failed to load CherryBlossom1.png', e); checkLoad(); };
         cherry2.onload = checkLoad;
         cherry2.onerror = (e) => { console.error('Failed to load CherryBlossom2.png', e); checkLoad(); };
+        smoke1.onload = checkLoad;
+        smoke1.onerror = (e) => { console.error('Failed to load particles_smoke.png', e); checkLoad(); };
 
     }, []);
 

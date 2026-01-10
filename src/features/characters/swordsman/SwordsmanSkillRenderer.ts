@@ -246,7 +246,8 @@ import { inputManager } from '@/src/features/input/InputManager';
 // ============================================================
 // SHARED: Spirit Blade Sprite (Heavy Relic - "Dragon Slayer")
 // ============================================================
-const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: string, glowColor: string, scale: number = 1.0) => {
+// Helper: Draw the new detailed sprite (Shared by projectile and item renderer)
+export const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: string, glow: string, scale: number = 1.0) => {
     ctx.save();
     ctx.scale(scale, scale);
     // Reference Palettes
@@ -381,47 +382,214 @@ const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: string, glo
 const drawChineseBorder = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
     ctx.save();
 
-    // Jade Glow (Green instead of Black Shadow) -> Fits Grass Map
-    ctx.shadowColor = 'rgba(20, 83, 45, 0.6)'; // Dark Green Glow
-    ctx.shadowBlur = 15;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 4;
+    // Configuration
+    const frameWidth = 14;
+    const gap = 2;
+    const outerX = x - gap - frameWidth;
+    const outerY = y - gap - frameWidth;
+    const outerW = w + (gap + frameWidth) * 2;
+    const outerH = h + (gap + frameWidth) * 2;
 
-    // 1. Wood Frame (Main)
-    ctx.strokeStyle = '#3f2c22'; // Dark Wood
-    ctx.lineWidth = 6;
-    ctx.strokeRect(x, y, w, h);
+    const innerX = x - gap;
+    const innerY = y - gap;
+    const innerW = w + gap * 2;
+    const innerH = h + gap * 2;
 
-    // 2. Jade Inner Inlay (Accent)
-    ctx.shadowColor = 'transparent'; // No shadow for inner lines
-    ctx.strokeStyle = '#10b981'; // Emerald/Jade
+    // --- 1. JADE INLAY (Glowing Inner Line) ---
+    ctx.shadowColor = '#10b981';
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = '#34d399';
     ctx.lineWidth = 2;
-    ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+    ctx.strokeRect(innerX, innerY, innerW, innerH);
+    ctx.shadowBlur = 0;
 
-    // 3. Bamboo Corner Accents
-    ctx.strokeStyle = '#065f46'; // Dark Green
-    ctx.lineWidth = 3;
-    const s = 25;
+    // --- 2. PHOTO-REALISTIC BAMBOO FRAME ---
 
-    // Simple Bamboo Joints L-Shape
-    const drawCorner = (cx: number, cy: number, rot: number) => {
+    // Palette from Reference Image
+    const cHigh = '#d9e6a8'; // Highlight (Dry Yellow/Green)
+    const cBase = '#658245'; // Base (Mossy Green)
+    const cShadow = '#2d3a1e'; // Shadow (Dark Olive)
+    const cJoint = '#b8a880'; // Joint (Tan/Beige)
+
+    const segmentLength = 40;
+
+    // Texture Helper: Add Noise/Fiber
+    const addBambooTexture = (tx: number, ty: number, tw: number, th: number, isVertical: boolean) => {
+        // Simple fibrous noise
         ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rot);
         ctx.beginPath();
-        // L
-        ctx.moveTo(0, s); ctx.lineTo(0, 0); ctx.lineTo(s, 0);
-        // Joint Detail
-        ctx.moveTo(0, s / 2); ctx.lineTo(-4, s / 2);
-        ctx.moveTo(s / 2, 0); ctx.lineTo(s / 2, -4);
+        const count = 5;
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i < count; i++) {
+            const offset = Math.random() * (isVertical ? tw : th);
+            // Darker Streaks (Fibers)
+            ctx.strokeStyle = 'rgba(20, 40, 10, 0.15)';
+            if (isVertical) {
+                ctx.moveTo(tx + offset, ty); ctx.lineTo(tx + offset, ty + th);
+            } else {
+                ctx.moveTo(tx, ty + offset); ctx.lineTo(tx + tw, ty + offset);
+            }
+        }
         ctx.stroke();
+
+        // Blemishes (Spots)
+        if (Math.random() > 0.6) {
+            const bx = tx + Math.random() * tw;
+            const by = ty + Math.random() * th;
+            ctx.fillStyle = 'rgba(45, 58, 30, 0.4)';
+            ctx.beginPath();
+            ctx.arc(bx, by, Math.random() * 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
     }
 
-    drawCorner(x, y, 0);
-    drawCorner(x + w, y, Math.PI / 2);
-    drawCorner(x + w, y + h, Math.PI);
-    drawCorner(x, y + h, -Math.PI / 2);
+    // Helper: Draw Segment
+    const drawBambooSegment = (x: number, y: number, w: number, h: number, isVertical: boolean) => {
+        const grad = isVertical
+            ? ctx.createLinearGradient(x, y, x + w, y)
+            : ctx.createLinearGradient(x, y, x, y + h);
+
+        // Cylindrical Shading: Dark -> Base -> Highlight -> Base -> Dark
+        grad.addColorStop(0, cShadow);
+        grad.addColorStop(0.15, cBase);
+        grad.addColorStop(0.4, cHigh); // Highlight slightly off-center
+        grad.addColorStop(0.7, cBase);
+        grad.addColorStop(1, cShadow);
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, w, h);
+
+        // Add Texture
+        addBambooTexture(x, y, w, h, isVertical);
+    };
+
+    // Helper: Draw Realistic Node (Double Ring: Ridge + Scar)
+    const drawBambooNode = (x: number, y: number, w: number, h: number, isVertical: boolean) => {
+        ctx.save();
+
+        // 1. Sheath Scar (Lower/Outer Ring) - Tan Color
+        ctx.fillStyle = cJoint;
+        const scarThick = 2;
+
+        if (isVertical) {
+            ctx.fillRect(x - 1, y, w + 2, scarThick);
+        } else {
+            ctx.fillRect(x, y - 1, scarThick, h + 2);
+        }
+
+        // 2. Supranodal Ridge (Upper/Inner Ring) - Slightly raised, same color as bamboo but brighter
+        const ridgeGrad = isVertical
+            ? ctx.createLinearGradient(x, y, x + w, y)
+            : ctx.createLinearGradient(x, y, x, y + h);
+
+        ridgeGrad.addColorStop(0, cBase);
+        ridgeGrad.addColorStop(0.5, cHigh);
+        ridgeGrad.addColorStop(1, cBase);
+
+        ctx.fillStyle = ridgeGrad;
+
+        if (isVertical) {
+            // Draw slightly above scar
+            ctx.fillRect(x - 2, y - 2, w + 4, 2);
+            // Highlight top edge of ridge
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.fillRect(x - 2, y - 2, w + 4, 1);
+        } else {
+            ctx.fillRect(x - 2, y - 1, 2, h + 2); // Left of scar
+            // Highlight
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.fillRect(x - 2, y - 1, 1, h + 2);
+        }
+
+        ctx.restore();
+    };
+
+    // Draw Top Bar
+    for (let bx = outerX; bx < outerX + outerW; bx += segmentLength) {
+        const segW = Math.min(segmentLength, outerX + outerW - bx);
+        drawBambooSegment(bx, outerY, segW, frameWidth, false);
+        if (bx + segW < outerX + outerW) drawBambooNode(bx + segW - 2, outerY, 4, frameWidth, false);
+    }
+
+    // Draw Bottom Bar
+    const botY = outerY + outerH - frameWidth;
+    for (let bx = outerX; bx < outerX + outerW; bx += segmentLength) {
+        const segW = Math.min(segmentLength, outerX + outerW - bx);
+        drawBambooSegment(bx, botY, segW, frameWidth, false);
+        if (bx + segW < outerX + outerW) drawBambooNode(bx + segW - 2, botY, 4, frameWidth, false);
+    }
+
+    // Draw Left Bar
+    for (let by = outerY; by < outerY + outerH; by += segmentLength) {
+        const segH = Math.min(segmentLength, outerY + outerH - by);
+        drawBambooSegment(outerX, by, frameWidth, segH, true);
+        if (by + segH < outerY + outerH) drawBambooNode(outerX, by + segH - 2, frameWidth, 4, true);
+    }
+
+    // Draw Right Bar
+    const rightX = outerX + outerW - frameWidth;
+    for (let by = outerY; by < outerY + outerH; by += segmentLength) {
+        const segH = Math.min(segmentLength, outerY + outerH - by);
+        drawBambooSegment(rightX, by, frameWidth, segH, true);
+        if (by + segH < outerY + outerH) drawBambooNode(rightX, by + segH - 2, frameWidth, 4, true);
+    }
+
+    // Mask Corners (Miter) - Simple overlay for clean look
+    // Or render corners on top
+
+    // --- 3. CORNER DECOR (Gold/Jade Accents) ---
+    const draw3DCorner = (cx: number, cy: number, rot: number) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+
+        // Position: On the corner of the frame
+        ctx.translate(-frameWidth / 2, -frameWidth / 2);
+
+        // Gold Plate Gradient
+        const goldGrad = ctx.createLinearGradient(-10, -10, 10, 10);
+        goldGrad.addColorStop(0, '#fcd34d');
+        goldGrad.addColorStop(0.5, '#b45309');
+        goldGrad.addColorStop(1, '#78350f');
+
+        // Draw L-Bracket shape
+        ctx.fillStyle = goldGrad;
+        ctx.beginPath();
+        const size = 35;
+        const thick = 6;
+        ctx.moveTo(0, size);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(size, 0);
+        ctx.lineTo(size, thick);
+        ctx.lineTo(thick, thick);
+        ctx.lineTo(thick, size);
+        ctx.closePath();
+
+        ctx.shadowColor = '#000';
+        ctx.shadowBlur = 5;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Jade Stud
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(thick / 2 + 2, thick / 2 + 2, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Leaf Accent (New for Bamboo)
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.ellipse(size - 5, thick / 2, 6, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    draw3DCorner(outerX, outerY, 0); // TL
+    draw3DCorner(outerX + outerW, outerY, Math.PI / 2); // TR
+    draw3DCorner(outerX + outerW, outerY + outerH, Math.PI); // BR
+    draw3DCorner(outerX, outerY + outerH, -Math.PI / 2); // BL
 
     ctx.restore();
 };
@@ -660,29 +828,32 @@ export const renderSpiritBladeProjectile = (
     time: number
 ): void => {
     // CRITICAL: Skip rendering if projectile is marked for deletion
-    // This prevents double-rendering when bladeAmmo was already refunded
     if ((p as any).duration <= 0) return;
 
     ctx.save();
-
     // Apply alpha if set (for fade out on recall)
     if (typeof (p as any).params?.alpha !== 'undefined') {
         ctx.globalAlpha = (p as any).params.alpha;
     }
 
-    const z = (p as any).params?.z || 0;
+    // 1. Move to position
     ctx.translate(p.pos.x, p.pos.y);
+
     const isStuck = p.bladeState === 'STUCK';
     const isReturning = p.bladeState === 'RETURNING';
     const isFlying = p.bladeState === 'FLYING';
-    // --- 1. SHADOW ---
+    const z = (p as any).params?.z || 0;
+
+    // --- 2. GROUND SHADOW ---
     if (z > 5 || isStuck) {
         ctx.save();
         ctx.scale(1, 0.4);
-        const shadowSize = isStuck ? 30 : 15 * (1 - Math.min(1.0, z / 400));
+        // [FIX] Reduced stuck shadow size (30 -> 12) and opacity (0.6 -> 0.2)
+        // to prevent the "large circle blocking sword" artifact.
+        const shadowSize = isStuck ? 12 : 15 * (1 - Math.min(1.0, z / 400));
+        const shadowOpacity = isStuck ? 0.2 : 0.6;
         const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, shadowSize);
-        grad.addColorStop(0, 'rgba(0,0,0,0.8)');
-        grad.addColorStop(0.5, 'rgba(0,0,0,0.4)');
+        grad.addColorStop(0, 'rgba(0,0,0,' + shadowOpacity + ')');
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -690,36 +861,79 @@ export const renderSpiritBladeProjectile = (
         ctx.fill();
         ctx.restore();
     }
-    // --- 2. IMPACT FISSURES ---
+
+
+    // --- 3. APPLY Z-HEIGHT (For Trail & Sprite) ---
+    // Move "up" to 2.5D air space for both trail and sword
+    ctx.translate(0, -z);
+
+
+    // --- 5. SWORD SPRITE (Rotated/Pitched) ---
+    // Now rotate specifically for the sword graphic
+    // NOTE: Z translation already applied above
+
+
+    // --- 2. IMPACT FISSURES (Enhanced) ---
     if (isStuck) {
         ctx.save();
-        ctx.scale(1, 0.5);
+        ctx.scale(1, 0.5); // Perspective squash
         const seed = p.id.charCodeAt(p.id.length - 1);
+
+        // 2. Jagged Cracks (Main)
         ctx.shadowColor = '#4ade80';
-        ctx.shadowBlur = 10;
-        ctx.strokeStyle = '#bef264';
-        ctx.lineWidth = 2;
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = '#bef264'; // Light Lime
+        ctx.lineWidth = 2.5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+
         ctx.beginPath();
-        for (let i = 0; i < 5; i++) {
-            const baseAngle = (Math.PI * 2 / 5) * i + (seed * 0.1);
+        const numCracks = 6;
+        for (let i = 0; i < numCracks; i++) {
+            // Irregular angles
+            const baseAngle = (Math.PI * 2 / numCracks) * i + (seed * 0.1) + ((seed + i) % 5) * 0.2;
             let cx = 0, cy = 0;
             ctx.moveTo(cx, cy);
-            const segments = 3;
-            const lenPerSeg = 15 + (seed % 10);
+
+            const segments = 4;
+            const totalLen = 35 + (seed * (i + 1) % 20); // varied length
+            const segLen = totalLen / segments;
+
             for (let j = 0; j < segments; j++) {
-                const angleVar = (Math.sin(i * 10 + j * 20 + seed) - 0.5) * 1.0;
-                const r = lenPerSeg;
-                cx += Math.cos(baseAngle + angleVar) * r;
-                cy += Math.sin(baseAngle + angleVar) * r;
+                // Zig-zag jitter
+                const jitter = (Math.sin(i * 13 + j * 7 + seed) - 0.5) * 0.8;
+                const angle = baseAngle + jitter;
+                cx += Math.cos(angle) * segLen;
+                cy += Math.sin(angle) * segLen;
                 ctx.lineTo(cx, cy);
             }
         }
         ctx.stroke();
-        ctx.strokeStyle = '#22c55e';
+
+        // 3. Secondary Thin Cracks (Detail)
+        ctx.beginPath();
+        ctx.strokeStyle = '#22c55e'; // Darker Green
         ctx.lineWidth = 1;
+        ctx.shadowBlur = 0;
+        for (let i = 0; i < numCracks; i++) {
+            if (i % 2 === 0) continue; // Skip some
+            const baseAngle = (Math.PI * 2 / numCracks) * i + (seed * 0.1) + 0.3;
+            let cx = 0, cy = 0;
+            ctx.moveTo(cx, cy);
+            const segments = 2;
+            const segLen = 15;
+            for (let j = 0; j < segments; j++) {
+                const angle = baseAngle + (Math.cos(i * 5 + j) * 0.5);
+                cx += Math.cos(angle) * segLen;
+                cy += Math.sin(angle) * segLen;
+                ctx.lineTo(cx, cy);
+            }
+        }
         ctx.stroke();
+
+        // 4. Floating Debris (Removed "Green Balls")
+        // Clean impact, only fissures and smoke.
+
         ctx.restore();
     }
     // --- 3. SWORD TRANSFORM ---
@@ -735,52 +949,35 @@ export const renderSpiritBladeProjectile = (
         ctx.clip();
         ctx.translate(-20, 0);
     } else {
-        // Apply rotation + pitch (Tilt up/down based on trajectory)
-        // In 2.5D, we can simulate pitch by adjusting rotation if the texture supports it
+        // Normal Flight Rotation
         const pitch = (p as any).params?.pitch || 0;
         ctx.rotate((p.rotation || 0) - pitch);
     }
-    // --- 4. FLIGHT / RETURN FX ---
-    // --- 4. FLIGHT / RETURN FX (Motion Blur / Trails) ---
-    if (isFlying || isReturning) {
-        // Dramatic Motion Trail for speed sensation
-        const tailLen = isReturning ? 140 : 200; // Longer trail on throw
 
-        const grad = ctx.createLinearGradient(80, 0, -tailLen, 0);
-        grad.addColorStop(0, 'rgba(200, 255, 255, 0.5)');
-        grad.addColorStop(0.2, 'rgba(100, 240, 255, 0.2)');
-        grad.addColorStop(1, 'rgba(34, 211, 238, 0)'); // Fade out
-
-        ctx.fillStyle = grad;
+    // --- 4. FLIGHT / RETURN FX (Legacy) ---
+    if (isFlying) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
         ctx.beginPath();
-        // Streamlined shape
         ctx.moveTo(80, 0);
-        ctx.lineTo(-20, 25);
-        ctx.lineTo(-tailLen, 0);
-        ctx.lineTo(-20, -25);
-        ctx.closePath();
+        ctx.lineTo(-40, 35);
+        ctx.quadraticCurveTo(-20, 0, -40, -35);
         ctx.fill();
-
-        // Speed Lines (Anime style)
-        ctx.beginPath();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-        ctx.lineWidth = 2;
-        ctx.moveTo(40, 12);
-        ctx.lineTo(-tailLen * 0.7, 12);
-        ctx.moveTo(40, -12);
-        ctx.lineTo(-tailLen * 0.7, -12);
-        ctx.stroke();
     }
-    // Trail removed for cleaner look as per feedback
-    // --- 5. DRAW SPRITE ---
-    let color = '#cbd5e1';
-    let glow = '#22d3ee';
     if (isReturning) {
-        glow = '#eab308';
-    } else if (isStuck) {
-        glow = 'rgba(0,0,0,0)';
+        if (!isStuck) ctx.rotate(Math.PI);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.3)';
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 10;
+        ctx.fillRect(20, -12, 120, 24);
+        ctx.shadowBlur = 0;
     }
+
+    let color = '#cbd5e1';
+    let glow = '#bef264'; // Default to Lime/Green (was Cyan #22d3ee)
+    if (isReturning) glow = '#eab308'; // Gold when returning
+
     drawSpiritBladeSprite(ctx, color, glow, 1.2);
+
     ctx.restore();
 };
 
@@ -788,59 +985,8 @@ export const renderSpiritBladeProjectile = (
 export const drawSpiritBlades = renderSpiritBlades;
 
 // drawElementalSword - Legacy renderer for old SPIRIT_SWORD projectiles (single-projectile signature)
-export const drawElementalSword = (
-    ctx: CanvasRenderingContext2D,
-    p: Entity,
-    time: number
-): void => {
-    ctx.save();
-    ctx.translate(p.pos.x, p.pos.y);
+// [REFACTORED] drawElementalSword - Premium 2.5D Sword Render with Spirit Trail
 
-    // Rotate blade towards velocity or use stored rotation
-    const rotation = p.rotation || (p.velocity ? Math.atan2(p.velocity.y, p.velocity.x) + Math.PI / 2 : 0);
-    ctx.rotate(rotation);
-
-    // Elemental color based on element type
-    let color = '#22d3ee'; // Default cyan
-    let glowColor = '#22d3ee';
-    if ((p as any).element === 'FIRE') { color = '#ef4444'; glowColor = '#f97316'; }
-    else if ((p as any).element === 'WATER') { color = '#3b82f6'; glowColor = '#60a5fa'; }
-    else if ((p as any).element === 'EARTH') { color = '#d97706'; glowColor = '#fbbf24'; }
-    else if ((p as any).element === 'METAL') { color = '#e2e8f0'; glowColor = '#f8fafc'; }
-    else if ((p as any).element === 'WOOD') { color = '#22c55e'; glowColor = '#4ade80'; }
-
-    // Glow
-    ctx.shadowBlur = 12;
-    ctx.shadowColor = glowColor;
-
-    // Blade Body
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(0, -30);
-    ctx.lineTo(6, -5);
-    ctx.lineTo(3, 25);
-    ctx.lineTo(-3, 25);
-    ctx.lineTo(-6, -5);
-    ctx.closePath();
-    ctx.fill();
-
-    // Blade Edge Highlight
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(0, -28);
-    ctx.lineTo(2, -5);
-    ctx.lineTo(1, 20);
-    ctx.lineTo(-1, 20);
-    ctx.lineTo(-2, -5);
-    ctx.closePath();
-    ctx.fill();
-
-    // Guard
-    ctx.fillStyle = glowColor;
-    ctx.fillRect(-8, 22, 16, 4);
-
-    ctx.restore();
-};
 
 
 // ============================================================
@@ -1659,6 +1805,7 @@ export const renderHeavenExecution = (ctx: CanvasRenderingContext2D, p: Entity, 
     // --- Phase 2: The Descent (Sword Drop) ---
     if (progress > PHASE_DROP_START && progress < PHASE_DROP_END + 0.1) {
         // Drop Y Calculation
+        const dropP = Math.max(0, Math.min(1, (progress - PHASE_DROP_START) / (PHASE_DROP_END - PHASE_DROP_START)));
         const h = 1000;
         const y = -h * (1 - Math.pow(dropP, 4));
 
@@ -1805,169 +1952,287 @@ export const renderInkLandscape = (
     const cx = s4.domainPos ? s4.domainPos.x : p.pos.x;
     const cy = s4.domainPos ? s4.domainPos.y : p.pos.y;
 
-    // Diffusion Progress (Linked to Logic's 2.0s Unfurl)
-    // s4.domainRadius goes 0->400 in 2s.
-    // Normalized Progress 0->1
-    const pNorm = Math.min(1.0, (s4.domainRadius || 0) / 400);
+    // Unfurling Progress (Linked to Logic's 2.0s Unfurl + Active)
+    let openProgress = 0;
+    if (s4.state === 'CASTING') {
+        openProgress = 0;
+    } else if (s4.state === 'UNFURLING') {
+        openProgress = (s4.domainRadius || 0) / 400; // 0 -> 1 based on logic radius
+        // Logic radius caps at 400, but we use this 0-1 for visual width
+    } else {
+        openProgress = 1.0;
+    }
 
-    // Easing: Quintic Out for "Explosive" start then slow spread?
-    // User wants "Dynamic extenstion".
-    // 0 -> 0.2 (Drop Phase)
-    // 0.2 -> 1.0 (Spread Phase)
+    // Smooth Easing
+    const ease = (t: number) => 1 - Math.pow(1 - t, 3); // Cubic out
+    const visualsP = ease(openProgress);
 
     ctx.save();
     ctx.translate(cx, cy);
 
-    const maxSpread = 1500; // Screen coverage
-    const currentSpread = pNorm * maxSpread;
+    // --- CONFIG ---
+    // Make it LARGE. 
+    // User requested 1.5x Scale:
+    // Old SCROLL_W = 2200 -> New = 3300
+    // Old SCROLL_H = 1000 -> New = 1500
+    const SCROLL_H = 1500;
+    const SCROLL_W = 3300;
 
-    // 1. INK DROP PHASE (Start)
-    if (pNorm < 0.15) {
-        // Draw the initial drop
-        const dropSize = 20 + pNorm * 400; // 20 -> 80
-        ctx.fillStyle = '#020617';
+    // Calculate current visible width (Horizontal Unfurl)
+    const currentW = visualsP * SCROLL_W;
+    const halfH = SCROLL_H / 2;
 
-        ctx.beginPath();
-        ctx.arc(0, 0, dropSize, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Splatter particles
-        // Deterministic random
-        const seed = Math.floor(time / 100); // jitter?
-        for (let i = 0; i < 8; i++) {
-            const ang = i * (Math.PI / 4) + pNorm * 10;
-            const dist = dropSize * (1.2 + Math.sin(i * 13) * 0.5);
-            const r = dropSize * 0.2;
-            ctx.beginPath();
-            ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist, r, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    }
-
-    // 2. DIFFUSION PHASE (Main)
-    // Clip the texture
+    // --- 1. CLIP (SCROLL OPENING MASK) ---
     ctx.save();
     ctx.beginPath();
-
-    // Fractal Shape for Ink Edge
-    // When animation is nearly complete (pNorm >= 0.95), use full rectangle to show complete texture
-    if (pNorm >= 0.95) {
-        // Full rectangle mask - show complete texture
-        ctx.rect(-1500, -1500, 3000, 3000);
-    } else if (pNorm > 0.05) {
-        const points = 60;
-        const radius = currentSpread;
-        // Animating noise: "time"
-        const noiseOffset = time * 0.002;
-
-        for (let i = 0; i <= points; i++) {
-            const theta = (i / points) * Math.PI * 2;
-
-            // FBM Noise approximation
-            // 3 Layers of sin waves
-            const n1 = Math.sin(theta * 6 + noiseOffset) * 0.1;
-            const n2 = Math.sin(theta * 13 - noiseOffset * 2) * 0.05;
-            const n3 = Math.sin(theta * 29 + noiseOffset * 5) * 0.02;
-            const noise = 1 + n1 + n2 + n3;
-
-            const r = radius * noise;
-            const px = Math.cos(theta) * r;
-            const py = Math.sin(theta) * r;
-
-            if (i === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-    } else {
-        // Just nothing or tiny circle
-        ctx.rect(0, 0, 0, 0);
-    }
-
+    // Center-out horizontal wipe
+    ctx.rect(-currentW / 2, -halfH, currentW, SCROLL_H);
     ctx.clip();
 
-    // 3. DRAW TEXTURE
-    // Texture should be STATIC relative to screen (or center), revealing it.
-    // User wants "s4 full texture".
+    // --- 2. DRAW TEXTURE (The Landscape) ---
     if (s4ScrollImg.complete && s4ScrollImg.naturalWidth > 0) {
-        // Scale to cover typical screen height 1080 -> 1200
-        const H = 1200;
-        const scale = H / s4ScrollImg.height;
-        const W = s4ScrollImg.width * scale;
-
         ctx.globalAlpha = 1.0;
-        // Draw centered
-        ctx.drawImage(s4ScrollImg, -W / 2, -H / 2, W, H);
-
-        // [BORDER] Chinese Style Elegant Frame
-        drawChineseBorder(ctx, -W / 2, -H / 2, W, H);
-
-        // [EDGE FEATHERING] Alpha Fade
-        // Uses destination-out to erase edges softly
-        ctx.save();
-        ctx.globalCompositeOperation = 'destination-out';
-
-        const featherSize = 150; // Fade width (px)
-
-        // Top
-        const gTop = ctx.createLinearGradient(0, -H / 2, 0, -H / 2 + featherSize);
-        gTop.addColorStop(0, 'rgba(0,0,0,1)');
-        gTop.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gTop;
-        ctx.fillRect(-W / 2, -H / 2, W, featherSize);
-
-        // Bottom
-        const gBot = ctx.createLinearGradient(0, H / 2, 0, H / 2 - featherSize);
-        gBot.addColorStop(0, 'rgba(0,0,0,1)');
-        gBot.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gBot;
-        ctx.fillRect(-W / 2, H / 2 - featherSize, W, featherSize);
-
-        // Left
-        const gLeft = ctx.createLinearGradient(-W / 2, 0, -W / 2 + featherSize, 0);
-        gLeft.addColorStop(0, 'rgba(0,0,0,1)');
-        gLeft.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gLeft;
-        ctx.fillRect(-W / 2, -H / 2, featherSize, H);
-
-        // Right
-        const gRight = ctx.createLinearGradient(W / 2, 0, W / 2 - featherSize, 0);
-        gRight.addColorStop(0, 'rgba(0,0,0,1)');
-        gRight.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gRight;
-        ctx.fillRect(W / 2 - featherSize, -H / 2, featherSize, H);
-
-        ctx.restore();
+        // Draw the FULL image into the clipped area (Centered)
+        ctx.drawImage(s4ScrollImg, -SCROLL_W / 2, -halfH, SCROLL_W, SCROLL_H);
 
     } else {
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(-1000, -1000, 2000, 2000);
+        // Fallback
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-SCROLL_W / 2, -halfH, SCROLL_W, SCROLL_H);
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.moveTo(-SCROLL_W / 2, 200); ctx.lineTo(0, 50); ctx.lineTo(SCROLL_W / 2, 200); ctx.fill();
     }
-
     ctx.restore(); // End Clip
 
-    // 4. WET EDGE (The "Sheng" Effect)
-    // Re-draw the outline with a blurred stroke
-    if (pNorm > 0.05 && pNorm < 0.95) {
-        const radius = currentSpread;
-        const noiseOffset = time * 0.002;
-        ctx.beginPath();
-        const points = 60;
-        for (let i = 0; i <= points; i++) {
-            const theta = (i / points) * Math.PI * 2;
-            const n1 = Math.sin(theta * 6 + noiseOffset) * 0.1;
-            const n2 = Math.sin(theta * 13 - noiseOffset * 2) * 0.05;
-            const n3 = Math.sin(theta * 29 + noiseOffset * 5) * 0.02;
-            const noise = 1 + n1 + n2 + n3;
-            const r = radius * noise;
-            ctx.lineTo(Math.cos(theta) * r, Math.sin(theta) * r);
-        }
-        ctx.closePath();
+    // --- 3. SCROLL ROLLERS (Photo-Realistic Bamboo) ---
+    // Draw two vertical bars at the edges of the reveal
+    if (visualsP > 0.01) {
+        // [User FeedBack] Thinner/Finer: 32 -> 22
+        const rollerW = 22;
+        const leftX = -currentW / 2;
+        const rightX = currentW / 2;
 
-        ctx.lineWidth = 15 * (1.0 - pNorm) + 2; // Thinner as it expands
-        ctx.strokeStyle = 'rgba(2, 6, 23, 0.8)'; // Dark Ink
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = '#000';
-        ctx.stroke();
+        // Bamboo Palette
+        const cShadow = '#1e2812';
+        const cMid = '#587036';
+        const cHigh = '#aab976';
+        const cSpot = '#2f3822';
+
+        // Deterministic Noise Helper
+        const getNoise = (index: number, seedOffset: number) => {
+            const x = Math.sin(index * 12.9898 + seedOffset * 78.233) * 43758.5453;
+            return x - Math.floor(x);
+        };
+
+        const drawBambooRoller = (x: number, sideSeed: number) => {
+            const topY = -halfH - 40;
+            const botY = halfH + 40;
+            const h = botY - topY;
+
+            // 1. Organic Cylindrical Gradient
+            const grad = ctx.createLinearGradient(x - rollerW / 2, 0, x + rollerW / 2, 0);
+            grad.addColorStop(0, cShadow);
+            grad.addColorStop(0.2, cMid);
+            grad.addColorStop(0.45, cHigh);
+            grad.addColorStop(0.8, cMid);
+            grad.addColorStop(1, cShadow);
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(x - rollerW / 2, topY, rollerW, h);
+
+            // 2. Realistic Texture (Noise & Fibers)
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x - rollerW / 2, topY, rollerW, h);
+            ctx.clip();
+
+            // A. Vertical Fibers 
+            ctx.globalAlpha = 0.15;
+            ctx.strokeStyle = '#0f1406';
+            const fiberCount = 12;
+            for (let i = 0; i < fiberCount; i++) {
+                // Stable random based on sideSeed + i
+                const rNormal = getNoise(i, sideSeed);
+                const fx = x - rollerW / 2 + rNormal * rollerW;
+
+                ctx.beginPath();
+                ctx.moveTo(fx, topY);
+                ctx.lineTo(fx, botY);
+                ctx.lineWidth = 0.5 + getNoise(i + 100, sideSeed) * 0.5; // Fine lines
+                ctx.stroke();
+            }
+
+            // B. Organic Spots
+            ctx.globalAlpha = 0.3;
+            ctx.fillStyle = cSpot;
+            const spotCount = 6;
+            for (let i = 0; i < spotCount; i++) {
+                const rY = getNoise(i, sideSeed + 50);
+                const rX = getNoise(i, sideSeed + 20);
+                const rSize = getNoise(i, sideSeed + 10);
+
+                const cy = topY + rY * h;
+                const cx = x - rollerW / 2 + rX * rollerW;
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, 1.5 + rSize * 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // 3. Anatomically Correct Nodes (Double Ring)
+            // Reference P2: Thin scar line (bottom) + Raised ridge (top)
+            const nodeSpacing = 160;
+            // Offset nodes on left vs right roller for natural look? No, usually symmetric for scrolls.
+
+            for (let ny = -halfH + 50; ny < halfH + 40; ny += nodeSpacing) {
+                // A. Sheath Scar (Lower Ring) - Thin, Recessed, Tan/Brown
+                ctx.fillStyle = '#8c7e63'; // Tan scar
+                ctx.fillRect(x - rollerW / 2, ny, rollerW, 2);
+
+                // B. Supranodal Ridge (Upper Ring) - Thicker, Raised, Same Green but Highlighted
+                const ridgeY = ny - 6;
+                const ridgeH = 6;
+
+                // Ridge Gradient (Pop out)
+                const rGrad = ctx.createLinearGradient(x - rollerW / 2, 0, x + rollerW / 2, 0);
+                rGrad.addColorStop(0, '#587036');
+                rGrad.addColorStop(0.4, '#cddd98'); // Brighter highlight than stem
+                rGrad.addColorStop(1, '#587036');
+
+                ctx.fillStyle = rGrad;
+                ctx.fillRect(x - rollerW / 2 - 2, ridgeY, rollerW + 4, ridgeH); // Bulge out slightly (-2/+4)
+
+                // Ridge Top Highlight (Rim light)
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.fillRect(x - rollerW / 2 - 2, ridgeY, rollerW + 4, 1);
+            }
+
+            // 4. End Caps (Cut Bamboo)
+            ctx.fillStyle = '#fceeb5'; // Pith color
+            ctx.beginPath();
+            ctx.ellipse(x, topY, rollerW / 2, rollerW / 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Inner ring layers
+            ctx.strokeStyle = '#a6b579';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        };
+
+        // --- 4. TOP/BOTTOM BORDER (Premium Silk Mounting "Song Jin") ---
+        // Replacing simple black line with textured Brocade + Gold Trim
+        // "Song Brocade" style: Dark Slate/Cyan base with subtle woven pattern
+        const borderH = 26; // Taller for elegance
+
+        const drawSilkBorder = (y: number, isTop: boolean) => {
+            const yStart = isTop ? y : y - borderH;
+
+            // 1. Base Silk Fabric (Deep Slate Cyan)
+            // Simulating rich silk sheen
+            const silkGrad = ctx.createLinearGradient(0, yStart, 0, yStart + borderH);
+            silkGrad.addColorStop(0, '#1e293b'); // Dark Slate
+            silkGrad.addColorStop(0.5, '#334155'); // Lighter sheen in middle
+            silkGrad.addColorStop(1, '#1e293b');
+
+            ctx.fillStyle = silkGrad;
+            ctx.fillRect(leftX, yStart, currentW, borderH);
+
+            // 2. Silk Weave Pattern (Diamond/Diagonal Hatch)
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(leftX, yStart, currentW, borderH);
+            ctx.clip();
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.05)'; // Very subtle texture
+            ctx.lineWidth = 1;
+            const spacing = 6;
+            // Draw diagonals
+            for (let i = leftX - borderH; i < currentW / 2 + borderH; i += spacing) {
+                // Forward slash
+                ctx.beginPath();
+                ctx.moveTo(i, yStart);
+                ctx.lineTo(i + borderH, yStart + borderH);
+                ctx.stroke();
+            }
+            // Backward slash (Cross hatch)
+            for (let i = leftX; i < currentW / 2 + borderH * 2; i += spacing) {
+                ctx.beginPath();
+                ctx.moveTo(i, yStart);
+                ctx.lineTo(i - borderH, yStart + borderH);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 3. Gold Trim (The "Jie Ling" - Divider Line)
+            // A shiny gold line separating the silk from the painting heart
+            const trimH = 3;
+            const trimY = isTop ? yStart + borderH - trimH : yStart;
+
+            const goldGrad = ctx.createLinearGradient(leftX, 0, rightX, 0);
+            goldGrad.addColorStop(0, '#78350f'); // Dark Bronze
+            goldGrad.addColorStop(0.2, '#fbbf24'); // Gold
+            goldGrad.addColorStop(0.5, '#fef3c7'); // Shine
+            goldGrad.addColorStop(0.8, '#fbbf24');
+            goldGrad.addColorStop(1, '#78350f');
+
+            ctx.fillStyle = goldGrad;
+            ctx.fillRect(leftX, trimY, currentW, trimH);
+        };
+
+        // Draw Silk Borders (Inside the Clip)
+        drawSilkBorder(-halfH, true); // Draws from -halfH down (Visible)
+        drawSilkBorder(halfH, false); // Draws from halfH up (Visible)
+
+        // Bamboo Rollers (On Top)
+        drawBambooRoller(leftX, 1.0);
+        drawBambooRoller(rightX, 2.0);
+    }
+
+    // --- 5. FINISHING (Action Phase) ---
+    if (s4.state === 'FINISHING') {
+        const tFinish = s4.finishTimer; // 800->0
+
+        // VACUUM (Ink Blobs)
+        if (tFinish > 200) {
+            const suckP = Math.max(0, (tFinish - 300) / 500);
+            const blobs = 15;
+            ctx.fillStyle = '#0f172a';
+            for (let i = 0; i < blobs; i++) {
+                const angle = (i / blobs) * Math.PI * 2 + time * 0.05;
+                const dist = 50 + suckP * 500;
+                const bx = Math.cos(angle) * dist;
+                const by = Math.sin(angle) * dist;
+                const size = 8 + suckP * 20;
+
+                ctx.beginPath(); ctx.arc(bx, by, size, 0, Math.PI * 2); ctx.fill();
+                // Trail
+                ctx.beginPath(); ctx.moveTo(bx * 1.1, by * 1.1); ctx.lineTo(bx, by);
+                ctx.strokeStyle = `rgba(15, 23, 42, ${suckP})`; ctx.stroke();
+            }
+        }
+
+        // BURST SLASH
+        if (tFinish < 300) {
+            const burstP = 1 - (tFinish / 300);
+            ctx.save();
+            ctx.rotate(burstP * 0.2);
+            ctx.globalAlpha = 1 - burstP;
+
+            // Massive Ink Swipe
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.moveTo(-2000, 0);
+            ctx.quadraticCurveTo(0, -100, 2000, 0);
+            ctx.lineTo(2000, 50);
+            ctx.quadraticCurveTo(0, -50, -2000, 50);
+            ctx.fill();
+
+            // Gold Accent
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(-2000, 0, 4000, 5);
+
+            ctx.restore();
+        }
     }
 
     ctx.restore();

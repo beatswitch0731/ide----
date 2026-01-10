@@ -24,6 +24,7 @@ import * as LootSystem from '@/systems/lootSystem';
 import * as BossSystem from '@/src/features/bosses/core/BossSystem';
 import * as EventSystem from '@/systems/eventSystem'; // Import Event System
 import { getBossForMap } from '@/data/bosses/bossData';
+import { useSandboxControls } from '@/hooks/useSandboxControls';
 import { drawDetailedTree } from '@/src/features/environment/TreeRenderer';
 import { drawTileDetail } from '@/src/features/environment/TileRenderer';
 // [REMOVED] import { updateSpiritSwordsActive } from '@/src/features/characters/swordsman/SwordsmanS2Logic'; // File deleted"
@@ -72,6 +73,9 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
     const [playerAmmo, setPlayerAmmo] = useState<number>(14);
     const [isReloading, setIsReloading] = useState<boolean>(false);
     const [showMiniMap, setShowMiniMap] = useState(false); // [NEW] MiniMap Toggle State
+
+    // [FIX] Sandbox Controls (No CD mode for S2)
+    const { noCooldownRef, noCooldown, setNoCooldown } = useSandboxControls();
 
     // Transition State
     const [transition, setTransition] = useState<{ active: boolean, opacity: number, text: string }>({ active: false, opacity: 0, text: '' });
@@ -712,7 +716,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
 
             spatialHashRef.current.clear(); for (const enemy of enemiesRef.current) { spatialHashRef.current.insert(enemy); }
 
-            const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+            const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef?.current };
             CombatSystem.updateFunnels(combatCtx, now, characterClass);
             CombatSystem.updateElementalSwords(combatCtx, now);
 
@@ -1817,6 +1821,20 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                                 <input type="range" min="0" max="1" step="0.05" value={bgmVolume} onChange={(e) => onSetBgmVolume(parseFloat(e.target.value))} className="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-yellow-400" /></div>
                             <div className="mb-1"><div className="flex justify-between text-[10px] text-gray-400 mb-1"><span className="flex items-center gap-1"><Zap size={10} /> SFX 音量</span><span>{Math.round(sfxVolume * 100)}%</span></div>
                                 <input type="range" min="0" max="1" step="0.05" value={sfxVolume} onChange={(e) => onSetSfxVolume(parseFloat(e.target.value))} className="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-400" /></div>
+
+                            {/* --- SANDBOX TOOLS --- */}
+                            <div className="mt-4 pt-3 border-t border-slate-700">
+                                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1 mb-2">
+                                    <Zap size={10} /> Sandbox
+                                </span>
+                                <button
+                                    onClick={() => setNoCooldown(!noCooldown)}
+                                    className={`w-full flex items-center justify-between px-3 py-2 rounded transition-colors border text-xs ${noCooldown ? 'bg-indigo-500/30 border-indigo-400 text-indigo-200' : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'}`}
+                                >
+                                    <span className="flex items-center gap-2 font-bold"><Zap size={12} /> 无冷却 (No CD)</span>
+                                    <div className={`w-2 h-2 rounded-full ${noCooldown ? 'bg-indigo-400 shadow-[0_0_6px_rgba(129,140,248,0.8)]' : 'bg-slate-600'}`} />
+                                </button>
+                            </div>
 
                             {/* --- LEVEL CONTROL PANEL --- */}
                             <div className="mt-4 pt-3 border-t border-slate-700">

@@ -554,11 +554,70 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
                 p.duration = SPIRIT_BLADE_CONFIG.PIN_DURATION / 16;
                 p.piercing = true;
 
-                // Impact VFX
-                particles.push({
-                    id: Math.random().toString(), type: 'impact',
-                    pos: { x: p.pos.x, y: p.pos.y }, color: '#22d3ee', radius: 20, duration: 15
-                } as any);
+                // Impact VFX - P1 Realism (Texture Smoke + Rock Debris)
+
+                // 1. Texture-Based Smoke (Soft, Large, Rotating)
+                for (let k = 0; k < 3; k++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 0.5 + Math.random() * 2;
+                    // [FIX] Spawn offset from center (Ring) to keep sword visible
+                    const spawnRadius = 25; // Closer to sword (was 45)
+                    particles.push({
+                        id: Math.random().toString(),
+                        type: 'particle',
+                        particleType: 'SMOKE_SPRITE',
+                        pos: {
+                            x: p.pos.x + Math.cos(angle) * spawnRadius,
+                            y: p.pos.y + Math.sin(angle) * spawnRadius
+                        },
+                        velocity: {
+                            x: Math.cos(angle) * speed,
+                            y: Math.sin(angle) * speed
+                        },
+                        radius: 15 + Math.random() * 10, // [TWEAK] Smaller, more delicate
+                        duration: 40 + Math.random() * 20,
+                        rotation: Math.random() * Math.PI * 2,
+                        rotationSpeed: (Math.random() - 0.5) * 0.05,
+                        params: {
+                            scale: 0.8 + Math.random() * 0.5,
+                            alpha: 0.9
+                        }
+                    } as any);
+                }
+
+                // 2. Physical Debris (Jagged Rocks)
+                // [UPGRADE] Realistic Shards based on user reference:
+                // - High upward velocity (Explosion)
+                // - Irregular rotation
+                // - Earthy/Rock colors
+                for (let k = 0; k < 12; k++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    // Explosion force: Upward bias (-y) + outward spread
+                    const force = 3 + Math.random() * 6; // Stronger outward
+                    const lift = 6 + Math.random() * 8;  // Higher vertical kick
+                    const isBigRock = Math.random() < 0.3; // 30% big chunks
+
+                    particles.push({
+                        id: Math.random().toString(),
+                        type: 'particle',             // Correct System Type
+                        particleType: 'DEBRIS',       // Correct Renderer Type
+                        pos: {
+                            x: p.pos.x + (Math.random() - 0.5) * 15, // Wider base
+                            y: p.pos.y - 4 // Start higher
+                        },
+                        velocity: {
+                            x: Math.cos(angle) * force,
+                            y: Math.sin(angle) * force * 0.4 - lift // Explosive Upward
+                        },
+                        // Palette: Dark Grey, Brown Grey, Light Dust
+                        color: Math.random() > 0.6 ? '#57534e' : (Math.random() > 0.5 ? '#78716c' : '#a8a29e'),
+                        radius: isBigRock ? (3 + Math.random() * 2.5) : (1.5 + Math.random() * 1.5), // Mix of Sizes
+                        duration: 50 + Math.random() * 30,
+                        rotation: Math.random() * Math.PI * 2,
+                        rotationSpeed: (Math.random() - 0.5) * (isBigRock ? 0.5 : 1.2), // Smaller spins faster
+                        gravity: 0.5 // Heavy rocks fall back down
+                    } as any);
+                }
             }
             if (struck) { // Also stuck on hit
                 p.bladeState = 'STUCK';
@@ -587,62 +646,84 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
         // --- STATE: RETURNING ---
         else if (p.bladeState === 'RETURNING') {
             // Initializing Return Params
-            if (!p.params.recallStartX) {
+            if (!p.params.recallState) {
+                p.params.recallState = 'PULL'; // States: PULL -> FLY
+                p.params.recallTimer = 0;
                 p.params.recallStartX = p.pos.x;
                 p.params.recallStartY = p.pos.y;
                 p.params.recallTotalDist = Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y) || 1;
-                p.params.spinAngle = p.rotation || 0;
                 // Init Velocity for Physics return
                 p.velocity = { x: 0, y: 0 };
             }
 
-            const dx = player.pos.x - p.pos.x;
-            const dy = player.pos.y - p.pos.y;
-            const dist = Math.hypot(dx, dy);
+            p.params.recallTimer += dt;
 
-            // ACCELERATION PHYSICS based Return
-            // [FIX] Tuned for visibility (User feedback: "Recall too fast")
-            const force = 0.8; // Slower acceleration
-            const maxSpeed = 22; // Cap speed lower (was 35)
-
-            // Add force towards player
-            const fx = (dx / dist) * force;
-            const fy = (dy / dist) * force;
-
-            p.velocity.x += fx * dt * 60; // Scale by dt
-            p.velocity.y += fy * dt * 60;
-
-            // Damping (Drag) to stabilize
-            p.velocity.x *= 0.94; // Less drag to maintain momentum
-            p.velocity.y *= 0.94;
-
-            // Cap Speed
-            const currentSpeed = Math.hypot(p.velocity.x, p.velocity.y);
-            if (currentSpeed > maxSpeed) {
-                p.velocity.x = (p.velocity.x / currentSpeed) * maxSpeed;
-                p.velocity.y = (p.velocity.y / currentSpeed) * maxSpeed;
+            // Phase 1: Pull Out (Lift from ground)
+            const PULL_DURATION = 0.4; // [DEBUG] Increased to 0.4s to be very obvious
+            if (p.params.recallState === 'PULL') {
+                if (p.params.recallTimer < PULL_DURATION) {
+                    // Slight Shake (Increased intensity)
+                    p.pos.x = p.params.recallStartX + (Math.random() - 0.5) * 8;
+                    p.pos.y = p.params.recallStartY + (Math.random() - 0.5) * 8;
+                    // Lift Z linearly
+                    p.params.z = (p.params.recallTimer / PULL_DURATION) * 40;
+                } else {
+                    p.params.recallState = 'FLY';
+                    // Reset position to exact start to avoid drift error
+                    p.pos.x = p.params.recallStartX;
+                    p.pos.y = p.params.recallStartY;
+                }
             }
 
-            // Apply Velocity
-            p.pos.x += p.velocity.x * dt;
-            p.pos.y += p.velocity.y * dt;
+            // Phase 2: Straight Flight
+            else if (p.params.recallState === 'FLY') {
+                const dx = player.pos.x - p.pos.x;
+                const dy = player.pos.y - p.pos.y;
+                const dist = Math.hypot(dx, dy);
 
-            // Z-Axis Parabola (Spatial based on distance to player)
-            const recallProgress = Math.min(1, Math.max(0, 1 - (dist / p.params.recallTotalDist)));
-            p.params.z = 120 * Math.sin(recallProgress * Math.PI);
+                // Constant Speed (User request: "Speed not so fast", linear)
+                // [DEBUG] Slowed down to 15 * 60 = 900 px/s
+                const SPEED = 15 * 60 * dt;
 
-            // Dynamic Spin
-            p.params.spinAngle = (p.params.spinAngle || 0) + 0.5 * dt * 60;
-            p.rotation = p.params.spinAngle;
+                if (dist < SPEED) {
+                    // Arrived
+                    p.pos.x = player.pos.x;
+                    p.pos.y = player.pos.y;
+                } else {
+                    const vx = (dx / dist) * SPEED;
+                    const vy = (dy / dist) * SPEED;
+                    p.pos.x += vx;
+                    p.pos.y += vy;
+                }
 
-            // Calculate Alpha
-            const fadeDistStart = 80; // Fade later
-            const fadeDistEnd = 20;
+                // Align rotation to movement (Point at player)
+                // Note: Sprite is Tip=-Y. So if we want Tip pointing at player, we rotate?
+                // Actually usually "Returning" implies Hilt-First or Tip-First?
+                // User said "straight line fly back". Usually Hilt First if magnetically pulled?
+                // Or Tip First if "attacking" player?
+                // Let's assume Tip points TO player (Aerodynamic).
+                // velocity angle = atan2(dy, dx).
+                // sprite -Y = Tip.
+                // So rotation = angle + PI/2.
+                const moveAngle = Math.atan2(dy, dx);
+                p.rotation = moveAngle + Math.PI / 2;
+
+                // Z-height: Keep slightly elevated (waist height)
+                // Smooth interp from PULL height (40) to Player Waist (60)
+                // or just keep flat.
+                p.params.z = 40;
+            }
+
+            // Calculate Alpha (Fade near player)
+            const distToPlayer = Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y);
+            const fadeDistStart = 50;
+            const fadeDistEnd = 10;
             let alpha = 1.0;
-            if (dist < fadeDistStart) {
-                alpha = Math.max(0, (dist - fadeDistEnd) / (fadeDistStart - fadeDistEnd));
+            if (distToPlayer < fadeDistStart) {
+                alpha = Math.max(0, (distToPlayer - fadeDistEnd) / (fadeDistStart - fadeDistEnd));
             }
             p.params.alpha = alpha;
+
 
             // Damage Logic (Pass through)
             for (const e of enemies) {
@@ -664,8 +745,8 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
 
             // Catch Condition
             // DEFENSIVE: Explicitly check state to prevent FLYING swords from triggering this
-            if (p.bladeState === 'RETURNING' && (alpha <= 0.05 || dist < 40)) {
-                console.log('[S2 DEBUG] CATCH TRIGGERED! Dist:', dist.toFixed(1), 'Alpha:', alpha.toFixed(2), 'State:', p.bladeState);
+            if (p.bladeState === 'RETURNING' && (alpha <= 0.05 || distToPlayer < 40)) {
+                console.log('[S2 DEBUG] CATCH TRIGGERED! Dist:', distToPlayer.toFixed(1), 'Alpha:', alpha.toFixed(2), 'State:', p.bladeState);
                 p.duration = 0;
                 p.radius = 0;
                 s2.bladeAmmo = Math.min(SPIRIT_BLADE_CONFIG.MAX_AMMO, s2.bladeAmmo + 1);
@@ -1037,6 +1118,17 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
     if (s4.branch === 'INK_LANDSCAPE') {
         const domainRadius = 400;
 
+        // [PHASE 0] CASTING (1.0s Pre-cast Animation)
+        if (s4.state === 'CASTING') {
+            s4.castTimer = (s4.castTimer || 0) - dt;
+            if (s4.castTimer <= 0) {
+                s4.state = 'UNFURLING';
+                s4.domainRadius = 0;
+                // Optional: Sound/Text
+                NewAudioManager.playSwordUnsheathe();
+            }
+        }
+
         // [PHASE 1] UNFURLING (2.0s for Vivid Ink Drop)
         if (s4.state === 'UNFURLING') {
             // Expand radius target: 400 (Game Logic Radius)
@@ -1080,17 +1172,27 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
                     e.velocity.x *= 0.85;
                     e.velocity.y *= 0.85;
 
-                    // 2. Random Ink Slash (Tick)
-                    if (shouldTick && Math.random() < 0.4) {
-                        e.hp -= (stats.currentDamage || 10) * 0.8;
-                        e.hitFlash = 5;
-                        addFloatingText("墨", e.pos.x, e.pos.y - 40, '#1e293b', 1.2);
-
-                        // Stack 'Ink' Mod
+                    // 2. Deterministic Damage (Every tick 0.4s)
+                    if (shouldTick) {
+                        // [LOGIC] Exponential Stacking Damage
+                        // Base: 40% ATK
+                        // Multiplier: 1.5 ^ stacks
+                        const baseDmg = (stats.currentDamage || 10) * 0.4;
                         if (!s4.inkStacks) s4.inkStacks = {};
-                        s4.inkStacks[e.id] = (s4.inkStacks[e.id] || 0) + 1;
+                        const stacks = (s4.inkStacks[e.id] || 0);
+                        const multiplier = Math.pow(1.5, stacks);
+                        const finalDmg = baseDmg * multiplier;
 
-                        // Ink Splash Particle
+                        e.hp -= finalDmg;
+                        e.hitFlash = 5;
+
+                        // [VISUAL] Only plain numbers, no "Ink" text
+                        addFloatingText(Math.floor(finalDmg).toString(), e.pos.x, e.pos.y - 40, '#1e293b', 1.0);
+
+                        // Increment Stack
+                        s4.inkStacks[e.id] = stacks + 1;
+
+                        // Ink Splash Particle (Visuals kept for impact)
                         for (let i = 0; i < 3; i++) {
                             particles.push({
                                 id: Math.random().toString(), type: 'particle',
@@ -1125,6 +1227,10 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
                 s4.active = false;
                 ctx.triggerShake(15, 20);
 
+                // [VISUAL] Single "Jue Bi" Prompt (Center of Domain)
+                // User requested only ONE prompt, not per enemy
+                addFloatingText("绝笔!", s4.domainPos.x, s4.domainPos.y - 120, '#ef4444', 3.0);
+
                 enemies.forEach(e => {
                     if (e.deathTimer) return;
                     const dx = e.pos.x - s4.domainPos.x;
@@ -1135,7 +1241,7 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
                         const dmg = (stats.currentDamage || 10) * (3.0 + stacks * 0.5); // Base 300% + 50% per stack
                         e.hp -= dmg;
                         e.hitFlash = 20;
-                        addFloatingText("绝笔!", e.pos.x, e.pos.y - 60, '#ef4444', 2.0);
+                        // Removed repetitive text here
                     }
                 });
             }
@@ -1687,13 +1793,13 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
 
         // [LOGIC] Early Cancel / Sheathe Logic
         if (s4.active) {
-            // [INK] Early Cancel
+            // [INK] Early Cancel -> Trigger Finishing
             if (s4.branch === 'INK_LANDSCAPE' && s4.state === 'ACTIVE') {
                 s4.state = 'FINISHING';
                 s4.finishTimer = 800;
                 s4.duration = 0;
                 NewAudioManager.playSwordUnsheathe();
-                addFloatingText("画境·收!", player.pos.x, player.pos.y - 100, '#0f172a', 2.0);
+                addFloatingText("封卷!", player.pos.x, player.pos.y - 100, '#0f172a', 2.0);
                 return;
             }
 
@@ -1710,36 +1816,39 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
                 addFloatingText("剑归无极", player.pos.x, player.pos.y - 60, '#facc15', 1.5);
                 return;
             } else {
-                // 如果还在 CASTING 阶段，可能不允许取消，或者同样逻辑
-                // 这里暂时做一样处理
                 s4.active = false;
-                s4.branch = undefined;
                 (player as any).isInvincible = false;
                 if (!player.cooldowns) player.cooldowns = {};
                 player.cooldowns['s4'] = now + 10000;
-                addFloatingText("天剑中断", player.pos.x, player.pos.y - 80, '#facc15', 1.5);
+
+                // [FIX] Correct text based on branch
+                if (s4.branch === 'INK_LANDSCAPE') {
+                    addFloatingText("画境中断", player.pos.x, player.pos.y - 80, '#94a3b8', 1.5);
+                } else {
+                    addFloatingText("天剑中断", player.pos.x, player.pos.y - 80, '#facc15', 1.5);
+                }
+                s4.branch = undefined;
                 return;
             }
         }
 
         // Check Branch: If Ink Landscape Mod is active
         if (mods.inkLandscape) {
-            // 水墨江山 (Ink Landscape)
+            // 水墨江山 (Ink Landscape) - CASTING PHASE
             s4.active = true;
             s4.branch = 'INK_LANDSCAPE';
-            s4.state = 'UNFURLING';
-            s4.duration = 15000; // 15s Duration
-            s4.domainPos = { ...player.pos }; // Static Domain
+            s4.state = 'CASTING'; // Start with casting
+            s4.castTimer = 1000;  // 1.0s Total Cast (0.3 pre + 0.7 hold)
+            s4.duration = 15000;
+            s4.domainPos = { ...player.pos };
             s4.domainRadius = 0;
             s4.inkStacks = {};
             s4.tickTimer = 0;
 
-            (player as any).isInvincible = true; // Invincible briefly? Or assume Domain is safe? 
-            // Let's give brief Invincibility like cast
-            setTimeout(() => { (player as any).isInvincible = false; }, 1000);
+            (player as any).isInvincible = true;
 
-            addFloatingText("水墨·江山!", player.pos.x, player.pos.y - 80, '#1e293b', 2.5);
-            NewAudioManager.playSwordUnsheathe();
+            // Trigger Audio in Renderer based on phase
+            addFloatingText("点墨·江山", player.pos.x, player.pos.y - 80, '#1e293b', 2.5);
         }
         // Check Branch: If Heavenly Sword Mod is active
         else if (mods.heavenlySword) {
