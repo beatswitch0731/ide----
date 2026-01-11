@@ -1,5 +1,5 @@
 import { CombatContext, handleWindEndures } from '@/systems/combatSystem';
-import { Entity, CharacterClass, PlayerModifiers, ElementalType } from '@/types';
+import { Entity, CharacterClass, PlayerModifiers, ElementalType, MapType } from '@/types';
 import { inputManager } from '@/src/features/input/InputManager';
 import NewAudioManager from '@/services/AudioManager';
 import { calculateDamageMultiplier } from '@/src/features/combat/DamageLogic';
@@ -1567,86 +1567,116 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
                 NewAudioManager.playChargeReady();
             }
         } else {
-            // [REDESIGN] Sword Saint's Three Realms (剑圣三境)
-            const COMBO_WINDOW = 1500;
-            if (s1.comboTimer && now < s1.comboTimer && s1.comboStage < 3) {
-                s1.comboStage = (s1.comboStage || 0) + 1;
-            } else {
-                s1.comboStage = 1;
+            // [REDESIGN] Yi Qi (Stacking) & Jiu Qi (Finisher)
+            // Logic: Loop "Yi Qi" to build stacks. At 5 stacks, unlock "Jiu Qi".
+
+            // Check Stacks (s1.hits is updated by projectile collision)
+            const STACK_REQ = 5;
+            let stage = 1;
+            if ((s1.hits || 0) >= STACK_REQ) {
+                stage = 3; // Unlock Jiu Qi
             }
-            const stage = s1.comboStage;
-            s1.comboTimer = now + COMBO_WINDOW;
 
             // Cooldowns
             if (!player.cooldowns) player.cooldowns = {};
 
-            // -- Realm 1: Void Flash (Speed) --
-            if (stage === 1) {
-                player.cooldowns['s1'] = now + 500; // CD Increased 400->500 for rhythm
-                NewAudioManager.playDash(); // Sharp sound
-                addFloatingText("虚空闪", player.pos.x, player.pos.y - 80, '#ccfbf1', 1.5);
+            // -- Yi Qi (Loop) --
+            if (stage !== 3) {
+                player.cooldowns['s1'] = now + 400;
+                NewAudioManager.playDash();
+                addFloatingText("一炁", player.pos.x, player.pos.y - 80, '#ccfbf1', 1.5);
 
-                const mouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
-                const mouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
-                const angle = Math.atan2(mouseY - player.pos.y, mouseX - player.pos.x);
+                // [FIX] Hardcode CAMERA_ZOOM - ctx.zoom is incorrectly set to 1
+                const zoom = 1.2; // Must match CAMERA_ZOOM in constants.ts
+                const mouseX = (ctx.mouse.x / zoom) + ctx.camera.x;
+                const mouseY = (ctx.mouse.y / zoom) + ctx.camera.y;
 
-                // Dash Step
-                player.velocity.x += Math.cos(angle) * 15; // Reduced 30->15 (Less jerky)
+                // [FIX] Spawn from Character Visual Center (Chest Level)
+                const VISUAL_CENTER_OFFSET = 45;
+                const spawnX = player.pos.x;
+                const spawnY = player.pos.y - VISUAL_CENTER_OFFSET; // Chest level
+
+                // [FIX] Adjust mouseY to match spawnY reference frame
+                // Camera anchors at player.pos (feet), but we spawn from chest.
+                // When mouse is visually at chest height, mouseWorldY = player.pos.y
+                // We need it to equal spawnY, so subtract the offset.
+                const adjustedMouseY = mouseY - VISUAL_CENTER_OFFSET;
+
+                const angle = Math.atan2(adjustedMouseY - spawnY, mouseX - spawnX); // [RESET] Pure angle, no offset
+
+                // [DEBUG] Comprehensive Aim Data (Training Mode Only)
+                if (stats.currentMapType === MapType.TRAINING_GRID) {
+                    const dx = mouseX - spawnX;
+                    const dy = adjustedMouseY - spawnY;
+                    console.log(`
+=== S1 AIM DEBUG ===
+[INPUT]
+  ctx.mouse: (${ctx.mouse.x.toFixed(1)}, ${ctx.mouse.y.toFixed(1)})
+  ctx.zoom: ${ctx.zoom?.toFixed(2) || 1}
+  ctx.camera: (${ctx.camera.x.toFixed(1)}, ${ctx.camera.y.toFixed(1)})
+[WORLD COORDS]
+  mouseWorld: (${mouseX.toFixed(1)}, ${mouseY.toFixed(1)})
+  adjustedMouseY: ${adjustedMouseY.toFixed(1)}
+  player.pos: (${player.pos.x.toFixed(1)}, ${player.pos.y.toFixed(1)})
+  spawn: (${spawnX.toFixed(1)}, ${spawnY.toFixed(1)})
+[DELTA]
+  dx: ${dx.toFixed(1)}, dy: ${dy.toFixed(1)}
+[RESULT]
+  angle (rad): ${angle.toFixed(4)}
+  angle (deg): ${(angle * 180 / Math.PI).toFixed(1)}°
+  Expected: Right=0°, Down=90°, Left=±180°, Up=-90°
+====================
+`);
+                    // Still show floating text for quick reference
+                    addFloatingText(`A:${(angle * 180 / Math.PI).toFixed(0)}°`, player.pos.x, player.pos.y - 150, '#ffff00', 1.0);
+                }
+
+                // Dash Impulse
+                player.velocity.x += Math.cos(angle) * 15;
                 player.velocity.y += Math.sin(angle) * 15;
 
+                // Phase 1: Gathering (Procedural Vortex)
                 projectiles.push({
-                    id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_FLASH',
-                    ownerId: player.id, pos: { x: player.pos.x, y: player.pos.y },
-                    velocity: { x: Math.cos(angle) * 22, y: Math.sin(angle) * 22 }, // Reduced 35->22 (Visual clarity)
-                    rotation: angle, radius: 40, color: '#ccfbf1',
+                    id: Math.random().toString(), type: 'projectile', projectileType: 'S1_GATHERING',
+                    ownerId: player.id, pos: { x: spawnX, y: spawnY + 30 }, // [FIX] Lower position (center-lower)
+                    velocity: { x: 0, y: 0 },
+                    rotation: angle, radius: 10, color: '#ccfbf1',
+                    damage: 0, duration: 15, maxDuration: 15, isVisual: true
+                } as any);
+
+                // Phase 2: Slash (Yi Qi)
+                projectiles.push({
+                    id: Math.random().toString(), type: 'projectile', projectileType: 'S1_SLASH_V2',
+                    // [FIX] Offset spawn along aim direction so slash doesn't overlap player
+                    ownerId: player.id, pos: { x: spawnX + Math.cos(angle) * 50, y: spawnY + Math.sin(angle) * 50 },
+                    velocity: { x: Math.cos(angle) * 25, y: Math.sin(angle) * 25 },
+                    rotation: angle, radius: 80, color: '#ccfbf1',
                     damage: (stats.currentDamage || 10) * 1.2,
-                    duration: 25, maxDuration: 25 // Extended duration (was 15)
+                    duration: 25, maxDuration: 25,
+                    knockback: 10
                 } as any);
-            }
-            // -- Realm 2: Chaos Tide (Force) --
-            else if (stage === 2) {
-                player.cooldowns['s1'] = now + 700; // CD Increased 600->700
-                NewAudioManager.playSwordUnsheathe(); // Heavy swing substitute
-                addFloatingText("混沌潮", player.pos.x, player.pos.y - 80, '#fcd34d', 2.0);
 
-                const mouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
-                const mouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
-                const angle = Math.atan2(mouseY - player.pos.y, mouseX - player.pos.x);
-
-                projectiles.push({
-                    id: Math.random().toString(), type: 'projectile', projectileType: 'CHAOS_TIDE',
-                    ownerId: player.id, pos: { x: player.pos.x, y: player.pos.y },
-                    velocity: { x: Math.cos(angle) * 8, y: Math.sin(angle) * 8 }, // Reduced 12->8 (Heavier)
-                    rotation: angle, radius: 120, color: '#000000', // Ink/Gold
-                    damage: (stats.currentDamage || 10) * 2.0,
-                    duration: 60, maxDuration: 60, // Extended duration (was 40)
-                    knockback: 15 // Custom prop for physics if supported, else visual
-                } as any);
-            }
-            // -- Realm 3: Heaven's Execution (Judgment) --
-            else if (stage >= 3) {
+            } else {
+                // -- Jiu Qi (Finisher) --
                 player.cooldowns['s1'] = now + 2500;
-                s1.comboStage = 0; // Reset
-                s1.comboTimer = 0;
+                s1.hits = 0; // Consumption
 
-                NewAudioManager.playChargeReady(); // Omni sound
-                addFloatingText("天刑!", player.pos.x, player.pos.y - 100, '#ef4444', 3.0);
-                ctx.triggerShake(5, 500); // Long rumble
+                NewAudioManager.playChargeReady();
+                addFloatingText("九炁·归一!", player.pos.x, player.pos.y - 100, '#ef4444', 3.0);
+                ctx.triggerShake(10, 800);
 
                 const mouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
                 const mouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
 
-                // Spawn Stationary "Drop" Marker
+                // Spawn Jiu Qi Finisher
                 projectiles.push({
                     id: Math.random().toString(), type: 'projectile', projectileType: 'HEAVEN_EXECUTION',
                     ownerId: player.id, pos: { x: mouseX, y: mouseY },
                     velocity: { x: 0, y: 0 },
                     rotation: 0, radius: 200, color: '#ef4444',
-                    damage: (stats.currentDamage || 10) * 5.0, // Increased damage for epic feel
-                    duration: 80, maxDuration: 80, // 1.6x Speed (130 -> 80 frames)
-                    penetrate: true,
-                    hitCooldown: 6, // Faster hits (every 6 frames)
-                    isDelayedHit: true
+                    damage: (stats.currentDamage || 10) * 2.5,
+                    duration: 80, maxDuration: 80,
+                    penetrate: true, hitCooldown: 5, isDelayedHit: true
                 } as any);
             }
         }

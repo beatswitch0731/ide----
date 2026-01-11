@@ -9,6 +9,9 @@ interface DebugPanelProps {
     setInfiniteHp: (val: boolean) => void;
     noCooldown: boolean;
     setNoCooldown: (val: boolean) => void;
+    // [NEW] Spawn Control
+    disableSpawning: boolean;
+    setDisableSpawning: (val: boolean) => void;
 
     // Actions
     onLevelUp: () => void;
@@ -41,7 +44,9 @@ const DebugPanel: React.FC<DebugPanelProps> = ({
     fps,
     characterClass,
     onSwitchClass,
-    onSpawnBoar
+    onSpawnBoar,
+    disableSpawning,
+    setDisableSpawning
 }) => {
     return (
         <div
@@ -98,6 +103,15 @@ const DebugPanel: React.FC<DebugPanelProps> = ({
                     >
                         <span className="flex items-center gap-2 font-bold"><Zap size={16} /> 无冷却 (No CD)</span>
                         <div className={`w-2.5 h-2.5 rounded-full ${noCooldown ? 'bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.8)]' : 'bg-slate-600'}`} />
+                    </button>
+
+                    <button
+                        onClick={() => setDisableSpawning(!disableSpawning)}
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded transition-colors border ${disableSpawning ? 'bg-red-500/30 border-red-400 text-red-200' : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'
+                            }`}
+                    >
+                        <span className="flex items-center gap-2 font-bold"><Skull size={16} /> 禁止刷怪 (No Spawns)</span>
+                        <div className={`w-2.5 h-2.5 rounded-full ${disableSpawning ? 'bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.8)]' : 'bg-slate-600'}`} />
                     </button>
                 </div>
 

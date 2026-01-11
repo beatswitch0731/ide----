@@ -335,6 +335,24 @@ const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo
                             </div>
                         )}
 
+                        {/* --- SWORDSMAN YI QI INDICATOR --- */}
+                        {characterClass === CharacterClass.SAMURAI && (stats as any).swordsmanHits !== undefined && (
+                            <div className="mb-2 bg-slate-900/80 backdrop-blur-md border border-cyan-800 rounded-md p-1.5 shadow-lg flex flex-col items-center min-w-[100px] animate-in slide-in-from-bottom-2">
+                                <div className="flex justify-between w-full items-center mb-1">
+                                    <span className="text-[10px] uppercase font-bold text-cyan-400 tracking-wider">一炁</span>
+                                    <span className={`text-xs font-mono font-bold ${(stats as any).swordsmanHits >= 5 ? 'text-red-400' : 'text-white'}`}>
+                                        {(stats as any).swordsmanHits >= 5 ? '九炁' : `${(stats as any).swordsmanHits}`}
+                                    </span>
+                                </div>
+                                <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                    <div
+                                        className={`h-full transition-all duration-300 ${(stats as any).swordsmanHits >= 5 ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : 'bg-cyan-400'}`}
+                                        style={{ width: `${Math.min(100, ((stats as any).swordsmanHits / 5) * 100)}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+
                         <div className="bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-lg p-2 pr-4 shadow-lg flex flex-col gap-1 min-w-[140px]">
 
                             {/* HP Row */}

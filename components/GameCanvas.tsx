@@ -118,6 +118,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     bgmSource, onSetBgmSource, assets, gameMode = GameMode.ENDLESS, onClassChange
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const gameModeRef = useRef(gameMode); // [FIX] Ref for game loop access
     // Assets passed via props
     const [levelUpOptions, setLevelUpOptions] = useState<Upgrade[] | null>(null);
     const [evolutionOptions, setEvolutionOptions] = useState<Upgrade[] | null>(null);
@@ -127,6 +128,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const [pendingLevelUps, setPendingLevelUps] = useState(0); // New state for batched leveling
     const [playerAmmo, setPlayerAmmo] = useState<number>(14);
     const [isReloading, setIsReloading] = useState<boolean>(false);
+    const [swordsmanHits, setSwordsmanHits] = useState<number>(0); // [NEW] Sync S1 hits for UI
 
     // [SANDBOX] Debug controls extracted to hook
     const {
@@ -171,6 +173,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             ripplesRef.current = [];
         }
 
+        // [FIX] Sync gameModeRef for game loop
+        gameModeRef.current = gameMode;
+
     }, [characterClass, gameMode]);
 
 
@@ -185,6 +190,15 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     // NEW: BGM Track List State
     const [trackList, setTrackList] = useState<any[]>([]);
     const [shuffleMode, setShuffleMode] = useState(false);
+    const [disableSpawning, _setDisableSpawning] = useState(false); // [NEW] Traverse Ban
+    const disableSpawningRef = useRef(false); // [FIX] Ref for game loop access
+
+    // Wrapper to sync Ref
+    const setDisableSpawning = (val: boolean) => {
+        _setDisableSpawning(val);
+        disableSpawningRef.current = val;
+    };
+
     const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
     const [localTrackName, setLocalTrackName] = useState('无歌曲');
     const [internalBgmStyle, setInternalBgmStyle] = useState<'SPIRIT' | 'SUNFLOWER' | 'TIANYA' | 'COMFORTABLE'>('SPIRIT');
@@ -457,7 +471,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     useEffect(() => {
         const canvas = document.createElement('canvas');
         canvas.width = 100; canvas.height = 100;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (ctx) {
             // Pre-warm all font styles used in the game
             ctx.font = '900 24px "Arial Black", sans-serif';
@@ -1532,7 +1546,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
 
             // [PERF] Skip Camp & Event systems in Training Mode (no camps/events exist)
-            if (gameMode !== GameMode.TRAINING) {
+            // [FIX] Use Ref to avoid stale closure
+            if (gameModeRef.current !== GameMode.TRAINING) {
                 CampManager.update(rawDelta / 1000, playerRef.current, propsRef.current, enemiesRef.current, statsRef.current, audioManager, addFloatingText);
                 EventSystem.updateEvents(statsRef.current, playerRef.current, enemiesRef.current, itemsRef.current, propsRef.current, timeScale, audioManager, addFloatingText, triggerShake);
             }
@@ -1799,7 +1814,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             if (keysRef.current.has('MOUSE_LEFT')) CombatSystem.fireWeapon(combatCtx, now, characterClass);
 
             // Only spawn enemies if NOT on Dragon Platform and NOT in Training Mode
-            if (statsRef.current.currentMapType !== MapType.DRAGON_PLATFORM && gameMode !== GameMode.TRAINING) {
+            // [FIX] Check disableSpawning (Use Ref to avoid stale closure)
+            if (!disableSpawningRef.current && statsRef.current.currentMapType !== MapType.DRAGON_PLATFORM && gameModeRef.current !== GameMode.TRAINING) {
                 lastEnemySpawnTimeRef.current = EnemySystem.spawnEnemy(enemiesRef.current, player, statsRef.current, lastEnemySpawnTimeRef.current, now, mapRef.current);
             }
 
@@ -2132,6 +2148,79 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         }
                     }
 
+                    continue;
+                }
+
+                // --- S1 VISUALS EXPIRATION ---
+                if (p.projectileType === 'S1_GATHERING' || p.projectileType === 'S1_IMPACT') {
+                    p.duration! -= timeScale;
+                    if (p.duration <= 0) projectilesRef.current.splice(i, 1);
+                    continue;
+                }
+
+                // --- S1: VOID SLASH V2 (Three-Stage) ---
+                if (p.projectileType === 'S1_SLASH_V2') {
+                    p.duration! -= timeScale;
+
+                    // Expiry Impact
+                    if (p.duration <= 0) {
+                        projectilesRef.current.push({
+                            id: Math.random().toString(), type: 'projectile', projectileType: 'S1_IMPACT',
+                            pos: { ...p.pos }, velocity: { x: 0, y: 0 },
+                            radius: 60, color: '#ccfbf1', damage: 0, duration: 20, maxDuration: 20
+                        } as any);
+                        projectilesRef.current.splice(i, 1);
+                        continue;
+                    }
+
+                    // Collision Logic
+                    const hitRadius = p.radius || 50;
+                    const nearby = spatialHashRef.current.query(p.pos, hitRadius);
+
+                    for (const e of nearby) {
+                        if (!e.deathTimer && Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y) < hitRadius) {
+                            const now = Date.now();
+                            if (!e.cooldowns) e.cooldowns = {};
+                            if (!e.cooldowns[p.id] || e.cooldowns[p.id] < now) {
+                                e.cooldowns[p.id] = now + 200;
+
+                                // Damage
+                                e.hp -= p.damage || 10;
+                                e.hitFlash = 10;
+                                addFloatingText((p.damage || 10).toFixed(0), e.pos.x, e.pos.y - 30, '#ccfbf1', 1.0);
+                                triggerShake(5, 5);
+
+                                // [NEW] Yi Qi Stack Accumulation
+                                if (!player.swordsmanState) player.swordsmanState = { skill1: { comboStage: 0, hits: 0 }, skill3: {} };
+                                if (!player.swordsmanState.skill1) player.swordsmanState.skill1 = { comboStage: 0, hits: 0 };
+                                player.swordsmanState.skill1.hits = (player.swordsmanState.skill1.hits || 0) + 1;
+
+                                // Visual feedback
+                                addFloatingText(`炁 ${player.swordsmanState.skill1.hits}`, player.pos.x, player.pos.y - 100, '#67e8f9', 1.0);
+                                if (player.swordsmanState.skill1.hits === 5) {
+                                    addFloatingText("九炁·开!", player.pos.x, player.pos.y - 130, '#ef4444', 2.0);
+                                    NewAudioManager.playChargeReady();
+                                }
+
+                                // Impact VFX
+                                projectilesRef.current.push({
+                                    id: Math.random().toString(), type: 'projectile', projectileType: 'S1_IMPACT',
+                                    pos: { x: (p.pos.x + e.pos.x) / 2, y: (p.pos.y + e.pos.y) / 2 },
+                                    velocity: { x: 0, y: 0 },
+                                    radius: 60, color: '#ccfbf1', damage: 0, duration: 20, maxDuration: 20
+                                } as any);
+
+                                // Knockback
+                                if (p.velocity) {
+                                    const speed = Math.hypot(p.velocity.x, p.velocity.y);
+                                    if (speed > 0) {
+                                        e.velocity.x += (p.velocity.x / speed) * (p.knockback || 10);
+                                        e.velocity.y += (p.velocity.y / speed) * (p.knockback || 10);
+                                    }
+                                }
+                            }
+                        }
+                    }
                     continue;
                 }
 
@@ -3560,6 +3649,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                             }
 
                             if (Math.abs(p.pos.x - e.pos.x) < e.radius + p.radius && Math.abs(p.pos.y - e.pos.y) < e.radius + p.radius) {
+
                                 if (player.modifiers?.explosiveShots && Math.random() < 0.2) {
                                     projectilesRef.current.push({ id: nextId(), type: 'projectile', projectileType: 'EXPLOSIVE', pos: { ...e.pos }, velocity: { x: 0, y: 0 }, radius: 80, color: '#ef4444', hp: 1, maxHp: 1, damage: p.damage * 1.5, duration: 10 });
                                     NewAudioManager.playCoinPing(); addFloatingText("BOOM!", e.pos.x, e.pos.y - 60, '#ef4444', 2.0); hitEnemy = true; break;
@@ -3579,6 +3669,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                                 addFloatingText(Math.floor(p.damage).toString(), e.pos.x, e.pos.y - 30, '#fff');
                                 if (p.projectileType === 'FUNNEL_SHOT') audioManager.playElectricImpact(); else audioManager.playImpact();
                                 hitEnemy = true;
+
                                 handleWindEndures(player, e, statsRef.current, addFloatingText, particlesRef.current, audioManager);
                                 if (p.ricochetsLeft && p.ricochetsLeft > 0) { p.ricochetsLeft--; let closest = null; let minD = 400; for (const other of enemiesRef.current) { if (other === e || other.deathTimer) continue; const d = Math.hypot(other.pos.x - e.pos.x, other.pos.y - e.pos.y); if (d < minD) { minD = d; closest = other; } } if (closest) { const angle = Math.atan2(closest.pos.y - e.pos.y, closest.pos.x - e.pos.x); p.velocity.x = Math.cos(angle) * 15; p.velocity.y = Math.sin(angle) * 15; p.pos.x = e.pos.x; p.pos.y = e.pos.y; p.duration = 40; hitEnemy = false; } }
                                 if (p.piercing) { hitEnemy = false; }
@@ -3927,6 +4018,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             const targetCamY = player.pos.y - zoomViewH / 2;
             // Camera Logic
             if (!departureRef.current.active) {
+                // Smooth follow for all modes
                 cameraRef.current.x += (targetCamX - cameraRef.current.x) * 0.1 * timeScale;
                 cameraRef.current.y += (targetCamY - cameraRef.current.y) * 0.1 * timeScale;
             } else {
@@ -4101,6 +4193,11 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 statsRef.current.activeCooldowns = cds;
                 onStatsUpdate({ ...statsRef.current });
                 setPlayerAmmo(player.ammo || 0); setIsReloading(!!player.reloading);
+
+                // [NEW] Sync Swordsman UI State
+                if (characterClass === CharacterClass.SAMURAI) {
+                    setSwordsmanHits(player.swordsmanState?.skill1?.hits || 0);
+                }
             }
         };
 
@@ -4109,10 +4206,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     }, [characterClass, isPaused, levelUpOptions, evolutionOptions]);
 
     return (
-        <div className="relative w-full h-full">
+        <div className="relative w-full h-full flex justify-center items-center bg-black overflow-hidden">
             <canvas
                 ref={canvasRef}
-                className={`block w-full h-full bg-slate-900 ${aimingSkillSlot !== null ? 'cursor-crosshair' : ''}`}
+                style={{
+                    aspectRatio: `${INTERNAL_WIDTH}/${INTERNAL_HEIGHT}`,
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    boxShadow: '0 0 20px rgba(0,0,0,0.5)' // Nice shadow
+                }}
+                className={`block bg-slate-900 ${aimingSkillSlot !== null ? 'cursor-crosshair' : ''}`}
                 onClick={(e) => {
                     // [NEW] 瞄准模式下左键点击释放技能
                     if (aimingSkillSlot !== null) {
@@ -4161,13 +4264,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         statsRef.current.playerHp = statsRef.current.playerMaxHp;
                     }}
                     onSpawnBoss={(type) => {
+                        if (disableSpawningRef.current) return; // [NEW] Disable Spawning Check (Ref)
                         const spawnPos = { x: cameraRef.current.x + INTERNAL_WIDTH / 2, y: cameraRef.current.y + INTERNAL_HEIGHT / 2 - 200 };
                         bossManagerSpawnBoss(bossManagerStateRef.current, type, spawnPos, enemiesRef.current, statsRef.current, triggerShake, addFloatingText, audioManager);
                     }}
-                    // Update signature (this tool call handles the DebugPanel part, signature update needs another chunk or careful range)
-                    // Actually, I'll do the DebugPanel part here.
-
                     onSpawnDummy={() => {
+                        // [NOTE] Dummies IGNORE disableSpawning rule
                         const spawnPos = { x: playerRef.current.pos.x + (playerRef.current.facing || 1) * 100, y: playerRef.current.pos.y };
                         EnemySystem.spawnDummy(enemiesRef.current, spawnPos);
                         addFloatingText("投放演武人偶", spawnPos.x, spawnPos.y - 40, '#818cf8', 1.5);
@@ -4179,14 +4281,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         if (onClassChange) {
                             onClassChange(cls);
                             addFloatingText("切换角色...", playerRef.current.pos.x, playerRef.current.pos.y - 40, '#ffffff', 1.5);
-                            // Optional: Reset specific stats logic if needed
                         }
                     }}
                     onSpawnBoar={() => {
+                        if (disableSpawningRef.current) return; // [NEW] Disable Spawning Check (Ref)
                         const spawnPos = { x: playerRef.current.pos.x + 300 * (playerRef.current.facing || 1), y: playerRef.current.pos.y };
                         EnemySystem.spawnSpecificEnemy(enemiesRef.current, 'TANK', spawnPos, statsRef.current);
                         addFloatingText("召唤暴怒野猪", spawnPos.x, spawnPos.y - 40, '#fbbf24', 1.5);
                     }}
+                    disableSpawning={disableSpawning}
+                    setDisableSpawning={setDisableSpawning}
                 />
             )}
 
@@ -4251,7 +4355,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             {evolutionOptions && (<UpgradeModal options={evolutionOptions} onSelect={handleSelectEvolution} title="技能进化" />)}
             <div className="absolute inset-0 pointer-events-none">
                 <UIOverlay
-                    stats={statsRef.current}
+                    stats={{
+                        ...statsRef.current,
+                        swordsmanHits: (playerRef.current.swordsmanState?.skill1?.hits || 0)
+                    } as any}
                     characterClass={characterClass}
                     playerHp={statsRef.current.playerHp}
                     playerAmmo={playerAmmo}

@@ -367,7 +367,7 @@ export class RenderPipeline {
                 visibleProjectiles.push(p);
             }
         }
-        RenderSystem.batchRenderProjectiles(ctx, visibleProjectiles, time, camera);
+        RenderSystem.batchRenderProjectiles(ctx, visibleProjectiles, time, camera, assets);
 
         // Particles
         const visibleParticles = particles.filter(p =>

@@ -13,42 +13,213 @@ import { Entity } from '@/types';
 // 虚空斩
 // ============================================================
 
+// [ASSETS] S1 Uncharged Refactor (Three-Stage)
+const s1SlashImg = new Image();
+s1SlashImg.src = "/assets/vfx/s1_slash_v2.png";
+
+const s1GatheringImg = new Image();
+s1GatheringImg.src = "/assets/mapplants/可用资产库/剑客s1无居合/起手.png";
+
+const s1ImpactSheet = new Image();
+s1ImpactSheet.src = "/assets/vfx/s1_impact_sheet.png";
+
 /**
- * 绘制虚空斩效果
- * 紫色拖尾 + 白色主斩
+ * 绘制虚空斩效果 (Texture Based V2)
+ * Phase 2: The Slash / Release
  */
 export const renderVoidSlash = (
     ctx: CanvasRenderingContext2D,
     p: Entity,
     time: number
 ): void => {
-    const maxDur = 15; // 与 combatSystem 同步
+    if (!s1SlashImg.complete) return;
+
+    const maxDur = p.maxDuration || 25;
     const progress = 1 - (p.duration! / maxDur);
+
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
+    // [RESTORED] Normal rotation (Fix-A resolved the coordinate mapping issue)
     ctx.rotate(p.rotation || 0);
 
-    const w = p.radius * (1 + progress);
+    // [FIX] REMOVED ALL DYNAMIC DEFORMATION
+    // Rendering the asset "As Is" to check integrity and correct shape.
 
-    // 简化拖尾
-    ctx.fillStyle = 'rgba(124, 58, 237, 0.3)';
-    for (let i = 0; i < 3; i++) {
-        const offset = -i * 10 * progress;
-        const spread = ((i * 17) % 20 - 10) * progress;
-        ctx.fillRect(-20 + offset, spread - 2, 40, 4);
-    }
+    // Fixed Scale (Adjust based on visual preference, but no stretching)
+    const scale = p.scale || 1.3;
+    ctx.scale(scale, scale);
 
-    // 主斩 - 用明亮描边替代 shadowBlur
-    ctx.fillStyle = '#ffffff';
+    // [VISUAL] Main Slash Wave
+    // Assuming the asset is roughly 2:1 aspect ratio based on the "Sword Slash" concept
+    const w = 200;
+    const h = 120; // Taller to show full wave
+
+    // Standard Render (No Blend Mode, No Alpha Fade for now to see clearly)
+    // ctx.globalAlpha = 0.9 * (p.duration! / maxDur); 
+    ctx.globalAlpha = 1.0;
+
+    // Draw Slash with Center Correction
+    // User reported "hit where point" misalignment.
+    // User reported "hit where point" misalignment.
+    // [DEBUG SCHEME] Standardize Visual Verification
+    // Logic Reset: Now using Absolute Center-to-Point Aiming.
+    // Visuals should align naturally without offsets.
+    const visualOffsetY = 0;
+    const visualOffsetX = 0;
+
+    // [RESET] No asset rotation correction - using pure projectile.rotation
+    // ctx.rotate(0); // Effectively no-op, kept for clarity
+
+    ctx.drawImage(s1SlashImg, -w / 2 + visualOffsetX, -h / 2 + visualOffsetY, w, h);
+
+    ctx.restore();
+};
+
+/**
+ * Phase 1: Gathering / Charge VFX
+ * Called during cast frames
+ */
+export const renderS1Gathering = (
+    ctx: CanvasRenderingContext2D,
+    pos: { x: number, y: number },
+    progress: number // 0 to 1
+): void => {
+    // Procedural "Void Vortex" V2 - High Fidelity
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+
+    const time = Date.now();
+
+    // [1] Perspective & Breathing
+    const pulse = Math.sin(time / 400) * 0.08;
+    // Scale: 1.2 -> 1.5 + Organic Pulse
+    const baseScale = 1.2 + (progress * 0.3) + pulse;
+
+    // Flatten Y heavily for "Ground Fit" perspective (0.55 ratio)
+    ctx.scale(baseScale, baseScale * 0.55);
+
+    // [2] Render Core (Nebula Gradient)
+    ctx.globalCompositeOperation = 'lighter'; // Additive
+
+    // Deep Core Gradient
+    const gradient = ctx.createRadialGradient(0, 0, 10, 0, 0, 60);
+    gradient.addColorStop(0, 'rgba(34, 211, 238, 0.4)'); // Bright Cyan Core
+    gradient.addColorStop(0.5, 'rgba(96, 165, 250, 0.2)'); // Blue Mid
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)'); // Fade Transparent
+
+    ctx.fillStyle = gradient;
     ctx.beginPath();
-    ctx.moveTo(-10, -w / 2);
-    ctx.quadraticCurveTo(20, 0, -10, w / 2);
-    ctx.quadraticCurveTo(40, 0, -10, -w / 2);
+    ctx.arc(0, 0, 60, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#d8b4fe';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    // [3] Layered Spirit Arcs (Mocking Fluidity)
+    const layers = [
+        { r: 50, w: 6, speed: 400, color: '#22d3ee', alpha: 0.5, span: 1.5 }, // Outer Mist
+        { r: 42, w: 4, speed: 300, color: '#e0f2fe', alpha: 0.8, span: 0.8 }, // White/Cyan Highlight
+        { r: 35, w: 8, speed: -500, color: '#3b82f6', alpha: 0.4, span: 2.0 }, // Inner Deep Blue (Reverse)
+        { r: 55, w: 2, speed: 250, color: '#67e8f9', alpha: 0.3, span: 1.0 }, // Faint Edge
+    ];
+
+    // Global Blur for "Ethereal" look
+    // @ts-ignore
+    if (ctx.filter) ctx.filter = 'blur(3px)';
+
+    layers.forEach((l, index) => {
+        ctx.save();
+        ctx.rotate(time / l.speed + index); // Rotation offset
+
+        ctx.beginPath();
+        // Dynamic arc length based on progress
+        const currentSpan = l.span + (Math.sin(time / 500 + index) * 0.2);
+        const startAngle = index * 2; // Spread start points
+
+        ctx.arc(0, 0, l.r, startAngle, startAngle + currentSpan);
+        ctx.strokeStyle = l.color;
+        ctx.lineWidth = l.w;
+        ctx.lineCap = 'round'; // Soft ends
+        ctx.globalAlpha = l.alpha * (0.3 + progress * 0.7); // Fade in with charge
+        ctx.stroke();
+        ctx.restore();
+    });
+
+    // [4] Orbiting Particles (Energy Motes)
+    // @ts-ignore
+    if (ctx.filter) ctx.filter = 'blur(1px)'; // Sharper particles
+
+    const particleCount = 6;
+    for (let i = 0; i < particleCount; i++) {
+        const offset = (i / particleCount) * Math.PI * 2;
+        const speed = time / 600;
+        const pRadius = 45 + Math.sin(speed * 2 + i) * 10; // Oscillate radius
+        const angle = speed + offset;
+
+        const px = Math.cos(angle) * pRadius;
+        const py = Math.sin(angle) * pRadius;
+
+        // Trail size
+        const size = 1.5 + Math.sin(time / 200 + i) * 0.5;
+
+        ctx.beginPath();
+        ctx.arc(px, py, size, 0, Math.PI * 2);
+        ctx.fillStyle = '#ccfbf1'; // Very bright teal
+        ctx.globalAlpha = 0.6 + Math.sin(time / 100 + i) * 0.2;
+        ctx.fill();
+    }
+
+    // @ts-ignore
+    if (ctx.filter) ctx.filter = 'none';
+    ctx.restore();
+};
+
+const s1Impact1Img = new Image();
+s1Impact1Img.src = "/assets/vfx/s1_impact_1.png";
+
+const s1Impact2Img = new Image();
+s1Impact2Img.src = "/assets/vfx/s1_impact_2.png";
+
+/**
+ * Phase 3: Impact / Explosion
+ * Two-Stage Animation: Burst -> Dissipate
+ */
+export const renderS1Impact = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity
+): void => {
+    // Wait for assets
+    if (!s1Impact1Img.complete || !s1Impact2Img.complete) return;
+    // [FIX] Prevent crash if image failed to load (broken state)
+    if (s1Impact1Img.naturalWidth === 0 || s1Impact2Img.naturalWidth === 0) return;
+
+    const maxDur = p.maxDuration || 20;
+    const progress = 1 - (p.duration! / maxDur); // 0 -> 1
+
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    // Scale Logic: Explode outwards
+    // Starts at 0.5x, expands to 1.5x
+    const size = (p.radius || 60) * 2.5;
+    const scale = 0.5 + progress * 1.0;
+    ctx.scale(scale, scale);
+
+    // Rotation: Random spin for variety (seeded by ID ideally, but time works for fluid cloud)
+    // Actually, fixed rotation is better for consistent impact
+    // ctx.rotate(Math.random() * Math.PI); 
+
+    // Two-Stage Switching
+    if (progress < 0.4) {
+        // [STAGE 1] EXPLOSION CORE
+        // Fast expansion, full opacity
+        ctx.globalAlpha = 1.0;
+        ctx.drawImage(s1Impact1Img, -size / 2, -size / 2, size, size);
+    } else {
+        // [STAGE 2] DISSIPATION CLOUD
+        // Fades out
+        // Cross-fade feel: alpha goes 1.0 -> 0
+        const fade = 1 - ((progress - 0.4) / 0.6);
+        ctx.globalAlpha = fade;
+        ctx.drawImage(s1Impact2Img, -size / 2, -size / 2, size, size);
+    }
 
     ctx.restore();
 };
@@ -232,6 +403,286 @@ export const renderWindDragon = (
     ctx.quadraticCurveTo(20, -10, 5, -20);
     ctx.stroke();
     ctx.restore();
+};
+
+/**
+ * Jiu Qi (Nine Breaths) Finisher - Procedural Chinese Aesthetic Renderer
+ * "The Array of Heaven"
+ */
+export const renderJiuQi = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity,
+    time: number,
+    swordImg?: HTMLImageElement
+): void => {
+    // Phase calculation
+    const maxDur = p.maxDuration || 80;
+    const progress = 1 - ((p.duration || 0) / maxDur); // 0 -> 1
+    const fadeOut = p.duration! < 20 ? p.duration! / 20 : 1.0;
+
+    // Scale pulsation: 1.0 -> 1.2 -> 0.0 (impact)
+    const pulse = 1 + Math.sin(time / 10) * 0.05;
+    const expand = progress < 0.2 ? progress * 5 : 1.0; // Quick pop in
+    const radius = Math.max(0.1, (p.radius || 200) * pulse * expand);
+
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    ctx.globalAlpha = fadeOut;
+
+    // --- Layer 1: Ink Wash Background (Watery, Dark) ---
+    ctx.save();
+    ctx.rotate(-time / 200);
+    ctx.globalAlpha = 0.4 * fadeOut;
+    // Simulate ink stroke with multiple offset circles
+    for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        const deformation = Math.sin(i * 30 + time / 50) * 10;
+        const safeR = Math.max(0, radius * 0.9 + deformation);
+        ctx.arc(0, 0, safeR, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(10, 10, 10, ${0.2 - i * 0.03})`;
+        ctx.lineWidth = 15 + i * 5;
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // --- Layer 2: Cinnabar Bagua Array (The Trigrams) ---
+    ctx.save();
+    ctx.rotate(time / 150); // Slow rotation
+    const trigramCount = 8;
+    const trigramRadius = Math.max(0, radius * 0.75);
+
+    ctx.strokeStyle = '#ef4444'; // Cinnabar Red (Tailwind red-500)
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#b91c1c'; // Darker Red Glow
+    ctx.shadowBlur = 10;
+
+    for (let i = 0; i < trigramCount; i++) {
+        ctx.save();
+        ctx.rotate((i / trigramCount) * Math.PI * 2);
+        ctx.translate(0, -trigramRadius);
+
+        // Draw Trigram Lines (Simplified representation - alternating solid/broken)
+        // Solid: ───
+        // Broken: ─ ─
+        const isBroken = i % 2 === 0; // Alternate patterning
+        const w = 24;
+        const h = 5;
+        const gap = 8;
+
+        // Top Line
+        if (i % 3 === 0) renderBrokenLine(ctx, w, h); else renderSolidLine(ctx, w, h);
+        ctx.translate(0, gap);
+        // Mid Line
+        if (i % 3 === 1) renderBrokenLine(ctx, w, h); else renderSolidLine(ctx, w, h);
+        ctx.translate(0, gap);
+        // Bot Line
+        if (i % 3 === 2) renderBrokenLine(ctx, w, h); else renderSolidLine(ctx, w, h);
+
+        ctx.restore();
+    }
+
+    // Inner Ring
+    ctx.beginPath();
+    const innerRingR = Math.max(0, trigramRadius - 40);
+    ctx.arc(0, 0, innerRingR, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#fbbf24'; // Gilded Gold
+    ctx.stroke();
+
+    ctx.restore();
+
+    // --- Layer 3: The "Qi" Core (Golden/Red Gradient) ---
+    const coreR = Math.max(0, radius * 0.5);
+    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR);
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 0.9)'); // Bright Center
+    gradient.addColorStop(0.3, 'rgba(251, 191, 36, 0.6)'); // Gold
+    gradient.addColorStop(0.7, 'rgba(239, 68, 68, 0.2)'); // Red Fade
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // --- Layer 4: Floating Runes/Particles ---
+    // Floating "Chi" particles ascending
+    ctx.globalCompositeOperation = 'source-over';
+    const pTime = Math.floor(time / 5);
+    for (let i = 0; i < 8; i++) {
+        const offset = (i / 8) * Math.PI * 2;
+        const particleR = 100 * Math.sin(time / 100 + offset); // Spiraling in/out
+        const angle = time / 50 + offset;
+        const px = Math.cos(angle) * particleR;
+        const py = Math.sin(angle) * particleR;
+
+        ctx.fillStyle = '#fcd34d'; // Gold
+        ctx.globalAlpha = 0.8 * fadeOut;
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // --- Layer 5: HEAVEN EXECUTION IMPACT (The Drop) ---
+    // Triggered at progress > 0.7 (approx last 0.4s)
+    if (progress > 0.7) {
+        const impactP = (progress - 0.7) / 0.3; // 0 -> 1 during impact
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        // 1. Initial Burst Flash (Quick Single Frame Pop)
+        if (impactP < 0.2) {
+            ctx.fillStyle = `rgba(255, 255, 200, ${1 - impactP * 5})`;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 1.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 2. Shockwave Ring (Expanding)
+        const waveR = Math.max(0, radius * (0.5 + impactP * 1.5));
+        ctx.lineWidth = Math.max(0, 20 * (1 - impactP));
+        ctx.strokeStyle = `rgba(255, 215, 0, ${1 - impactP})`; // Golden Yellow
+        ctx.beginPath();
+        ctx.arc(0, 0, waveR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 3. Vertical Beam - REMOVED (User Feedback: "Yellow Rectangle Artifact")
+        // ctx.fillStyle = `rgba(255, 50, 50, ${0.5 * (1 - impactP)})`;
+        // ctx.fillRect(-radius * 0.2, -500, radius * 0.4, 1000);
+
+        ctx.restore();
+    }
+
+    // --- Layer 6: HEAVENLY SWORD (The Asset) ---
+    if (swordImg && progress > 0.4) {
+        ctx.save();
+
+        const DROP_START = 0.7;
+        const PRE_DROP_DURATION = 0.3; // 0.4 to 0.7
+
+        let swordY = -800; // Starting high
+        let shakeX = 0;
+        let shakeY = 0;
+
+        // Phase A: Manifest & Stutter (0.4 -> 0.7)
+        if (progress < DROP_START) {
+            const prepT = (progress - 0.4) / PRE_DROP_DURATION; // 0 -> 1
+            // Fade in and descend slightly to "ready" position
+            swordY = -800 + prepT * 300; // -800 -> -500
+
+            // Stutter/Tremble (Intensifies)
+            const shakeIntensity = prepT * 10;
+            shakeX = (Math.random() - 0.5) * shakeIntensity;
+            shakeY = (Math.random() - 0.5) * shakeIntensity;
+
+            ctx.globalAlpha = prepT; // Fade in
+        }
+        // Phase B: The Drop (0.7 -> 0.75) - VERY FAST
+        else if (progress < 0.75) {
+            const dropT = (progress - 0.7) / 0.05; // 0 -> 1 over 0.05s (very fast)
+            // EaseInExpo for heaviness
+            const easeDrop = dropT * dropT * dropT * dropT;
+            swordY = -500 + easeDrop * 500; // -500 -> 0
+        }
+        // Phase C: Impact/Stuck (0.75+)
+        else {
+            swordY = 0;
+            const stuckT = (progress - 0.75) / 0.25;
+            // Slight recoil
+            if (stuckT < 0.1) swordY = stuckT * -20; // Bounce up slightly
+            else if (stuckT < 0.2) swordY = -20 + (stuckT - 0.1) * 20; // Settle
+        }
+
+        ctx.translate(shakeX, swordY + shakeY);
+
+        // Draw Sword (Assuming vertical sprite, centered pivot)
+        // Sprite Dimensions approx 100x400? scale accordingly
+        const sW = 200; // Visual Width (Doubled)
+        const sH = swordImg.height * (sW / swordImg.width);
+
+        // Anchor at tip (bottom center)
+        ctx.save();
+        ctx.rotate(-20 * Math.PI / 180); // Fix visual slant (-20deg correction)
+
+        // Manual Center Correction (User: move left-down)
+        const xOffset = 46; // Reduced (move left)
+        const yOffset = 20; // Added (move down)
+        ctx.drawImage(swordImg, -sW / 2 + xOffset, -sH + yOffset, sW, sH);
+
+        ctx.restore();
+
+        ctx.restore();
+
+        // --- Layer 7: GROUND CRACKS (Procedural) ---
+        if (progress > 0.75) {
+            const crackT = (progress - 0.75) / 0.25;
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over'; // Paint cracks on top
+
+            // Random Seed based on Entity ID for consistent cracks per cast
+            // Simple hash
+            const seed = (p.id.charCodeAt(0) || 0) + (p.id.charCodeAt(p.id.length - 1) || 0);
+
+            ctx.strokeStyle = '#1c1917'; // Dark Earth
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Draw 5 main fissures
+            for (let i = 0; i < 5; i++) {
+                const angle = (i / 5) * Math.PI * 2 + seed;
+                const length = 150 * Math.min(1, crackT * 5); // Expand quickly
+
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+
+                // Jagged line
+                let currR = 0;
+                let currAngle = angle;
+
+                while (currR < length) {
+                    const step = 20;
+                    currR += step;
+                    // Jitter angle
+                    currAngle += Math.sin(currR * seed) * 0.5;
+
+                    const cx = Math.cos(currAngle) * currR;
+                    const cy = Math.sin(currAngle) * currR;
+                    ctx.lineTo(cx, cy);
+
+                    // Branch
+                    if (currR > 50 && currR % 40 === 0) {
+                        // Small branch logic could go here but keep simple for perf
+                    }
+                }
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+    }
+
+    ctx.restore();
+};
+
+// Helper: Draw Solid Trigram Line
+const renderSolidLine = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.fill();
+    ctx.stroke();
+};
+
+// Helper: Draw Broken Trigram Line
+const renderBrokenLine = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const halfW = (w - 6) / 2; // 6px gap
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, halfW, h);
+    ctx.rect(6 / 2, -h / 2, halfW, h);
+    ctx.fill();
+    ctx.stroke();
 };
 
 // 向后兼容导出

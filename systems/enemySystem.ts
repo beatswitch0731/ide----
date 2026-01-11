@@ -37,6 +37,10 @@ export const spawnEnemy = (
     now: number,
     map?: TileType[][]
 ): number => { // Returns new lastSpawnTime
+    // [FAILSAFE] Block spawning completely on Training Grid
+    if (stats.currentMapType === MapType.TRAINING_GRID) {
+        return lastSpawnTime;
+    }
 
     // Spawn Rate logic
     const spawnRate = (1800 - (stats.wave * 20));

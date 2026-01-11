@@ -44,7 +44,7 @@ import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderC
 import { renderBoatSprite as _renderBoatSprite } from '@/src/features/props/VehicleRenderer';
 import { drawShrine as _drawShrine } from '@/src/features/props/ShrineRenderer';
 import { drawTornado as _drawWeatherTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '@/src/features/effects/WeatherEffectRenderer';
-import { drawVoidSlash as _drawVoidSlash, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado, drawVoidFlash as _drawVoidFlash, drawChaosTide as _drawChaosTide, renderHeavenExecution as _drawHeavenExecution, renderSpiritBladeProjectile as _renderSpiritBladeProjectile } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
+import { drawVoidSlash as _drawVoidSlash, renderS1Gathering as _renderS1Gathering, renderS1Impact as _renderS1Impact, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado, drawVoidFlash as _drawVoidFlash, drawChaosTide as _drawChaosTide, renderHeavenExecution as _drawHeavenExecution, renderSpiritBladeProjectile as _renderSpiritBladeProjectile, renderJiuQi } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
 import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawNebulaField as _drawNebulaField, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
 import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave } from '@/src/features/bosses/titan/TitanSkillRenderer';
@@ -2414,14 +2414,14 @@ const _drawShadowClone = (ctx: CanvasRenderingContext2D, p: Entity, time: number
     ctx.restore();
 };
 
-export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectiles: Entity[], time: number, camera: Vector2) => {
+export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectiles: Entity[], time: number, camera: Vector2, assets?: any) => {
     projectiles.forEach(p => {
         if (p.projectileType === 'INK_DOMAIN') return; // Do not render controller
 
         if (p.projectileType === 'BULLET') _drawDetailedBullet(ctx, p);
         else if (p.projectileType === 'VOID_FLASH') _drawVoidFlash(ctx, p, time);
         else if (p.projectileType === 'CHAOS_TIDE') _drawChaosTide(ctx, p, time);
-        else if (p.projectileType === 'HEAVEN_EXECUTION') _drawHeavenExecution(ctx, p, time);
+        else if (p.projectileType === 'HEAVEN_EXECUTION') renderJiuQi(ctx, p, time, assets?.jiuQiSword);
         else if (p.projectileType === 'ELECTRO_LASSO_THROW') _drawElectroLasso(ctx, p, time);
         else if (p.projectileType === 'MAGNETIC_FIELD') _drawMagneticField(ctx, p, time);
         else if (p.projectileType === 'ELECTRO_BLAST') _drawElectroBlast(ctx, p, time);
@@ -2456,8 +2456,15 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'TALISMAN_HIT_BAGUA') drawTalismanHitBagua(ctx, p); // NEW: Hit effect
         else if (p.projectileType === 'GRAVITY_WELL') drawGravityWell(ctx, p, time);
         else if (p.projectileType === 'GRAVITY_VORTEX') drawGravityVortex(ctx, p, time); // NEW: S2 Targeting Vortex
-        else if (p.projectileType === 'GRAVITY_VORTEX') drawGravityVortex(ctx, p, time); // NEW: S2 Targeting Vortex
+        // [REF] S1 V2 Three-Stage Visuals
+        else if (p.projectileType === 'S1_SLASH_V2') _drawVoidSlash(ctx, p, time);
+        else if (p.projectileType === 'S1_GATHERING') {
+            const progress = 1 - ((p.duration || 0) / (p.maxDuration || 1));
+            _renderS1Gathering(ctx, p.pos, progress);
+        }
+        else if (p.projectileType === 'S1_IMPACT') _renderS1Impact(ctx, p);
         else if (p.projectileType === 'VOID_RIFT') drawVoidRift(ctx, p, time); // NEW: S3 Cosmic Rift
+
         else if (p.projectileType === 'LIGHTNING_STRIKE') renderLightningStrike(ctx, p.pos, time, p.duration || 60); // NEW: S1 Render
         // else if (p.projectileType === 'SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // DUPLICATE REMOVED
         else if (p.projectileType === 'VOID_SPIRIT_SWORD') drawSpiritSword(ctx, p, time); // NEW: S3 Evolution Gate Variant
