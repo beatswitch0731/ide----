@@ -44,7 +44,7 @@ import { renderRuinPillar as _renderRuinPillar, renderCorruptedHeart as _renderC
 import { renderBoatSprite as _renderBoatSprite } from '@/src/features/props/VehicleRenderer';
 import { drawShrine as _drawShrine } from '@/src/features/props/ShrineRenderer';
 import { drawTornado as _drawWeatherTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '@/src/features/effects/WeatherEffectRenderer';
-import { drawVoidSlash as _drawVoidSlash, renderS1Gathering as _renderS1Gathering, renderS1Impact as _renderS1Impact, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado, drawVoidFlash as _drawVoidFlash, drawChaosTide as _drawChaosTide, renderHeavenExecution as _drawHeavenExecution, renderSpiritBladeProjectile as _renderSpiritBladeProjectile, renderJiuQi } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
+import { drawVoidSlash as _drawVoidSlash, renderS1Gathering as _renderS1Gathering, renderS1Impact as _renderS1Impact, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado, drawVoidFlash as _drawVoidFlash, drawChaosTide as _drawChaosTide, renderHeavenExecution as _drawHeavenExecution, renderSpiritBladeProjectile as _renderSpiritBladeProjectile, renderJiuQi, renderS2RetractHit } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
 import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawNebulaField as _drawNebulaField, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
 import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave } from '@/src/features/bosses/titan/TitanSkillRenderer';
@@ -2463,6 +2463,7 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
             _renderS1Gathering(ctx, p.pos, progress);
         }
         else if (p.projectileType === 'S1_IMPACT') _renderS1Impact(ctx, p);
+        else if (p.projectileType === 'S2_RETRACT_HIT') renderS2RetractHit(ctx, p);
         else if (p.projectileType === 'VOID_RIFT') drawVoidRift(ctx, p, time); // NEW: S3 Cosmic Rift
 
         else if (p.projectileType === 'LIGHTNING_STRIKE') renderLightningStrike(ctx, p.pos, time, p.duration || 60); // NEW: S1 Render

@@ -2775,3 +2775,87 @@ export const renderInkLandscape = (
 
     ctx.restore();
 };
+
+/**
+ * 剑灵·回锋 - 命中特效 (Ink Return Hit)
+ * Structure:
+ * 1. Ink Burst (Background)
+ * 2. Spirit Ripple (Cyan, Sharp, Thin)
+ * 3. Flash Cut (Foreground)
+ */
+export const renderS2RetractHit = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity
+): void => {
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+
+    const maxDur = p.maxDuration || 25;
+    const progress = 1 - (p.duration! / maxDur); // 0 -> 1
+    const rotation = p.rotation || 0;
+
+    // 1. Ink Burst (Instant expansion, slow fade)
+    ctx.save();
+    const inkScale = 0.5 + progress * 0.5;
+    ctx.scale(inkScale, inkScale);
+    ctx.globalAlpha = 1 - progress;
+
+    // Irregular Ink Blob
+    ctx.fillStyle = '#0e7490'; // Dark Cyan (Cyan-900 like)
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const r = (p.radius || 60) * (0.8 + Math.sin(i * 1.5 + progress * 5) * 0.2);
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Spirit Ripple (气·涟漪) - The Goal: Cyan, Sharp, Thin
+    const rippleCount = 2;
+    ctx.lineWidth = 2; // Sharp line
+    ctx.strokeStyle = '#22d3ee'; // Bright Cyan
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#06b6d4'; // Cyan Glow
+
+    for (let i = 0; i < rippleCount; i++) {
+        // Staggered ripples
+        const rDelay = i * 0.15;
+        if (progress > rDelay) {
+            const rProg = (progress - rDelay) / (1 - rDelay);
+            const rRadius = (p.radius || 60) * rProg * 1.5;
+            const rAlpha = (1 - rProg); // Linear fade
+
+            ctx.globalAlpha = rAlpha;
+            ctx.beginPath();
+            ctx.arc(0, 0, rRadius, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+    }
+
+    // 3. Flash Cut (光·一闪) - Foreground Slash
+    if (progress < 0.6) {
+        ctx.rotate(rotation);
+        const flashProg = progress / 0.6; // 0->1 fast
+        const flashLen = (p.radius || 60) * 2.5;
+        const flashWidth = 6 * (1 - flashProg);
+
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 1 - flashProg;
+        ctx.fillStyle = '#cffafe'; // White-Cyan
+
+        // Draw a sharp diamond shape for the cut
+        ctx.beginPath();
+        ctx.moveTo(-flashLen / 2, 0);
+        ctx.lineTo(0, -flashWidth);
+        ctx.lineTo(flashLen / 2, 0);
+        ctx.lineTo(0, flashWidth);
+        ctx.fill();
+    }
+
+    ctx.restore();
+};

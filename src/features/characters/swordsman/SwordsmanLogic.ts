@@ -38,6 +38,9 @@ export const updateSwordsman = (ctx: CombatContext, dt: number) => {
         player.castAnim -= dt / 16.67; // Decrement by frame
         if (player.castAnim < 0) player.castAnim = 0;
     }
+
+    // [FIX] S1 Gathering Effect Follow Logic (Prevent "trailing behind")
+    updateS1GatheringPosition(ctx);
 };
 
 // =========================================================================
@@ -200,6 +203,23 @@ const updateSwordsmanParticles = (ctx: CombatContext, dt: number) => {
                 if (p.duration) p.duration -= timeScale;
                 if (p.duration! <= 0) particles.splice(i, 1);
             }
+        }
+    }
+}
+
+
+/**
+ * [FIX] Sync S1 Gathering Effect to Player Position
+ * Prevents the "visual lag" where the effect stays behind when player moves.
+ */
+const updateS1GatheringPosition = (ctx: CombatContext) => {
+    const { player, projectiles } = ctx;
+    const VISUAL_OFFSET_Y = -15; // Derived from spawn logic (spawnY + 30 where spawnY = pos.y - 45)
+
+    for (const p of projectiles) {
+        if (p.projectileType === 'S1_GATHERING' && p.ownerId === player.id) {
+            p.pos.x = player.pos.x;
+            p.pos.y = player.pos.y + VISUAL_OFFSET_Y;
         }
     }
 }
@@ -755,27 +775,31 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
                         e.hitFlash = 10;
 
                         // [VFX] Enhanced Hit Feedback
-                        addFloatingText("斩!", e.pos.x, e.pos.y - 40, '#facc15', 2.0);
+                        addFloatingText("斩!", e.pos.x, e.pos.y - 40, '#22d3ee', 2.0); // Cyan text
                         ctx.triggerShake(5, 8); // Add Shake
-                        // NewAudioManager.playHitSound(); // [FIX] Method missing, removed for now
 
-                        // Impact Shockwave
-                        particles.push({
-                            id: Math.random().toString(), type: 'shockwave',
+                        // [NEW] Ink & Spirit Ripple Hit Effect
+                        projectiles.push({
+                            id: Math.random().toString(),
+                            type: 'projectile',
+                            projectileType: 'S2_RETRACT_HIT', // Custom Renderer
                             pos: { x: e.pos.x, y: e.pos.y },
-                            color: '#facc15',
-                            radius: 50, // Larger (30->50)
-                            duration: 20
+                            velocity: { x: 0, y: 0 },
+                            radius: 60,
+                            duration: 25,
+                            maxDuration: 25,
+                            isVisual: true,
+                            rotation: Math.random() * Math.PI * 2 // Random slash angle
                         } as any);
 
-                        // Spark Particles
+                        // Cyan Spark Particles
                         for (let i = 0; i < 5; i++) {
                             particles.push({
                                 id: Math.random().toString(), type: 'particle',
                                 pos: { x: e.pos.x, y: e.pos.y },
-                                velocity: { x: (Math.random() - 0.5) * 10, y: (Math.random() - 0.5) * 10 },
-                                radius: 2 + Math.random() * 3,
-                                color: '#fef08a',
+                                velocity: { x: (Math.random() - 0.5) * 12, y: (Math.random() - 0.5) * 12 },
+                                radius: 2 + Math.random() * 2,
+                                color: '#a5f3fc', // Light Cyan
                                 duration: 15
                             } as any);
                         }

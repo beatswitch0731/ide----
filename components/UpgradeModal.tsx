@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Upgrade } from '../types';
-import { Sword, Wind, Zap, Crosshair, Shield, Copy, Skull, Target, ChevronRight } from 'lucide-react';
+import { Sword, Wind, Zap, Crosshair, Shield, Copy, Skull, Target, ChevronRight, Hexagon, Sparkles } from 'lucide-react';
 
 interface UpgradeModalProps {
   options: Upgrade[];
@@ -10,185 +10,246 @@ interface UpgradeModalProps {
 
 const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title }) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [phase, setPhase] = useState<'DRAWING' | 'REVEAL'>('DRAWING');
+
+  // --- Phase 1: Draw Animation Timer ---
+  useEffect(() => {
+    // Show the rotating ring for 2 seconds, then switch to cards
+    const timer = setTimeout(() => {
+      setPhase('REVEAL');
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const middleIndex = (options.length - 1) / 2;
 
   const getIcon = (icon: string, size: number) => {
+    const props = { size, strokeWidth: 1.5 };
     switch (icon) {
-      case 'sword': return <Sword size={size} />;
-      case 'wind': return <Wind size={size} />;
-      case 'zap': return <Zap size={size} />;
-      case 'crosshair': return <Crosshair size={size} />;
-      case 'shield': return <Shield size={size} />;
-      case 'copy': return <Copy size={size} />;
-      case 'skull': return <Skull size={size} />;
-      case 'target': return <Target size={size} />;
-      default: return <Zap size={size} />;
+      case 'sword': return <Sword {...props} />;
+      case 'wind': return <Wind {...props} />;
+      case 'zap': return <Zap {...props} />;
+      case 'crosshair': return <Crosshair {...props} />;
+      case 'shield': return <Shield {...props} />;
+      case 'copy': return <Copy {...props} />;
+      case 'skull': return <Skull {...props} />;
+      case 'target': return <Target {...props} />;
+      default: return <Zap {...props} />;
     }
   };
 
-  const getRarityStyles = (rarity: string) => {
+  const getRarityConfig = (rarity: string) => {
     switch (rarity) {
       case 'LEGENDARY': return {
-        border: 'border-orange-500',
-        glow: 'shadow-[0_0_30px_rgba(249,115,22,0.6)]',
-        bg: 'bg-gradient-to-br from-orange-950/90 to-black',
-        text: 'text-orange-400',
-        accent: 'bg-orange-500'
+        color: '249, 115, 22', // Orange RGB
+        hex: '#f97316',
+        label: '传说',
+        glow: 'shadow-[0_0_50px_rgba(249,115,22,0.4)]'
       };
       case 'EPIC': return {
-        border: 'border-purple-500',
-        glow: 'shadow-[0_0_30px_rgba(168,85,247,0.6)]',
-        bg: 'bg-gradient-to-br from-purple-950/90 to-black',
-        text: 'text-purple-400',
-        accent: 'bg-purple-500'
+        color: '168, 85, 247', // Purple RGB
+        hex: '#a855f7',
+        label: '史诗',
+        glow: 'shadow-[0_0_50px_rgba(168,85,247,0.4)]'
       };
       case 'RARE': return {
-        border: 'border-blue-500',
-        glow: 'shadow-[0_0_30px_rgba(59,130,246,0.6)]',
-        bg: 'bg-gradient-to-br from-blue-950/90 to-black',
-        text: 'text-blue-400',
-        accent: 'bg-blue-500'
+        color: '59, 130, 246', // Blue RGB
+        hex: '#3b82f6',
+        label: '稀有',
+        glow: 'shadow-[0_0_50px_rgba(59,130,246,0.4)]'
       };
       default: return {
-        border: 'border-slate-500',
-        glow: 'shadow-[0_0_20px_rgba(100,116,139,0.4)]',
-        bg: 'bg-gradient-to-br from-slate-900/90 to-black',
-        text: 'text-slate-400',
-        accent: 'bg-slate-500'
+        color: '148, 163, 184', // Slate RGB
+        hex: '#94a3b8',
+        label: '普通',
+        glow: 'shadow-[0_0_50px_rgba(148,163,184,0.2)]'
       };
     }
   };
 
-  const getRarityLabel = (rarity: string) => {
-    switch (rarity) {
-      case 'LEGENDARY': return '传说';
-      case 'EPIC': return '史诗';
-      case 'RARE': return '稀有';
-      default: return '普通';
-    }
-  };
+  // --- Render: Rotating Ring (Phase 1) ---
+  if (phase === 'DRAWING') {
+    return (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 perspective-[1200px] overflow-hidden select-none">
 
+        {/* User's exact CSS Logic for the Ring */}
+        <div className="relative w-[150px] h-[225px] [transform-style:preserve-3d] animate-[spin_20s_linear_infinite]"
+          style={{
+            animation: 'spin 4s linear infinite', // Faster spin for the intro
+            transform: 'perspective(1000px) rotateX(-15deg)'
+          }}
+        >
+          <style>{`
+                    @keyframes spin {
+                        from { transform: perspective(1000px) rotateX(-15deg) rotateY(0deg); }
+                        to { transform: perspective(1000px) rotateX(-15deg) rotateY(360deg); }
+                    }
+                `}</style>
+
+          {/* The Circle of Cards */}
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="absolute inset-0 border-2 border-blue-500/50 rounded-xl bg-blue-900/20 backdrop-blur-sm"
+              style={{
+                transform: `rotateY(${i * 45}deg) translateZ(200px)`, // translateZ matches the ring radius
+                boxShadow: '0 0 15px rgba(59,130,246,0.5)'
+              }}
+            >
+              <div className="w-full h-full bg-[radial-gradient(circle,rgba(59,130,246,0.4)0%,transparent_80%)] opacity-50" />
+            </div>
+          ))}
+        </div>
+
+        {/* Loading Text */}
+        <div className="absolute bottom-1/4 text-blue-400 font-mono text-sm tracking-[0.5em] animate-pulse flex flex-col items-center gap-2">
+          <Sparkles className="animate-spin" size={20} />
+          <span>正在获取天道赐福...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Render: Card Selection (Phase 2) ---
   return (
-    <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm animate-in fade-in duration-500">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 perspective-[1200px] overflow-hidden font-sans select-none animate-in fade-in zoom-in-95 duration-500">
 
-      {/* Header */}
-      <div className="mb-8 text-center relative z-10">
-        <h2 className="text-5xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-gray-100 via-white to-gray-400 drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
-          {title || "SYSTEM UPGRADE"}
-        </h2>
-        <div className="h-1 w-32 bg-gradient-to-r from-transparent via-white/50 to-transparent mx-auto mt-2" />
-        <p className="text-slate-500 font-mono text-xs tracking-[0.3em] mt-2 uppercase">
-          {title === "技能进化" ? "Select Skill Evolution" : "Choose Your Upgrade Module"}
+      {/* Background Ambience */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_#111_0%,_#000_100%)] z-0 pointer-events-none" />
+
+      {/* Main Content Container */}
+      <div className="relative z-10 w-full max-w-7xl flex flex-col items-center h-full justify-center">
+
+        {/* Header */}
+        <div className="mb-12 text-center transform translate-z-[50px]">
+          <h2 className="text-6xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-500 drop-shadow-[0_10px_10px_rgba(0,0,0,1)]">
+            {title || "系统升级"}
+          </h2>
+          <div className="flex items-center justify-center gap-4 mt-4 opacity-60">
+            <div className="h-px w-24 bg-gradient-to-r from-transparent to-white" />
+            <Hexagon size={16} className="text-blue-400 animate-pulse" />
+            <div className="h-px w-24 bg-gradient-to-l from-transparent to-white" />
+          </div>
+        </div>
+
+        {/* --- Card Row --- */}
+        <div className="flex justify-center items-center w-full gap-16 px-12">
+
+          {options.map((option, idx) => {
+            const config = getRarityConfig(option.rarity);
+            const isHovered = hoveredId === option.id;
+            const isAnyHovered = hoveredId !== null;
+
+            // Layout Math
+            const offsetFromCenter = idx - middleIndex; // -0.5, 0.5 for 2 items
+            const baseRotateY = offsetFromCenter * 8; // Reduce rotation to minimize skew overlap
+            const baseTranslateZ = Math.abs(offsetFromCenter) * -20; // Reduce depth difference
+
+            // Styles
+            let transformStyle = '';
+            let wrapperClass = '';
+
+            if (isHovered) {
+              // HOVER: Pop forward, flatten
+              transformStyle = `perspective(1000px) rotateY(0deg) translateZ(50px) scale(1.1)`;
+              wrapperClass = 'w-[320px] opacity-100 brightness-110 z-[100]';
+            } else if (isAnyHovered) {
+              // DIM: Slight retreat
+              transformStyle = `perspective(1000px) rotateY(${baseRotateY * 0.5}deg) translateZ(-50px) scale(0.95)`;
+              wrapperClass = 'w-[300px] opacity-50 grayscale z-0';
+            } else {
+              // IDLE: Fan
+              transformStyle = `perspective(1000px) rotateY(${baseRotateY}deg) translateZ(${baseTranslateZ}px)`;
+              wrapperClass = 'w-[280px] opacity-90 z-10';
+            }
+
+            return (
+              <div
+                key={option.id}
+                onMouseEnter={() => setHoveredId(option.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                onClick={() => onSelect(option)}
+                className={`
+                    flex-shrink-0 relative h-[450px] transition-all duration-300 ease-out
+                    cursor-pointer [transform-style:preserve-3d] rounded-xl
+                    ${wrapperClass}
+                `}
+                style={{
+                  transform: transformStyle,
+                  marginInline: isHovered ? '20px' : '0' // Extra spacing when expanding
+                }}
+              >
+                {/* --- Visual Card --- */}
+                <div className="absolute inset-0 rounded-xl overflow-hidden border bg-gray-950/90 backdrop-blur-md transition-all duration-300 flex flex-col"
+                  style={{
+                    borderColor: isHovered ? config.hex : 'rgba(255,255,255,0.1)',
+                    boxShadow: isHovered ? `0 0 50px ${config.hex}55` : '0 10px 30px rgba(0,0,0,0.8)'
+                  }}
+                >
+                  {/* Inner Gradient */}
+                  <div
+                    className="absolute inset-0 transition-opacity duration-500"
+                    style={{
+                      background: `radial-gradient(circle at center, rgba(${config.color}, ${isHovered ? 0.3 : 0.05}) 0%, transparent 80%)`
+                    }}
+                  />
+
+                  {/* Scanline */}
+                  <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_50%,rgba(0,0,0,0.4)_50%)] bg-[length:100%_4px] opacity-20 pointer-events-none" />
+
+                  {/* Content */}
+                  <div className="relative h-full flex flex-col p-6 z-10 items-center text-center">
+
+                    {/* Label */}
+                    <div className="w-full flex justify-between items-center mb-6">
+                      <span className="text-[10px] font-bold tracking-[0.3em] uppercase px-2 py-1 rounded border border-white/10 bg-white/5"
+                        style={{ color: config.hex }}>
+                        {config.label}
+                      </span>
+                      {option.description.includes('【专属】') && <Hexagon size={14} className="text-amber-400 animate-spin-slow" />}
+                    </div>
+
+                    {/* Icon */}
+                    <div className={`
+                            mb-6 p-5 rounded-full border border-white/10 bg-white/5 
+                            transition-transform duration-500 
+                            ${isHovered ? 'scale-110 rotate-12' : 'scale-100'}
+                        `}
+                      style={{ color: config.hex, boxShadow: `0 0 30px rgba(${config.color}, 0.2)` }}
+                    >
+                      {getIcon(option.icon, 52)}
+                    </div>
+
+                    {/* Title */}
+                    <h3 className="text-2xl font-bold text-white mb-2 font-serif tracking-wide">
+                      {option.name}
+                    </h3>
+
+                    {/* Divider */}
+                    <div className="w-8 h-0.5 my-4 bg-white/10 rounded-full" />
+
+                    {/* Description */}
+                    <p className={`text-sm text-gray-300 leading-relaxed font-light transition-opacity duration-300 ${isHovered ? 'opacity-100' : 'opacity-60'}`}>
+                      {option.description.replace('【专属】', '')}
+                    </p>
+
+                    {/* Button Visual */}
+                    <div className={`mt-auto w-full py-4 rounded-sm border text-xs font-bold tracking-widest uppercase transition-all duration-300 flex items-center justify-center gap-2
+                             ${isHovered ? 'bg-white text-black border-white' : 'border-white/10 text-white/30 bg-white/5'}`}
+                    >
+                      {isHovered ? "确认选择" : "查看详情"} <ChevronRight size={12} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="absolute bottom-8 text-white/20 text-xs tracking-[0.5em] font-mono animate-pulse">
+          请选择你的进化方向
         </p>
       </div>
-
-      {/* Accordion Container */}
-      <div className="flex gap-3 w-full max-w-6xl h-[500px] px-8 items-center justify-center">
-        {options.map((option, idx) => {
-          const isHovered = hoveredId === (option.id + idx);
-          const styles = getRarityStyles(option.rarity);
-          const isExclusive = option.description.includes('【专属】');
-          const description = isExclusive ? option.description.replace('【专属】', '') : option.description;
-
-          return (
-            <div
-              key={option.id + idx}
-              onMouseEnter={() => setHoveredId(option.id + idx)}
-              onMouseLeave={() => setHoveredId(null)}
-              onClick={() => onSelect(option)}
-              className={`
-                relative h-full flex items-center justify-center rounded-lg cursor-pointer overflow-hidden
-                transition-all duration-500 ease-in-out
-                border border-opacity-50
-                ${styles.border} ${styles.bg}
-                ${isHovered ? 'flex-[4] border-opacity-100 ' + styles.glow : 'flex-1 hover:border-opacity-80'}
-              `}
-            >
-
-              {/* === Collapsed View (Vertical Text) === */}
-              <div className={`
-                absolute inset-0 flex flex-col items-center justify-center transition-all duration-700
-                ${isHovered ? 'opacity-0 translate-y-10 scale-90 pointer-events-none' : 'opacity-100 delay-100'}
-              `}>
-                {/* Vertical Text Container - Fixed Orientation */}
-                <div
-                  className="flex items-center gap-6 h-full justify-center py-10"
-                  style={{ writingMode: 'vertical-rl' }}
-                >
-                  <span className={`text-[10px] font-medium tracking-[0.4em] text-white/30 uppercase whitespace-nowrap border-l border-white/10 pl-2`}>
-                    {option.rarity}
-                  </span>
-                  <span className={`text-3xl font-serif font-bold tracking-widest text-white whitespace-nowrap drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]`}>
-                    {option.name}
-                  </span>
-                  <div className="mt-4 opacity-50 rotate-90">
-                    {getIcon(option.icon, 20)}
-                  </div>
-                </div>
-              </div>
-
-              {/* === Expanded View (Full Details) === */}
-              <div className={`
-                absolute inset-0 p-10 flex flex-col transition-all duration-700
-                ${isHovered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8 pointer-events-none'}
-              `}>
-
-                {/* Background Decoration (Ink Splatter/Cloud vibe) */}
-                <div className={`absolute -top-20 -right-20 w-96 h-96 opacity-10 rounded-full blur-3xl ${styles.accent}`} />
-                <div className="absolute top-0 right-0 p-12 opacity-5 pointer-events-none transform rotate-12 scale-150">
-                  {getIcon(option.icon, 300)}
-                </div>
-
-                {/* Top Badge */}
-                <div className="flex items-start justify-between mb-4 relative z-10">
-                  <div className={`
-                     px-4 py-1.5 rounded-sm text-[10px] font-bold tracking-[0.3em] uppercase border border-white/10
-                     bg-white/5 backdrop-blur-md ${styles.text} shadow-sm
-                   `}>
-                    {getRarityLabel(option.rarity)}
-                  </div>
-                  {isExclusive && (
-                    <div className="flex items-center gap-2 text-amber-500/90 border-b border-amber-500/30 pb-1">
-                      <span className="text-xs font-serif font-bold tracking-widest">专属绝技</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Title */}
-                <h3 className="text-5xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-br from-white via-gray-200 to-gray-500 mb-8 drop-shadow-md">
-                  {option.name}
-                </h3>
-
-                {/* Divider */}
-                <div className="w-full h-px bg-gradient-to-r from-transparent via-white/20 to-transparent mb-8" />
-
-                {/* Description */}
-                <div className="flex-1 relative z-10">
-                  <p className="text-gray-300 text-lg font-serif leading-loose tracking-wide text-justify opacity-90 mix-blend-screen">
-                    {description}
-                  </p>
-                </div>
-
-                {/* Action Button */}
-                <div className="mt-auto pt-8 relative z-10">
-                  <div className={`
-                    group/btn w-full py-4 rounded-sm border border-white/20 bg-white/5 hover:bg-white/10
-                    text-white font-medium tracking-[0.4em] uppercase
-                    flex items-center justify-center gap-3
-                    transition-all duration-300 hover:tracking-[0.5em] hover:border-white/40
-                  `}>
-                    <span>选择此项</span>
-                    <ChevronRight size={14} className="group-hover/btn:translate-x-1 transition-transform" />
-                  </div>
-                </div>
-
-              </div>
-
-            </div>
-          );
-        })}
-      </div>
-
-
     </div>
   );
 };

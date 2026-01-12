@@ -1,27 +1,28 @@
-# Active Context: Bug Fix - Entity Adsorption
+# Active Context: Visual Polish - Swordsman S2
 
 ## 🎯 Current Focus
 
-- Investigating and fixing the "Adsorption" bug where enemies stick to the player in Training Mode.
-- **Completed**: S1 Visual Refactor (Ink & Jade theme).
+- **Completed**: Redesigned Swordsman S2 Retraction Hit Visuals.
+- Replaced "cheap yellow shockwave" with "Spirit Ripple" (Cyan/Ink/Sharp).
 
 ## 🧱 Architecture Decisions
 
-- **Training Mode Map**:
-  - Implemented `TrainingGrid` map generator (`systems/map/rogue/TrainingGrid.ts`) to provide a guaranteed flat, obstacle-free surface.
-  - Replaces the previous behavior where Training Mode fell back to `ForgottenValley` (rogue map), causing invisible mountain collisions that triggered enemy anti-stuck logic.
-  - **Physics**: Player has infinite movement (noclip) on Training Grid, but enemies still respect terrain. The flat map ensures no conflict.
+- **S2 Retract Hit**:
+  - Replaced generic `shockwave` particle with `S2_RETRACT_HIT` projectile.
+  - **Renderer**: `renderS2RetractHit` implements a 3-layer effect:
+    1. Ink Burst (Dark Cyan/Black)
+    2. Spirit Ripple (Sharp Cyan Rings)
+    3. Flash Cut (White/Cyan Diagonal Slash)
 
-- **S1 Visuals** (Previous):
-  - Phase 1 (Gathering): Rendered *behind* character to prevent occlusion. Uses `S1_GATHERING` projectile.
-  - Phase 2 (Slash): Offset by 50px forward.
+- **S1 Visual Logic**:
+  - `S1_GATHERING` is synced to player position.
 
 ## 📝 Key Constants
 
-- **S1_SLASH_V2 Speed**: 25 (Fast)
-- **Training Grid**: 200x200 tiles, Grass only.
+- **S2 Hit Color**: `#22d3ee` (Cyan).
+- **S2 Hit Radius**: 60.
 
 ## 🚧 Next Steps
 
-- **Verify**: User to manually test Training Mode to confirm enemies no longer stick to player.
-- **Monitor**: Check if any other maps have similar invisible collision issues.
+- **Verify**: User to test S2 retraction against enemies.
+- **Monitor**: performance of new canvas drawing calls.
