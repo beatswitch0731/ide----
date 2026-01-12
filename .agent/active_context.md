@@ -1,30 +1,27 @@
-# Active Context: S1 Visual Refactor & Game Loop
+# Active Context: Bug Fix - Entity Adsorption
 
 ## 🎯 Current Focus
 
-- Refactoring Swordsman S1 (Uncharged) to use high-fidelity "Three-Stage" visuals (Gathering, Slash, Impact).
-- Moving away from geometric drawing to Texture/Sprite based rendering for S1.
-- Tuning Game Mode navigation (Retry Button).
+- Investigating and fixing the "Adsorption" bug where enemies stick to the player in Training Mode.
+- **Completed**: S1 Visual Refactor (Ink & Jade theme).
 
 ## 🧱 Architecture Decisions
 
-- **S1 Visuals**:
-  - Phase 1 (Gathering): Separate `S1_GATHERING` projectile (Visual only), duration 15 frames. Uses `s1_aura.png` and `s1_glyph.png`.
-  - Phase 2 (Slash): `S1_SLASH_V2` projectile. Uses `s1_slash_v2.png` with dynamic stretch/squash in `SwordsmanSkillRenderer`.
-  - Phase 3 (Impact): `S1_IMPACT` projectile spawned on hit/expiry. Uses `s1_impact.png` (2x2 sprite sheet).
-- **Asset Location**: All S1 VFX assets in `public/assets/vfx/`.
-- **Rendering Dispatch**: `renderSystem.ts` dispatches to `SwordsmanSkillRenderer`.
-- **Collision Logic**: `GameCanvas.tsx` handles `S1_SLASH_V2` specific hit detection to trigger `S1_IMPACT`.
+- **Training Mode Map**:
+  - Implemented `TrainingGrid` map generator (`systems/map/rogue/TrainingGrid.ts`) to provide a guaranteed flat, obstacle-free surface.
+  - Replaces the previous behavior where Training Mode fell back to `ForgottenValley` (rogue map), causing invisible mountain collisions that triggered enemy anti-stuck logic.
+  - **Physics**: Player has infinite movement (noclip) on Training Grid, but enemies still respect terrain. The flat map ensures no conflict.
+
+- **S1 Visuals** (Previous):
+  - Phase 1 (Gathering): Rendered *behind* character to prevent occlusion. Uses `S1_GATHERING` projectile.
+  - Phase 2 (Slash): Offset by 50px forward.
 
 ## 📝 Key Constants
 
 - **S1_SLASH_V2 Speed**: 25 (Fast)
-- **S1 Duration**: 25 frames
-- **Impact Duration**: 20 frames
-- **Cooldown**: 500ms
+- **Training Grid**: 200x200 tiles, Grass only.
 
 ## 🚧 Next Steps
 
-- Verify S1 visuals in-game.
-- If S1 Charged needs similar refactor, apply later (currently focused on Uncharged).
-- Clean up any unused "VOID_FLASH" assets if deprecated.
+- **Verify**: User to manually test Training Mode to confirm enemies no longer stick to player.
+- **Monitor**: Check if any other maps have similar invisible collision issues.

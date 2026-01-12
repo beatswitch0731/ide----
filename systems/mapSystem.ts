@@ -4,6 +4,7 @@ import { generateRogueSnow } from './map/rogue/RogueSnow';
 import { generateStoryVillage } from './map/story/StoryVillage';
 import { generateDragonPlatform } from './map/DragonPlatformMap';
 import { generateForgottenValley } from './map/rogue/ForgottenValley';
+import { generateTrainingGrid } from './map/rogue/TrainingGrid';
 
 /**
  * MAP FACTORY
@@ -23,6 +24,11 @@ export const generateMapData = (mapType: MapType, weather: WeatherType, gameMode
     }
     if (mapType === MapType.DRAGON_PLATFORM) {
         return generateDragonPlatform();
+    }
+
+    // [NEW] Training Grid (Flat)
+    if (mapType === MapType.TRAINING_GRID) {
+        return generateTrainingGrid();
     }
 
     // [NEW] Default Rogue Map Upgrade: Forgotten Valley

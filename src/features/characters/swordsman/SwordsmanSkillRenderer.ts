@@ -61,11 +61,20 @@ export const renderVoidSlash = (
     // Draw Slash with Center Correction
     // User reported "hit where point" misalignment.
     // User reported "hit where point" misalignment.
+    // [ADJUSTMENT] User requested vertical offset to avoid covering character
+    // "左右可以不用改 上下的有明显覆盖 需要下移上移一点"
+    // Apply offset primarily when aiming Up/Down (Vertical).
+    // Using sin(angle) to detect verticality.
+    const verticalFactor = Math.abs(Math.sin(p.rotation || 0));
+    // Push forward by ~25px when vertical to clear the head/feet
+    const forwardOffset = verticalFactor * 25;
+
     // [DEBUG SCHEME] Standardize Visual Verification
     // Logic Reset: Now using Absolute Center-to-Point Aiming.
     // Visuals should align naturally without offsets.
     const visualOffsetY = 0;
-    const visualOffsetX = 0;
+    // [ADJUSTMENT] Push forward explicitly (Base 50px + Vertical Fix)
+    const visualOffsetX = 50 + forwardOffset;
 
     // [RESET] No asset rotation correction - using pure projectile.rotation
     // ctx.rotate(0); // Effectively no-op, kept for clarity
@@ -79,95 +88,173 @@ export const renderVoidSlash = (
  * Phase 1: Gathering / Charge VFX
  * Called during cast frames
  */
+/**
+ * Phase 1: Gathering / Charge VFX - "Ink & Cyan Mist" (墨韵青岚)
+ * Called during cast frames
+ * 
+ * [REFACTOR NOTE] V3: High-Fidelity Implementation
+ * Abandoning simple geometry. Using blur filters + fluid simulation concepts.
+ */
 export const renderS1Gathering = (
     ctx: CanvasRenderingContext2D,
     pos: { x: number, y: number },
     progress: number // 0 to 1
 ): void => {
-    // Procedural "Void Vortex" V2 - High Fidelity
     ctx.save();
     ctx.translate(pos.x, pos.y);
 
     const time = Date.now();
+    const tSec = time / 1000;
 
-    // [1] Perspective & Breathing
-    const pulse = Math.sin(time / 400) * 0.08;
-    // Scale: 1.2 -> 1.5 + Organic Pulse
-    const baseScale = 1.2 + (progress * 0.3) + pulse;
+    // [CONFIG] Character Safe Zone Radius
+    const R_SAFE = 35;
+    const R_OUTER = 85;
 
-    // Flatten Y heavily for "Ground Fit" perspective (0.55 ratio)
-    ctx.scale(baseScale, baseScale * 0.55);
+    // [1] Base: The Ink Vortex Ring (Surrounding, not touching)
+    ctx.save();
+    ctx.scale(1.2 + progress * 0.4, 0.45); // Perspective flattening
+    ctx.rotate(tSec * 0.5);
 
-    // [2] Render Core (Nebula Gradient)
-    ctx.globalCompositeOperation = 'lighter'; // Additive
+    const strokes = 6;
+    ctx.globalAlpha = 0.8 * progress;
+    ctx.globalCompositeOperation = 'source-over';
 
-    // Deep Core Gradient
-    const gradient = ctx.createRadialGradient(0, 0, 10, 0, 0, 60);
-    gradient.addColorStop(0, 'rgba(34, 211, 238, 0.4)'); // Bright Cyan Core
-    gradient.addColorStop(0.5, 'rgba(96, 165, 250, 0.2)'); // Blue Mid
-    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)'); // Fade Transparent
-
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(0, 0, 60, 0, Math.PI * 2);
-    ctx.fill();
-
-    // [3] Layered Spirit Arcs (Mocking Fluidity)
-    const layers = [
-        { r: 50, w: 6, speed: 400, color: '#22d3ee', alpha: 0.5, span: 1.5 }, // Outer Mist
-        { r: 42, w: 4, speed: 300, color: '#e0f2fe', alpha: 0.8, span: 0.8 }, // White/Cyan Highlight
-        { r: 35, w: 8, speed: -500, color: '#3b82f6', alpha: 0.4, span: 2.0 }, // Inner Deep Blue (Reverse)
-        { r: 55, w: 2, speed: 250, color: '#67e8f9', alpha: 0.3, span: 1.0 }, // Faint Edge
-    ];
-
-    // Global Blur for "Ethereal" look
-    // @ts-ignore
-    if (ctx.filter) ctx.filter = 'blur(3px)';
-
-    layers.forEach((l, index) => {
+    for (let i = 0; i < strokes; i++) {
         ctx.save();
-        ctx.rotate(time / l.speed + index); // Rotation offset
+        const angle = (i / strokes) * Math.PI * 2;
+        ctx.rotate(angle);
+
+        // Move OUT from center to leave safe zone
+        ctx.translate(R_SAFE, 0);
 
         ctx.beginPath();
-        // Dynamic arc length based on progress
-        const currentSpan = l.span + (Math.sin(time / 500 + index) * 0.2);
-        const startAngle = index * 2; // Spread start points
+        // A curved stroke that wraps around
+        // Start relative to translated point (R_SAFE, 0)
+        ctx.moveTo(0, 0);
+        // Curve outward and around. 
+        // Control points need to follow the ring curvature roughly
+        ctx.quadraticCurveTo(15, -15, 60, 5); // Width 60
+        ctx.quadraticCurveTo(20, 15, 0, 0);
 
-        ctx.arc(0, 0, l.r, startAngle, startAngle + currentSpan);
-        ctx.strokeStyle = l.color;
-        ctx.lineWidth = l.w;
-        ctx.lineCap = 'round'; // Soft ends
-        ctx.globalAlpha = l.alpha * (0.3 + progress * 0.7); // Fade in with charge
-        ctx.stroke();
+        const grad = ctx.createLinearGradient(0, 0, 60, 0);
+        grad.addColorStop(0, '#020617'); // Black
+        grad.addColorStop(0.4, '#0f766e'); // Teal
+        grad.addColorStop(1, 'rgba(15, 118, 110, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = '#115e59';
+
+        ctx.fill();
         ctx.restore();
-    });
+    }
+    ctx.restore();
 
-    // [4] Orbiting Particles (Energy Motes)
-    // @ts-ignore
-    if (ctx.filter) ctx.filter = 'blur(1px)'; // Sharper particles
+    // [2] Flow: Jade Silk Ribbons (The "Qi" Binding)
+    // Spiral inward but STOP at safe zone
+    ctx.save();
+    const ribbons = 4;
+    ctx.globalCompositeOperation = 'lighter';
 
-    const particleCount = 6;
-    for (let i = 0; i < particleCount; i++) {
-        const offset = (i / particleCount) * Math.PI * 2;
-        const speed = time / 600;
-        const pRadius = 45 + Math.sin(speed * 2 + i) * 10; // Oscillate radius
-        const angle = speed + offset;
+    for (let i = 0; i < ribbons; i++) {
+        const offset = (i / ribbons) * Math.PI * 2;
+        const speed = tSec * 2.5;
 
-        const px = Math.cos(angle) * pRadius;
-        const py = Math.sin(angle) * pRadius;
+        // Ribbon moves from Outer Rim to Inner Rim (Safe Zone)
+        const rStart = R_OUTER + 20;
+        const rEnd = R_SAFE + 5;
 
-        // Trail size
-        const size = 1.5 + Math.sin(time / 200 + i) * 0.5;
+        // Interpolate current head position based on cycle
+        // But here we want a static spiral shape that might rotate?
+        // Or flowing particles? The previous logic used a curve.
 
         ctx.beginPath();
-        ctx.arc(px, py, size, 0, Math.PI * 2);
-        ctx.fillStyle = '#ccfbf1'; // Very bright teal
-        ctx.globalAlpha = 0.6 + Math.sin(time / 100 + i) * 0.2;
+
+        const theta = offset + speed;
+
+        // P1: Outer Tail
+        const p1x = Math.cos(theta) * rStart;
+        const p1y = Math.sin(theta) * (rStart * 0.5);
+
+        // P2: Inner Head (Stops at Safe Zone)
+        const theta2 = theta + 2.5;
+        const p2x = Math.cos(theta2) * rEnd;
+        const p2y = Math.sin(theta2) * (rEnd * 0.5); // Perspective scaling
+
+        // Control
+        const cpx = Math.cos(theta + 1.2) * (rStart * 0.8);
+        const cpy = Math.sin(theta + 1.2) * (rStart * 0.8 * 0.5);
+
+        ctx.moveTo(p1x, p1y);
+        ctx.quadraticCurveTo(cpx, cpy, p2x, p2y);
+
+        ctx.strokeStyle = '#5eead4';
+        ctx.lineWidth = 3 + Math.sin(i + time / 200) * 1.5;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#ccfbf1';
+        ctx.shadowBlur = 8;
+        ctx.globalAlpha = 0.6 + Math.sin(time / 300 + i) * 0.3;
+
+        ctx.stroke();
+
+        // Head Particle
+        ctx.beginPath();
+        ctx.arc(p2x, p2y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#2dd4bf';
         ctx.fill();
     }
+    ctx.restore();
 
-    // @ts-ignore
-    if (ctx.filter) ctx.filter = 'none';
+    // [3] Atmosphere: Gold Dust (Orbiting Ring)
+    ctx.save();
+    const dustCount = 15;
+    ctx.globalCompositeOperation = 'source-over';
+
+    for (let i = 0; i < dustCount; i++) {
+        const seed = i * 441.0;
+        const cycle = (time + seed) % 2000;
+        const t = cycle / 2000;
+
+        // Ring Orbit
+        const height = 60 * t; // Rising
+        const orbitR = R_SAFE + 15 + Math.sin(t * 10) * 10; // Varied radius > Safe Zone
+        const angle = seed + t * 4;
+
+        const px = Math.cos(angle) * orbitR;
+        const py = -height + Math.sin(angle) * (orbitR * 0.3) + 15;
+
+        const alpha = Math.sin(t * Math.PI) * progress;
+
+        if (alpha > 0.01) {
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#f59e0b';
+            ctx.shadowBlur = 3;
+            ctx.shadowColor = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    ctx.restore();
+
+    // [4] Ring Glow (Floor)
+    ctx.save();
+    ctx.scale(1.0, 0.5);
+    // Donut Gradient
+    const ringGrad = ctx.createRadialGradient(0, 0, R_SAFE, 0, 0, R_OUTER);
+    ringGrad.addColorStop(0, 'rgba(45, 212, 191, 0)'); // Transparent Core
+    ringGrad.addColorStop(0.2, 'rgba(45, 212, 191, 0.4)'); // Inner Glow
+    ringGrad.addColorStop(1, 'rgba(0,0,0,0)'); // Outer Fade
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = ringGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, R_OUTER, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     ctx.restore();
 };
 

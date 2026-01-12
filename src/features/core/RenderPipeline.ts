@@ -213,6 +213,12 @@ export class RenderPipeline {
         ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1;
         ripples.forEach(r => { ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); });
 
+        // [FIX] Background Projectiles (e.g. S1 Gathering to avoid occlusion)
+        const bgProjectiles = projectiles.filter(p => p.projectileType === 'S1_GATHERING');
+        if (bgProjectiles.length > 0) {
+            RenderSystem.batchRenderProjectiles(ctx, bgProjectiles, time, camera, assets);
+        }
+
         // Sprite Render List
         const viewBuffer = 150 / dynamicZoom;
         const minX = camera.x - viewBuffer;
@@ -363,6 +369,8 @@ export class RenderPipeline {
         const visibleProjectiles: Entity[] = [];
         for (let i = 0; i < projectiles.length; i++) {
             const p = projectiles[i];
+            if (p.projectileType === 'S1_GATHERING') continue; // Rendered in background
+
             if ((p.projectileType !== 'INK_DOMAIN' && p.projectileType !== 'FINALE_TRIGGER') && (p.projectileType === 'BEAM' || (p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY))) {
                 visibleProjectiles.push(p);
             }
