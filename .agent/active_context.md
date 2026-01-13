@@ -1,28 +1,30 @@
-# Active Context: Visual Polish - Swordsman S2
+# Active Context
 
 ## 🎯 Current Focus
 
-- **Completed**: Redesigned Swordsman S2 Retraction Hit Visuals.
-- Replaced "cheap yellow shockwave" with "Spirit Ripple" (Cyan/Ink/Sharp).
+- **Goal**: Fix the "black screen" issue in the Gacha animation (`UpgradeModal.tsx`).
+- **Status**: applied `mix-blend-mode: screen` to the video element to filter out the black background. Restored the full UI after a sanity check.
 
 ## 🧱 Architecture Decisions
 
-- **S2 Retract Hit**:
-  - Replaced generic `shockwave` particle with `S2_RETRACT_HIT` projectile.
-  - **Renderer**: `renderS2RetractHit` implements a 3-layer effect:
-    1. Ink Burst (Dark Cyan/Black)
-    2. Spirit Ripple (Sharp Cyan Rings)
-    3. Flash Cut (White/Cyan Diagonal Slash)
-
-- **S1 Visual Logic**:
-  - `S1_GATHERING` is synced to player position.
+- **Rendering**: 3-Layer System
+  1. **Static Background**: `opacity-0` -> `opacity-100` (Always present, base layer).
+  2. **Video Layer**: `mix-blend-screen` (Only visible during animation, filters black pixels).
+  3. **UI Layer**: Cards and Text (Appears after animation).
+- **State Management**: Using `video.currentTime` and `onEnded` to drive phase transitions ('DRAWING' -> 'REVEAL').
+- **Autoplay Handling**: Robust `Promise`-based play attempt with muted fallback.
 
 ## 📝 Key Constants
 
-- **S2 Hit Color**: `#22d3ee` (Cyan).
-- **S2 Hit Radius**: 60.
+- **Assets**:
+  - Video: `/aaapick/picking.mp4`
+  - Static BG: `/aaapick/static.png`
+- **Timing**:
+  - Phase Switch: `video.currentTime > 2.5s`
+  - Timeout Fallback: `3500ms`
 
 ## 🚧 Next Steps
 
-- **Verify**: User to test S2 retraction against enemies.
-- **Monitor**: performance of new canvas drawing calls.
+- [ ] User to verify if `mix-blend-mode: screen` resolves the black screen issue.
+- [ ] If issue persists, investigate video encoding (H.264 vs H.265) or hardware acceleration.
+- [ ] Fine-tune animation timing if needed.

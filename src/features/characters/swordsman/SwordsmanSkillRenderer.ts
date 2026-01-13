@@ -781,141 +781,108 @@ export const drawWindDragon = renderWindDragon;
 
 import { inputManager } from '@/src/features/input/InputManager';
 
+// [ASSET] S2 Spirit Sword (User Provided)
+const s2SwordImg = new Image();
+// Add timestamp to force reload cache
+s2SwordImg.src = `/assets/mapplants/可用资产库/剑客/剑客s2/飞剑建模.png?t=${Date.now()}`;
+
 // ============================================================
 // SHARED: Spirit Blade Sprite (Heavy Relic - "Dragon Slayer")
 // ============================================================
+// Helper: Drawing the new detailed sprite (Shared by projectile and item renderer)
+// ============================================================
+
+// Helper: Shared Offscreen Canvas for Tinting
+// Created once to avoid GC overhead
+let _tintCanvas: HTMLCanvasElement | null = null;
+let _tintCtx: CanvasRenderingContext2D | null = null;
+
+const getTintContext = (w: number, h: number) => {
+    if (!_tintCanvas) {
+        _tintCanvas = document.createElement('canvas');
+        _tintCtx = _tintCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    // Resize if needed (growth only to minimize realloc)
+    if (_tintCanvas && (_tintCanvas.width < w || _tintCanvas.height < h)) {
+        _tintCanvas.width = Math.max(_tintCanvas.width || 0, w);
+        _tintCanvas.height = Math.max(_tintCanvas.height || 0, h);
+    }
+    return { canvas: _tintCanvas, ctx: _tintCtx };
+};
+
 // Helper: Draw the new detailed sprite (Shared by projectile and item renderer)
-export const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: string, glow: string, scale: number = 1.0) => {
+export const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: string, glow: string, scale: number = 1.0, time: number = 0) => {
+    // Safety check for asset loading
+    if (!s2SwordImg.complete || s2SwordImg.naturalWidth === 0) {
+        // Fallback: Use old logic or just a simple placeholder while loading
+        ctx.fillStyle = color;
+        ctx.fillRect(-5, -40, 10, 80);
+        return;
+    }
+
     ctx.save();
     ctx.scale(scale, scale);
-    // Reference Palettes
-    const C_BRONZE_DARK = '#78350f';
-    const C_BRONZE_MID = '#b45309';
-    const C_BRONZE_LIGHT = '#d97706';
-    const C_STONE_DARK = '#334155';
-    const C_STONE_MID = '#64748b';
-    const C_STONE_LIGHT = '#94a3b8';
-    const C_RUNE_GLOW = '#4ade80'; // Bright Green
-    const C_WRAP = '#3f2c2c'; // Dark Leather
-    // --- 1. BLADE (The Ancient Stone) ---
-    ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(85, -6);
-    ctx.lineTo(100, 0);
-    ctx.lineTo(85, 6);
-    ctx.lineTo(0, 12);
-    ctx.closePath();
+    ctx.imageSmoothingEnabled = true; // Ensure smoothing is ON for high-res assets
+    ctx.imageSmoothingQuality = 'high'; // Max quality
 
-    const bladeGrad = ctx.createLinearGradient(0, -12, 0, 12);
-    bladeGrad.addColorStop(0, C_STONE_DARK);
-    bladeGrad.addColorStop(0.3, C_STONE_MID);
-    bladeGrad.addColorStop(0.5, C_STONE_LIGHT);
-    bladeGrad.addColorStop(0.7, C_STONE_MID);
-    bladeGrad.addColorStop(1, C_STONE_DARK);
-    ctx.fillStyle = bladeGrad;
-    ctx.fill();
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    // Fuller (Blood Groove)
-    ctx.fillStyle = '#1e293b';
-    ctx.beginPath();
-    ctx.moveTo(5, -5);
-    ctx.lineTo(75, -2);
-    ctx.lineTo(75, 2);
-    ctx.lineTo(5, 5);
-    ctx.fill();
-    // --- 2. RUNES ---
-    ctx.shadowColor = C_RUNE_GLOW;
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = C_RUNE_GLOW;
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
+    // [MOD] Draw Texture
+    // Resolution Multiplier: Render high, display low (Downsampling for sharpness)
+    const displayH = 140;
+    const resMult = 3.0; // Internal resolution multiplier
 
-    ctx.beginPath();
-    ctx.moveTo(15, -3); ctx.lineTo(15, 3);
-    ctx.moveTo(15, -3); ctx.lineTo(20, -1); ctx.lineTo(15, 0); ctx.lineTo(20, 3);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(35, 3); ctx.lineTo(38, -3); ctx.lineTo(41, 3);
-    ctx.moveTo(36, 1); ctx.lineTo(40, 1);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(55, -2); ctx.lineTo(60, -2); ctx.lineTo(55, 2); ctx.lineTo(60, 2);
-    ctx.stroke();
+    // Buffer Dimensions (High Res)
+    const bufferH = displayH * resMult;
+    const bufferW = s2SwordImg.width * (bufferH / s2SwordImg.height);
 
-    ctx.shadowBlur = 0;
-    // --- 3. DRAGON GUARD ---
-    ctx.fillStyle = C_BRONZE_DARK;
-    ctx.fillRect(-15, -15, 18, 30);
-    ctx.fillStyle = C_BRONZE_MID;
-    ctx.beginPath();
-    ctx.moveTo(-5, -10);
-    ctx.quadraticCurveTo(0, -20, -12, -22);
-    ctx.quadraticCurveTo(-15, -15, -10, -10);
-    ctx.moveTo(-5, 10);
-    ctx.quadraticCurveTo(0, 20, -12, 22);
-    ctx.quadraticCurveTo(-15, 15, -10, 10);
-    ctx.rect(-12, -10, 14, 20);
-    ctx.fill();
-    ctx.fillStyle = C_BRONZE_LIGHT;
-    ctx.beginPath();
-    ctx.arc(-5, -6, 3, 0, Math.PI * 2);
-    ctx.arc(-5, 6, 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ef4444';
-    ctx.shadowColor = '#ef4444';
-    ctx.shadowBlur = 5;
-    ctx.beginPath();
-    ctx.arc(-5, -6, 1.5, 0, Math.PI * 2);
-    ctx.arc(-5, 6, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#3f2c2c';
-    ctx.beginPath();
-    ctx.arc(0, -2, 1, 0, Math.PI * 2);
-    ctx.arc(0, 2, 1, 0, Math.PI * 2);
-    ctx.fill();
-    // --- 4. HILT ---
-    ctx.fillStyle = C_WRAP;
-    ctx.fillRect(-45, -4, 30, 8);
+    // Display Dimensions (Screen Size)
+    const displayW = bufferW / resMult;
 
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-        const x = -45 + i * 7;
-        ctx.moveTo(x, -4); ctx.lineTo(x + 5, 4);
-        ctx.moveTo(x, 4); ctx.lineTo(x + 5, -4);
+    // [FIX] Offscreen Rendering for Tint
+    const { canvas: tCanvas, ctx: tCtx } = getTintContext(bufferW, bufferH);
+
+    if (tCanvas && tCtx) {
+        // 1. Clear Work Area
+        tCtx.clearRect(0, 0, bufferW, bufferH);
+        tCtx.imageSmoothingEnabled = true;
+        tCtx.imageSmoothingQuality = 'high';
+
+        // 2. Draw Sword (High Res)
+        tCtx.save();
+        tCtx.translate(bufferW / 2, bufferH / 2);
+        tCtx.drawImage(s2SwordImg, -bufferW / 2, -bufferH / 2, bufferW, bufferH);
+
+        // 3. Apply Gradient Tint (Source-Atop)
+        const t = (time || Date.now()) / 200;
+        tCtx.globalCompositeOperation = 'source-atop';
+
+        const runeGrad = tCtx.createLinearGradient(0, -bufferH / 2, 0, bufferH / 2);
+        runeGrad.addColorStop(0, 'rgba(74, 222, 128, 0.2)');
+        runeGrad.addColorStop(0.5 + Math.sin(t) * 0.3, 'rgba(190, 242, 100, 0.3)');
+        runeGrad.addColorStop(1, 'rgba(34, 211, 238, 0.4)');
+
+        tCtx.fillStyle = runeGrad;
+        tCtx.fillRect(-bufferW / 2, -bufferH / 2, bufferW, bufferH);
+        tCtx.restore();
+
+        // 4. Draw Final Result to Main Context (Scaled Down)
+        // Draw the High-Res buffer into the Low-Res display rect
+        ctx.drawImage(tCanvas, 0, 0, bufferW, bufferH, -displayW / 2, -displayH / 2, displayW, displayH);
+    } else {
+        // Fallback
+        ctx.drawImage(s2SwordImg, -displayW / 2, -displayH / 2, displayW, displayH);
     }
-    ctx.stroke();
-    // --- 5. POMMEL ---
-    ctx.fillStyle = C_BRONZE_MID;
+
+    // [VFX] Tip Trail (High-Frequency Vibration)
+    // Drawn on main ctx (on top of sword)
+    ctx.globalAlpha = 0.3 + Math.sin(time / 50) * 0.2;
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(-48, 0, 6, 0, Math.PI * 2);
+    ctx.arc(0, -displayH / 2 + 5, 3, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = C_BRONZE_LIGHT;
-    ctx.beginPath();
-    ctx.moveTo(-48, -2);
-    ctx.lineTo(-54, -4);
-    ctx.lineTo(-50, 0);
-    ctx.lineTo(-54, 4);
-    ctx.lineTo(-48, 2);
-    ctx.fill();
-    // --- 6. TASSEL ---
-    ctx.strokeStyle = '#ecfccb';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-50, 4);
-    ctx.bezierCurveTo(-55, 10, -45, 15, -50, 25);
-    ctx.stroke();
-    ctx.fillStyle = C_RUNE_GLOW;
-    ctx.beginPath();
-    ctx.arc(-50, 15, 2, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
 };
+
 
 const drawChineseBorder = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
     ctx.save();
@@ -1322,8 +1289,13 @@ export const renderSpiritBlades = (
         const by = Math.sin(angle) * currentRadiusY;
 
         const depth = Math.sin(angle); // -1 = Behind, +1 = Front
+
+        // [MOD] Vertical Bobbing (Breathing Animation)
+        // Independent sine wave for each blade based on index
+        const bobOffset = Math.sin((t * 2) + i) * 15; // +/- 15px float range
+
         ctx.save();
-        ctx.translate(bx, by - 30); // Lift to waist height
+        ctx.translate(bx, by - 30 + bobOffset); // Lift to waist height + Bobbing
 
         // Depth-Based Alpha & Scale
         const depthAlpha = 0.5 + depth * 0.5;
@@ -1335,6 +1307,13 @@ export const renderSpiritBlades = (
         if (isAiming && phase === 'active') {
             ctx.rotate(targetAngle);
         } else {
+            // [MOD] 3D Tilt Logic
+            // Calculate tilt based on "facing" (depth)
+            // Front swords tilt up slightly, back swords tilt down
+            // [FIX] Reduced tilt factor (0.2 -> 0.05) to prevent distortion ("畸形")
+            const tilt = depth * 0.05;
+
+            ctx.transform(1, 0, tilt, 1, 0, 0); // Horizontal skew approximates 3D rolling
             ctx.rotate(angle + Math.PI / 2);
         }
 
@@ -1342,7 +1321,7 @@ export const renderSpiritBlades = (
         const glowColor = isAiming ? '#bef264' : '#22d3ee';
 
         // Draw Sprite
-        drawSpiritBladeSprite(ctx, bladeColor, glowColor, 0.7);
+        drawSpiritBladeSprite(ctx, bladeColor, glowColor, 0.7, t * 1000);
 
         // Trail (Only in Startup/Exit for dynamic feel)
         if (phase === 'STARTUP' || phase === 'EXIT') {
@@ -1417,7 +1396,7 @@ export const renderSpiritBladeProjectile = (
         ctx.scale(1, 0.5); // Perspective squash
         const seed = p.id.charCodeAt(p.id.length - 1);
 
-        // 2. Jagged Cracks (Main)
+        // 2. Jagged Cracks (Main) - [RESTORED]
         ctx.shadowColor = '#4ade80';
         ctx.shadowBlur = 12;
         ctx.strokeStyle = '#bef264'; // Light Lime
@@ -1428,17 +1407,15 @@ export const renderSpiritBladeProjectile = (
         ctx.beginPath();
         const numCracks = 6;
         for (let i = 0; i < numCracks; i++) {
-            // Irregular angles
             const baseAngle = (Math.PI * 2 / numCracks) * i + (seed * 0.1) + ((seed + i) % 5) * 0.2;
             let cx = 0, cy = 0;
-            ctx.moveTo(cx, cy);
+            ctx.moveTo(cx, cy); // Start at impact center
 
             const segments = 4;
-            const totalLen = 35 + (seed * (i + 1) % 20); // varied length
+            const totalLen = 35 + (seed * (i + 1) % 20);
             const segLen = totalLen / segments;
 
             for (let j = 0; j < segments; j++) {
-                // Zig-zag jitter
                 const jitter = (Math.sin(i * 13 + j * 7 + seed) - 0.5) * 0.8;
                 const angle = baseAngle + jitter;
                 cx += Math.cos(angle) * segLen;
@@ -1448,44 +1425,20 @@ export const renderSpiritBladeProjectile = (
         }
         ctx.stroke();
 
-        // 3. Secondary Thin Cracks (Detail)
-        ctx.beginPath();
-        ctx.strokeStyle = '#22c55e'; // Darker Green
-        ctx.lineWidth = 1;
-        ctx.shadowBlur = 0;
-        for (let i = 0; i < numCracks; i++) {
-            if (i % 2 === 0) continue; // Skip some
-            const baseAngle = (Math.PI * 2 / numCracks) * i + (seed * 0.1) + 0.3;
-            let cx = 0, cy = 0;
-            ctx.moveTo(cx, cy);
-            const segments = 2;
-            const segLen = 15;
-            for (let j = 0; j < segments; j++) {
-                const angle = baseAngle + (Math.cos(i * 5 + j) * 0.5);
-                cx += Math.cos(angle) * segLen;
-                cy += Math.sin(angle) * segLen;
-                ctx.lineTo(cx, cy);
-            }
-        }
-        ctx.stroke();
-
-        // 4. Floating Debris (Removed "Green Balls")
-        // Clean impact, only fissures and smoke.
-
         ctx.restore();
-    }
-    // --- 3. SWORD TRANSFORM ---
-    ctx.translate(0, -z);
-    if (isStuck) {
-        ctx.rotate(-(p.rotation || 0));
-        ctx.rotate(Math.PI / 2 - 0.3); // ~75 degrees
-        const seed = p.id.charCodeAt(p.id.length - 1);
-        const roll = ((seed % 10) - 5) * 0.05;
-        ctx.transform(1, roll, 0, 1, 0, 0);
-        ctx.beginPath();
-        ctx.rect(-200, -100, 210, 200);
-        ctx.clip();
-        ctx.translate(-20, 0);
+
+        // [MOD] Restore Legacy logic for Sword Position relative to Fissures
+        // Fissures are drawn at (0,0).
+        // Sword tip needs to be at (0,0).
+        // If Sword Center is (0,0), and Tip is (+70 in Local Y).
+        // If we rotate 90. +Y points Right. So Tip is Right.
+        // Wait, if Rot=0 is Horizontal (Handle Left, Tip Right?).
+        // If Rot=0 is Right. Tip is at (+70, 0).
+        // We want Tip Down (0, +70?).
+        // We need Rotation 90 (PI/2).
+        // So Tip will be at (0, +70).
+        // We want Tip at Ground (0,0).
+        // So we translate (0, -70). 
     } else {
         // Normal Flight Rotation
         const pitch = (p as any).params?.pitch || 0;
@@ -1503,18 +1456,90 @@ export const renderSpiritBladeProjectile = (
     }
     if (isReturning) {
         if (!isStuck) ctx.rotate(Math.PI);
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.3)';
-        ctx.shadowColor = '#facc15';
-        ctx.shadowBlur = 10;
-        ctx.fillRect(20, -12, 120, 24);
-        ctx.shadowBlur = 0;
+
+        // [MOD] Natural Wind Trail (Replacing Yellow Box)
+        const trailLen = 140;
+        const tailWagg = 40 + Math.sin(time / 50) * 10;
+
+        // 1. Core Stream (Fast Air)
+        const windGrad = ctx.createLinearGradient(0, 0, trailLen, 0);
+        windGrad.addColorStop(0, 'rgba(255, 255, 255, 0.6)');
+        windGrad.addColorStop(0.3, 'rgba(200, 255, 220, 0.2)'); // Slight Green tint
+        windGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+        ctx.fillStyle = windGrad;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(tailWagg, 6);
+        ctx.lineTo(trailLen, 0); // Tail tip
+        ctx.lineTo(tailWagg, -6);
+        ctx.fill();
+
+        // 2. Turbulent Streams (Wisps) -> REMOVED per user feedback ("Green Lines")
+        // ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        // ... deleted loop ...
+
+        // 3. Particles (Dust)
+        if (Math.random() < 0.3) {
+            ctx.fillStyle = 'rgba(230, 255, 230, 0.5)';
+            const px = Math.random() * trailLen;
+            const py = (Math.random() - 0.5) * 20;
+            ctx.arc(px, py, Math.random() * 1.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
     }
+
+    // --- 3. SWORD TRANSFORM ---
+    ctx.translate(0, -z);
+
+    // [MOD] Ground Insertion Logic (Vertical Embed)
+    if (isStuck) {
+        // 1. Reset rotation (to align with gravity/impact angle)
+        ctx.rotate(-(p.rotation || 0));
+
+        // [FIX] Scale up 1.5x for impact
+        ctx.scale(1.5, 1.5);
+
+        // 2. Strict Vertical Rotation
+        // User requested "Straight insertion", no diagonal distortion.
+        // 90 degrees (Math.PI / 2) = Tip Down.
+        ctx.rotate(Math.PI / 2);
+
+        // [FIX] REMOVED "transform" (Shear/Skew) which caused distortion.
+        // ctx.transform(1, roll, 0, 1, 0, 0); 
+
+        // 3. Clipping Logic (Ground Line)
+        // We define the "Ground" as Y=0 in this local space.
+        // Clip everything BELOW Y=0 (+Y).
+        ctx.beginPath();
+        // Allow drawing from Top(-200) to 0 (Ground).
+        ctx.rect(-100, -200, 200, 200);
+        ctx.clip();
+
+        // 4. Offset (Depth)
+        // With Rot=90, Tip is Down (+Y).
+        // Center is (0,0). Tip is at +70 (Texture Half Height).
+        // We want Tip to be slightly buried.
+        // If we want Tip to be at Y=+20 (20px deep).
+        // Center needs to be at Y=-50.
+        // Draw sword at -50.
+        // Tip (+70 relative) -> +20.
+        // Clip (0).
+        // Pixels 0 to +20 hidden. Valid.
+        ctx.translate(0, -50);
+    } else {
+        // Normal Flight Rotation
+        const pitch = (p as any).params?.pitch || 0;
+        ctx.rotate((p.rotation || 0) - pitch);
+    }
+
+    // --- 4. FLIGHT / RETURN FX (Legacy) ---
 
     let color = '#cbd5e1';
     let glow = '#bef264'; // Default to Lime/Green (was Cyan #22d3ee)
     if (isReturning) glow = '#eab308'; // Gold when returning
 
-    drawSpiritBladeSprite(ctx, color, glow, 1.2);
+    drawSpiritBladeSprite(ctx, color, glow, 1.2, time);
 
     ctx.restore();
 };
@@ -2477,7 +2502,7 @@ export const drawHeavenExecution = renderHeavenExecution;
 
 // [ASSET] Preload
 const s4ScrollImg = new Image();
-s4ScrollImg.src = "/assets/mapplants/可用资产库/剑客s4/s4pro.png";
+s4ScrollImg.src = "/assets/mapplants/可用资产库/剑客/剑客s4/s4promax.png";
 
 export const renderInkLandscape = (
     ctx: CanvasRenderingContext2D,
