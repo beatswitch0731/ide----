@@ -19,75 +19,128 @@ interface TalismanMaterial {
 // ------------------------------------------------------------------------
 interface TalismanParticle {
     id: number;
+    ringIndex: number;
+    baseAngle: number;
     x: number;
     y: number;
     z: number;
-    baseY: number;
     swayPhase: number;
     rotationY: number;
     scale: number;
     material: TalismanMaterial;
-    neighbors: number[];
+}
+
+interface ScriptureParticle {
+    x: number;
+    y: number;
+    char: string;
+    opacity: number;
+    speed: number;
+    size: number;
+}
+
+interface VoidSparkle {
+    x: number;
+    y: number;
+    size: number;
+    phase: number;
+    speed: number;
+}
+
+interface QiMote {
+    x: number;
+    y: number;
+    size: number;
+    speedY: number;
+    opacity: number;
+    phase: number;
 }
 
 export class FiveElementRenderer {
     private particles: TalismanParticle[] = [];
+    private scriptures: ScriptureParticle[] = [];
+    private sparkles: VoidSparkle[] = [];
+    private qiMotes: QiMote[] = [];
     private atlas: HTMLImageElement | null = null;
     private time: number = 0;
 
-    private readonly RING_COUNT = 3;
     private readonly TALISMANS_PER_RING = [12, 24, 36];
-    private readonly RING_RADIUS = [100, 200, 300];
-
     private readonly PALETTE = {
-        EARTH_PAPER: ['#F5DEB3', '#D2B48C', '#C19A6B'],
-        FIRE_INK: '#D32F2F',
-        METAL_BELL: '#CD7F32',
-        WOOD_JADE: '#2E8B57',
-        WATER_QI: '#9370DB',
-        INK_BLACK: '#0a0a0a',
-        GOLD_PURE: '#fbbf24'
+        PAPER: ['#F5DEB3', '#D2B48C', '#C19A6B'],
+        VERMILION: '#D32F2F',
+        GOLD: {
+            LIGHT: '#FCD34D', // Amber 300
+            BASE: '#F59E0B',  // Amber 500
+            DARK: '#B45309',  // Amber 700
+            GLOW: 'rgba(251, 191, 36, 1.0)' // Amber 400
+        },
+        VOID: {
+            DEEP: '#0F051E',
+            MID: '#2E1065',
+            LIGHT: '#7C3AED'
+        },
+        PURE_WHITE: '#FFFFFF'
     };
-
-    private beamCanvas: HTMLCanvasElement;
-    private beamCtx: CanvasRenderingContext2D;
 
     constructor() {
         this.initformation();
-        this.loadAssets('/assets/vfx/taoist/talisman_atlas.png');
-        this.beamCanvas = document.createElement('canvas');
-        this.beamCanvas.width = 600;
-        this.beamCanvas.height = 1200;
-        this.beamCtx = this.beamCanvas.getContext('2d')!;
+        const bust = `?v=${Date.now()}`;
+        this.loadAssets(`/assets/vfx/taoist/talisman_atlas.png${bust}`);
+        this.initSparkles();
+        this.initQiMotes();
     }
 
     private initformation() {
+        this.particles = [];
         let idCounter = 0;
         this.TALISMANS_PER_RING.forEach((count, ringIndex) => {
-            const radius = this.RING_RADIUS[ringIndex];
             for (let i = 0; i < count; i++) {
                 const angle = (i / count) * Math.PI * 2;
                 this.particles.push({
                     id: idCounter++,
-                    x: Math.cos(angle) * radius, y: 0, z: Math.sin(angle) * radius,
-                    baseY: 0, swayPhase: (angle * 4),
-                    rotationY: -angle, scale: 1.0,
+                    ringIndex: ringIndex,
+                    baseAngle: angle,
+                    x: 0, y: 0, z: 0,
+                    swayPhase: (Math.random() * Math.PI * 2),
+                    rotationY: -angle, scale: 0.1,
                     material: {
                         textureId: Math.floor(Math.random() * 4),
-                        tint: this.PALETTE.EARTH_PAPER[Math.floor(Math.random() * 3)],
-                        glowColor: this.PALETTE.FIRE_INK,
+                        tint: this.PALETTE.PAPER[Math.floor(Math.random() * 3)],
+                        glowColor: this.PALETTE.VERMILION,
                         specular: Math.random() > 0.7 ? 1.0 : 0.0
-                    },
-                    neighbors: []
+                    }
                 });
             }
         });
     }
 
+    private initSparkles() {
+        for (let i = 0; i < 50; i++) {
+            this.sparkles.push({
+                x: (Math.random() - 0.5) * 2000,
+                y: (Math.random() - 0.5) * 2000,
+                size: Math.random() * 3 + 1,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.02 + Math.random() * 0.05
+            });
+        }
+    }
+
+    private initQiMotes() {
+        for (let i = 0; i < 40; i++) {
+            this.qiMotes.push({
+                x: (Math.random() - 0.5) * 240, // Within pillar width
+                y: -(Math.random() * 1600),
+                size: Math.random() * 2 + 0.5,
+                speedY: 2 + Math.random() * 3,
+                opacity: Math.random(),
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+    }
+
     public loadAssets(atlasPath: string) {
-        const img = new Image();
-        img.src = atlasPath;
-        img.onload = () => { this.atlas = img; };
+        const i1 = new Image(); i1.src = atlasPath; i1.onload = () => { this.atlas = i1; };
     }
 
     private drawTrigram(ctx: CanvasRenderingContext2D, trigram: number[], size: number, color: string) {
@@ -101,20 +154,14 @@ export class FiveElementRenderer {
     }
 
     public drawPreview(ctx: CanvasRenderingContext2D, dx: number, dy: number) {
-        ctx.save(); ctx.translate(dx, dy); ctx.scale(1, 0.6);
-        const time = Date.now() * 0.001; const R = 300;
-        ctx.save(); ctx.rotate(time * 0.2); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)'; ctx.lineWidth = 2; ctx.setLineDash([20, 10]); ctx.stroke(); ctx.restore();
-        const trigrams = [[1, 1, 1], [1, 1, 0], [0, 1, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]];
-        ctx.save(); const baguaR = R * 0.8; ctx.globalAlpha = 0.4;
-        for (let i = 0; i < 8; i++) {
-            const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
-            const tx = Math.cos(angle) * baguaR; const ty = Math.sin(angle) * baguaR;
-            ctx.save(); ctx.translate(tx, ty); ctx.rotate(angle + Math.PI / 2); this.drawTrigram(ctx, trigrams[i], 40, '#fbbf24'); ctx.restore();
-        }
-        ctx.restore(); ctx.restore();
-        ctx.save(); ctx.translate(dx, dy); const beamH = 800; const beamGrad = ctx.createLinearGradient(0, 0, 0, -beamH);
-        beamGrad.addColorStop(0, 'rgba(250, 204, 21, 0.2)'); beamGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
-        ctx.fillStyle = beamGrad; ctx.fillRect(-40, -beamH, 80, beamH); ctx.restore();
+        ctx.save(); ctx.translate(dx, dy);
+        const r = 40;
+        ctx.shadowBlur = 10; ctx.shadowColor = this.PALETTE.GOLD.BASE;
+        const grad = ctx.createLinearGradient(-r, -r, r, r);
+        grad.addColorStop(0, this.PALETTE.GOLD.LIGHT); grad.addColorStop(1, this.PALETTE.GOLD.DARK);
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
     }
 
     public renderSpectacle(ctx: CanvasRenderingContext2D, entity: any, time: number) {
@@ -122,341 +169,479 @@ export class FiveElementRenderer {
         if (this.particles.length === 0) this.initformation();
 
         const lifeTime = (Date.now() - (entity.creationTime || entity.createdAt || Date.now()));
-        const DURATION_RISING = 1000;
-        const DURATION_ACTIVE = 3300;
+        const DURATION_RISING = 2400;
+        const DURATION_ACTIVE = 4300; // [UPGRADE] Extended +1s (3300 -> 4300)
         let state = 'RISING'; let progress = 0;
-        const easeOutBack = (x: number) => { const c1 = 1.2; const c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 
         if (lifeTime < DURATION_RISING) { state = 'RISING'; progress = lifeTime / DURATION_RISING; }
         else if (lifeTime < DURATION_RISING + DURATION_ACTIVE) { state = 'ACTIVE'; progress = (lifeTime - DURATION_RISING) / DURATION_ACTIVE; }
         else { state = 'BURNING'; progress = (lifeTime - (DURATION_RISING + DURATION_ACTIVE)) / 800; }
 
-        const animProgress = state === 'RISING' ? easeOutBack(progress) : progress;
         const centerX = entity.pos.x; const centerY = entity.pos.y;
+        const globalTransmutation = state === 'RISING' ? 0 : (state === 'ACTIVE' ? progress : 1.0);
 
-        // [UPGRADE] Gilded Transmutation Logic
-        // 0.0 -> 1.0 mapping across state changes
-        let globalTransmutation = 0;
-        if (state === 'RISING') globalTransmutation = 0;
-        else if (state === 'ACTIVE') globalTransmutation = progress;
-        else globalTransmutation = 1.0;
+        const powerFlicker = 0.9 + Math.sin(time * 0.08) * 0.1 + Math.random() * 0.05;
 
-        // Fusion Logic (Internal Haze Expansion)
-        const FUSION_START_T = 0.6;
-        const fusionProgress = state === 'ACTIVE' && progress > FUSION_START_T
-            ? (progress - FUSION_START_T) / (1 - FUSION_START_T)
-            : (state === 'BURNING' ? 1 : 0);
+        // Render Order: Void -> Sparkles -> Nebula -> Particles -> Floor -> Pillar -> Front Particles
+        this.drawVoidAtmosphere(ctx, centerX, centerY);
+        this.drawVoidSparkles(ctx, centerX, centerY, time);
+        this.drawQiNebula(ctx, centerX, centerY, time);
 
-        // --- 2. Calculate Particles ---
+        // Rotation Speed Control 
+        let rotationAcc = state === 'RISING'
+            ? Math.pow(progress, 3) * 4.0
+            : (state === 'ACTIVE' ? 4.0 + progress * 8.0 : 12.0 * (1 - progress));
+        const rotationAngleBase = (lifeTime / 1000) * rotationAcc;
+
         const perspective = 0.6; const renderList: any[] = [];
-        const RING_CONFIG = [{ r: 160, s: 2.5, dir: 1 }, { r: 280, s: 1.0, dir: -1 }, { r: 400, s: 0.5, dir: 1 }];
 
-        let accumulatedRotation = 0;
-        if (state === 'ACTIVE' || state === 'BURNING') {
-            const activeT = (lifeTime - DURATION_RISING) / 1000;
-            accumulatedRotation = 1.5 * activeT + 0.5 * 3.5 * activeT * activeT;
-        } else {
-            accumulatedRotation = (lifeTime / 1000) * 0.8;
-        }
+        // Phase 31: Harmonic Velocity Configuration
+        const ringConfigs = [
+            { id: 0, r: 160, speed: 1.0, delay: 0.0, spiralH: 500, breathAmp: 3.0 },
+            { id: 1, r: 280, speed: 0.6, delay: 0.12, spiralH: 600, breathAmp: 6.0 },
+            { id: 2, r: 400, speed: 0.35, delay: 0.24, spiralH: 700, breathAmp: 9.0 }
+        ];
 
+        // --- Calculate Particles ---
         this.particles.forEach(p => {
-            const ringIdx = Math.floor(p.id / 36) % 3; const config = RING_CONFIG[ringIdx];
-            const currentAngle = (p.id * (Math.PI / 18)) + (accumulatedRotation * config.s * config.dir);
-            let r = config.r; let yOffset = 0;
-            if (state === 'RISING') { r = r * animProgress; yOffset = (1 - animProgress) * 300; }
-            else if (state === 'BURNING') { yOffset = -progress * 300; r += progress * 150; }
-            else { yOffset = Math.sin(time * 0.002 + ringIdx) * 15; }
+            const config = ringConfigs[p.ringIndex];
+            const currentAngle = p.baseAngle + (rotationAngleBase * config.speed * (p.ringIndex % 2 === 1 ? -1 : 1));
+
+            let r = 0; let yOffset = 0; let alpha = 1; let pScale = 1.0; let birthFlash = 0;
+
+            if (state === 'RISING') {
+                const localProgress = Math.min(1, Math.max(0, (progress - config.delay) * 2.5));
+                const t = 1 - Math.pow(1 - localProgress, 5);
+                const recoil = localProgress > 0.9 ? Math.sin((localProgress - 0.9) * Math.PI * 5) * 8 * (1 - localProgress) : 0;
+
+                r = config.r * t + recoil;
+                yOffset = (1 - t) * config.spiralH;
+                alpha = Math.min(1, localProgress * 8);
+                pScale = 0.2 + 0.8 * t;
+                birthFlash = localProgress > 0 && localProgress < 0.2 ? Math.sin(localProgress * Math.PI / 0.2) : 0;
+            } else if (state === 'BURNING') {
+                r = config.r + progress * 250;
+                yOffset = -progress * 500;
+                alpha = 1 - progress;
+            } else {
+                r = config.r;
+                const swayX = Math.sin(time * 0.002 + p.swayPhase) * (config.breathAmp * 0.6);
+                const swayY = Math.sin(time * 0.003 + p.swayPhase * 1.5) * config.breathAmp;
+                yOffset = swayY;
+                r += swayX;
+            }
+
+            if (alpha <= 0.01) return;
+
             const worldZ = Math.sin(currentAngle) * r;
-            renderList.push({ p, screenX: centerX + Math.cos(currentAngle) * r, screenY: centerY + (worldZ * perspective) - yOffset - 50, depth: worldZ, scale: Math.max(0.1, (0.6 + ((worldZ + 400) / 1000)) * (state === 'BURNING' ? 1 - progress : 1)), currentAngle, r, yOffset });
+            renderList.push({
+                p,
+                screenX: centerX + Math.cos(currentAngle) * r,
+                screenY: centerY + (worldZ * perspective) - yOffset - 50,
+                depth: worldZ,
+                scale: Math.max(0.1, (0.7 + ((worldZ + 400) / 1000)) * pScale),
+                alpha, birthFlash, rotationAngle: (rotationAngleBase * 0.5 + p.id), r, yOffset, currentAngle
+            });
         });
         renderList.sort((a, b) => a.depth - b.depth);
 
-        // --- 1. Atmosphere ---
-        const maxDim = 0.85; let currentDim = state === 'ACTIVE' ? maxDim : maxDim * progress;
-        if (state === 'BURNING') currentDim = maxDim * (1 - progress);
-        if (currentDim > 0.01) this.drawVoidAtmosphere(ctx, centerX, centerY, 800 * (state === 'RISING' ? progress : 1), currentDim, globalTransmutation);
+        // --- Render Floor ---
+        const floorR = 420 * (state === 'RISING' ? Math.min(1, Math.pow(progress, 0.5) * 1.5) : 1);
+        this.drawInkPool(ctx, centerX, centerY, floorR, perspective, state, progress, time, globalTransmutation, powerFlicker);
 
-        // --- 3. Depth-Splitted Rendering ---
-        const floorR = 360 * (state === 'RISING' ? animProgress : 1);
-        const arenaRadius = floorR * 1.35; const arenaH = 650 * (state === 'BURNING' ? 1 - progress : animProgress);
-        const hazeBaseR = (400 + 150 * fusionProgress) * animProgress;
-        const hazeTopR = (150 + 100 * fusionProgress) * animProgress;
-        const hazeHeight = 1200;
-        const arenaOpacity = state === 'ACTIVE' ? 1.0 : (state === 'RISING' ? progress : 1 - progress);
-        const globalAlpha = arenaOpacity * currentDim;
+        // TALISMANS (Back)
+        renderList.forEach(item => { if (item.depth <= 0) this.drawTalisman(ctx, item, rotationAcc); });
 
-        // A. BACK LAYERS
-        if (globalAlpha > 0.05) {
-            this.drawArenaWalls(ctx, centerX, centerY, arenaRadius, arenaH, perspective, 'BACK', globalAlpha, time, globalTransmutation);
-            this.drawVolumetricHaze(ctx, centerX, centerY, hazeBaseR, hazeTopR, hazeHeight, perspective, 'BACK', globalAlpha, time, globalTransmutation);
+        // CORE PILLAR
+        if (state === 'ACTIVE' || state === 'BURNING' || (state === 'RISING' && progress > 0.3)) {
+            ctx.save(); ctx.translate(centerX, centerY);
+
+            let pillarOpacity = 0;
+            if (state === 'RISING') {
+                pillarOpacity = Math.max(0, (progress - 0.3) * 1.5);
+            } else if (state === 'ACTIVE') {
+                pillarOpacity = 1.0;
+            } else {
+                pillarOpacity = 1.0 - progress;
+            }
+            pillarOpacity = Math.min(1, Math.max(0, pillarOpacity));
+
+            this.updateScriptures(time);
+            this.drawCelestialPillarHighDef(ctx, time, pillarOpacity * powerFlicker);
+            ctx.restore();
         }
 
-        // Ambient Qi
-        this.drawAmbientQi(ctx, centerX, centerY, arenaRadius * 0.8, arenaH, perspective, globalAlpha, time, globalTransmutation);
+        // TALISMANS (Front)
+        renderList.forEach(item => { if (item.depth > 0) this.drawTalisman(ctx, item, rotationAcc); });
+    }
 
-        // B. FLOOR (Ink Pool)
-        this.drawInkPool(ctx, centerX, centerY, floorR, perspective, state, progress, time, globalTransmutation);
-
-        // C. FAR PARTICLES -> PILLAR -> NEAR PARTICLES
-        renderList.forEach(item => { if (item.depth <= 0) { this.drawTalismanTrail(ctx, item, centerX, centerY, perspective); this.drawTalisman(ctx, item, state === 'BURNING' ? progress : 0); } });
-        if (state === 'ACTIVE' || state === 'BURNING') { ctx.save(); ctx.translate(centerX, centerY); this.drawCelestialPillarCore(ctx, time, state === 'BURNING' ? progress : 0); ctx.restore(); }
-        renderList.forEach(item => { if (item.depth > 0) { this.drawTalismanTrail(ctx, item, centerX, centerY, perspective); this.drawTalisman(ctx, item, state === 'BURNING' ? progress : 0); } });
-
-        // D. FRONT LAYERS
-        if (globalAlpha > 0.05) {
-            this.drawVolumetricHaze(ctx, centerX, centerY, hazeBaseR, hazeTopR, hazeHeight, perspective, 'FRONT', globalAlpha, time, globalTransmutation);
-            this.drawArenaWalls(ctx, centerX, centerY, arenaRadius, arenaH, perspective, 'FRONT', globalAlpha, time, globalTransmutation);
+    private updateScriptures(time: number) {
+        if (Math.random() < 0.25) {
+            this.scriptures.push({
+                x: (Math.random() - 0.5) * 200,
+                y: 0,
+                char: "道法自然天地同寿乾坤借法万象更新"[Math.floor(Math.random() * 14)],
+                opacity: 0.0,
+                speed: 3 + Math.random() * 4,
+                size: 20 + Math.random() * 12
+            });
         }
+        for (let i = this.scriptures.length - 1; i >= 0; i--) {
+            const p = this.scriptures[i];
+            p.y -= p.speed;
+            if (p.y > -200) p.opacity = Math.min(1, p.opacity + 0.1);
+            else if (p.y < -1200) p.opacity -= 0.02;
+            else p.opacity = Math.min(1, 1 - ((-p.y - 200) / 1000) * 0.5);
 
-        // Ripple Effect
-        if (state === 'BURNING' && progress < 0.5) {
-            ctx.save(); ctx.translate(centerX, centerY); ctx.scale(1, perspective);
-            const rippleR = 400 + progress * 1000;
-            ctx.beginPath(); ctx.arc(0, 0, rippleR, 0, Math.PI * 2);
-            ctx.strokeStyle = `rgba(255, 215, 0, ${(1 - progress * 2) * 0.3})`;
-            ctx.lineWidth = 10; ctx.stroke(); ctx.restore();
+            if (p.opacity <= 0) {
+                this.scriptures.splice(i, 1);
+            }
         }
     }
 
-    private drawInkPool(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, perspective: number, state: string, progress: number, time: number, transmutation: number) {
+    private drawVoidAtmosphere(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+        ctx.save();
+        const grad = ctx.createRadialGradient(cx, cy, 200, cx, cy, 1600);
+        grad.addColorStop(0, 'rgba(46, 16, 101, 0.4)');
+        grad.addColorStop(0.5, 'rgba(15, 5, 30, 0.8)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 1.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - 2000, cy - 2000, 4000, 4000);
+        ctx.restore();
+    }
+
+    private drawVoidSparkles(ctx: CanvasRenderingContext2D, cx: number, cy: number, time: number) {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowBlur = 5; ctx.shadowColor = '#FFFFFF';
+        this.sparkles.forEach(s => {
+            const opacity = 0.3 + 0.7 * Math.sin(time * s.speed + s.phase);
+            if (opacity > 0) {
+                ctx.globalAlpha = opacity;
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
+            }
+        });
+        ctx.restore();
+    }
+
+    private drawQiNebula(ctx: CanvasRenderingContext2D, cx: number, cy: number, time: number) {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.globalCompositeOperation = 'lighter';
+
+        const colors = [
+            { start: 'rgba(124, 58, 237, 0)', mid: 'rgba(139, 92, 246, 0.2)', end: 'rgba(0,0,0,0)', scale: 1.0 },
+            { start: 'rgba(245, 158, 11, 0)', mid: 'rgba(251, 191, 36, 0.15)', end: 'rgba(0,0,0,0)', scale: 0.8 },
+            { start: 'rgba(16, 185, 129, 0)', mid: 'rgba(52, 211, 153, 0.1)', end: 'rgba(0,0,0,0)', scale: 1.2 }
+        ];
+
+        for (let i = 0; i < 3; i++) {
+            const rot = time * 0.00015 * (i + 1) * (i % 2 === 0 ? 1 : -1);
+            const breath = Math.sin(time * 0.0008 + i) * 1.5;
+
+            ctx.save();
+            ctx.rotate(rot);
+            ctx.scale(1 + breath * 0.15, 1 - breath * 0.15);
+
+            const grad = ctx.createRadialGradient(0, 0, 50, 0, 0, 900 + i * 200);
+            grad.addColorStop(0, colors[i].start);
+            grad.addColorStop(0.4, colors[i].mid);
+            grad.addColorStop(1, colors[i].end);
+
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(0, 0, 1200, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+
+    private drawInkPool(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, perspective: number, state: string, progress: number, time: number, transmutation: number, pulseMultiplier: number) {
         ctx.save(); ctx.translate(centerX, centerY); ctx.scale(1, perspective);
         const safeR = Math.max(0.1, r || 0);
 
-        // [UPGRADE] Ink Ripples Logic
-        ctx.save();
-        const poolGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, safeR);
-        const inkAlpha = 0.95 * (1 - transmutation * 0.8); // Ink fades as gold takes over
-        poolGrad.addColorStop(0, `rgba(10, 5, 20, ${inkAlpha})`);
-        poolGrad.addColorStop(0.6, `rgba(20, 10, 40, ${inkAlpha * 0.8})`);
-        poolGrad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = poolGrad;
-        ctx.beginPath(); ctx.arc(0, 0, safeR, 0, Math.PI * 2); ctx.fill();
+        // 1. Deep Void Portal Base
+        ctx.beginPath(); ctx.arc(0, 0, safeR, 0, Math.PI * 2);
+        const voidGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, safeR);
+        voidGrad.addColorStop(0, '#000000');
+        voidGrad.addColorStop(0.85, 'rgba(20, 10, 30, 0.95)');
+        voidGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = voidGrad; ctx.fill();
 
-        // Ripples in the ink
-        if (state === 'RISING') {
-            for (let i = 0; i < 3; i++) {
-                const rippleProgress = (time * 0.001 + i * 0.3) % 1.0;
-                const rippleR = safeR * rippleProgress;
-                ctx.strokeStyle = `rgba(251, 191, 36, ${0.1 * (1 - rippleProgress)})`;
-                ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.arc(0, 0, rippleR, 0, Math.PI * 2); ctx.stroke();
-            }
-        }
-        ctx.restore();
+        if (state !== 'RISING' || progress > 0.25) {
+            const animT = state === 'RISING' ? (progress - 0.25) * 1.5 : (state === 'BURNING' ? 1 - progress : 1.0);
+            const globalAlpha = Math.max(0, animT);
+            const trigramColor = transmutation > 0.5 ? '#f59e0b' : '#fbbf24';
 
-        // [UPGRADE] Gilded Transmutation (Liquid Gold)
-        if (transmutation > 0.1) {
-            const goldR = safeR * transmutation;
-            const goldGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, goldR);
-            goldGrad.addColorStop(0, `rgba(251, 191, 36, ${0.4 * transmutation})`);
-            goldGrad.addColorStop(1, `rgba(180, 120, 30, 0)`);
-            ctx.fillStyle = goldGrad;
-            ctx.beginPath(); ctx.arc(0, 0, goldR, 0, Math.PI * 2); ctx.fill();
-        }
+            const glowIntensity = 10 + (pulseMultiplier - 0.9) * 100;
 
-        // Bagua & Taiji (Unified style)
-        if (state !== 'RISING' || progress > 0.5) {
-            const trigrams = [[1, 1, 1], [1, 1, 0], [0, 1, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]];
-            const baguaAlpha = state === 'BURNING' ? (1 - progress) : Math.min(1, (progress - 0.5) * 2);
-            ctx.globalAlpha = baguaAlpha; const baguaR = r * 0.8;
+            const drawRingLayer = (yOffset: number, alphaMult: number) => {
+                ctx.save(); ctx.translate(0, yOffset);
+                ctx.globalAlpha = Math.max(0, globalAlpha * alphaMult);
 
-            ctx.save(); ctx.rotate(time * 0.0001);
-            for (let i = 0; i < 8; i++) {
-                const angle = (i / 8) * Math.PI * 2 - Math.PI / 2; ctx.save(); ctx.translate(Math.cos(angle) * baguaR, Math.sin(angle) * baguaR); ctx.rotate(angle + Math.PI / 2);
-                // Color shifts from gold to burning red during transmutation
-                const trigramColor = transmutation > 0.5 ? '#f59e0b' : '#fbbf24';
-                ctx.shadowBlur = 10 + transmutation * 20; ctx.shadowColor = trigramColor;
-                this.drawTrigram(ctx, trigrams[i], 50, trigramColor); ctx.restore();
-            }
-            ctx.restore();
-
-            ctx.save(); ctx.rotate(-time * 0.0003); const taijiSize = r * 0.25;
-            const darkColor = transmutation > 0.5 ? '#2d1b4d' : '#1a0a2e';
-            const lightColor = transmutation > 0.5 ? '#fcd34d' : '#CCA340';
-
-            ctx.beginPath(); ctx.arc(0, 0, taijiSize, -Math.PI / 2, Math.PI / 2); ctx.arc(0, taijiSize / 2, taijiSize / 2, Math.PI / 2, -Math.PI / 2, true); ctx.arc(0, -taijiSize / 2, taijiSize / 2, Math.PI / 2, -Math.PI / 2, false); ctx.fillStyle = lightColor; ctx.fill();
-            ctx.beginPath(); ctx.arc(0, 0, taijiSize, Math.PI / 2, -Math.PI / 2); ctx.arc(0, -taijiSize / 2, taijiSize / 2, -Math.PI / 2, Math.PI / 2, true); ctx.arc(0, taijiSize / 2, taijiSize / 2, -Math.PI / 2, Math.PI / 2, false); ctx.fillStyle = darkColor; ctx.fill();
-            ctx.beginPath(); ctx.arc(0, -taijiSize / 2, taijiSize * 0.15, 0, Math.PI * 2); ctx.fillStyle = darkColor; ctx.fill();
-            ctx.beginPath(); ctx.arc(0, taijiSize / 2, taijiSize * 0.15, 0, Math.PI * 2); ctx.fillStyle = lightColor; ctx.fill();
-            ctx.restore();
-        }
-        ctx.restore();
-    }
-
-    private drawCelestialPillarCore(ctx: CanvasRenderingContext2D, time: number, burnProgress: number) {
-        const beamH = 1200 * (1 - burnProgress); if (beamH < 10) return;
-        ctx.globalCompositeOperation = 'lighter';
-        const pulse = Math.sin(time * 0.01) * 0.1 + 1; const mainBaseW = 140 * pulse; const mainTopW = 100 * pulse;
-        const mainGrad = ctx.createLinearGradient(0, 0, 0, -beamH); mainGrad.addColorStop(0, 'rgba(251, 191, 36, 0.4)'); mainGrad.addColorStop(0.3, 'rgba(251, 191, 36, 0.1)'); mainGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = mainGrad; ctx.beginPath(); ctx.moveTo(-mainBaseW / 2, 0); ctx.lineTo(-mainTopW / 2, -beamH); ctx.lineTo(mainTopW / 2, -beamH); ctx.lineTo(mainBaseW / 2, 0); ctx.fill();
-        const flicker = 0.8 + Math.random() * 0.2; const coreBaseW = 40 * flicker; const coreTopW = 10 * flicker;
-        const coreGrad = ctx.createLinearGradient(0, 0, 0, -beamH); coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.9)'); coreGrad.addColorStop(0.4, 'rgba(255, 255, 220, 0.4)'); coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = coreGrad; ctx.shadowBlur = 15; ctx.shadowColor = 'white'; ctx.beginPath(); ctx.moveTo(-coreBaseW / 2, 0); ctx.lineTo(-coreTopW / 2, -beamH); ctx.lineTo(coreTopW / 2, -beamH); ctx.lineTo(coreBaseW / 2, 0); ctx.fill(); ctx.shadowBlur = 0;
-        ctx.lineWidth = 4; ctx.lineCap = 'round'; const coilCount = 40; const coilH = beamH / coilCount;
-        ctx.beginPath(); for (let i = 0; i <= coilCount; i++) { const y = -i * coilH; const radius = (70 * pulse) * (1 - (i / coilCount) * 0.4); const x = Math.cos((time * 0.004) + (i * 0.3)) * radius; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.strokeStyle = 'rgba(255, 215, 0, 0.4)'; ctx.stroke();
-        ctx.beginPath(); for (let i = 0; i <= coilCount; i++) { const y = -i * coilH; const radius = (70 * pulse) * (1 - (i / coilCount) * 0.4); const x = Math.cos((time * 0.004) + (i * 0.3) + Math.PI) * radius; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.strokeStyle = 'rgba(255, 69, 0, 0.3)'; ctx.stroke();
-        ctx.save(); ctx.scale(1, 0.3); const splashR = 180 * (0.9 + Math.random() * 0.2) * (1 - burnProgress); const splashGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(0.1, splashR)); splashGrad.addColorStop(0, 'rgba(255, 255, 255, 0.9)'); splashGrad.addColorStop(0.3, 'rgba(251, 191, 36, 0.7)'); splashGrad.addColorStop(0.7, 'rgba(239, 68, 68, 0.2)'); splashGrad.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = splashGrad; ctx.beginPath(); ctx.arc(0, 0, splashR, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-        ctx.globalCompositeOperation = 'source-over';
-    }
-
-    private drawVolumetricHaze(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, baseR: number, topR: number, h: number, perspective: number, side: 'BACK' | 'FRONT', opacity: number, time: number, transmutation: number) {
-        ctx.save(); ctx.translate(centerX, centerY);
-        const startRad = side === 'BACK' ? Math.PI : 0; const endRad = side === 'BACK' ? Math.PI * 2 : Math.PI;
-        const steps = 30; const stepSize = (endRad - startRad) / steps;
-        ctx.globalCompositeOperation = 'lighter';
-
-        for (let j = 0; j < 2; j++) {
-            const layerOffset = j * 20; const hazeGrad = ctx.createLinearGradient(0, 0, 0, -h);
-            const rVal = j === 0 ? 88 + transmutation * 167 : 139 + transmutation * 117; // Shift to gold
-            const gVal = j === 0 ? 28 + transmutation * 163 : 92 + transmutation * 99;
-            const bVal = j === 0 ? 135 - transmutation * 135 : 246 - transmutation * 246;
-            const tint = `rgba(${rVal}, ${gVal}, ${bVal},`;
-            hazeGrad.addColorStop(0, `${tint} ${0.5 + transmutation * 0.3})`); hazeGrad.addColorStop(0.4, `${tint} 0.2)`); hazeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = hazeGrad;
-
-            for (let i = 0; i < steps; i++) {
-                const a1 = startRad + i * stepSize; const a2 = a1 + stepSize; const midA = (a1 + a2) / 2;
-                const edgeFactor = Math.pow(Math.abs(Math.cos(midA)), 1.2);
-                const waver = Math.sin(time * 0.003 + i * 0.4) * 15;
-                const r1 = baseR + layerOffset + waver;
-                const r2 = topR + layerOffset + waver * 0.5;
-                const hWaver = h + Math.cos(time * 0.002 + i * 0.3) * 30;
-                ctx.globalAlpha = (0.05 + 0.35 * edgeFactor) * opacity;
-                ctx.beginPath(); ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1 * perspective); ctx.lineTo(Math.cos(a2) * r1, Math.sin(a2) * r1 * perspective); ctx.lineTo(Math.cos(a2) * r2, (Math.sin(a2) * r2 * perspective) - hWaver); ctx.lineTo(Math.cos(a1) * r2, (Math.sin(a1) * r2 * perspective) - hWaver); ctx.fill();
-            }
-        }
-        ctx.restore();
-    }
-
-    private drawArenaWalls(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, h: number, perspective: number, side: 'BACK' | 'FRONT', opacity: number, time: number, transmutation: number) {
-        ctx.save(); ctx.translate(centerX, centerY);
-        const startRad = side === 'BACK' ? Math.PI : 0; const endRad = side === 'BACK' ? Math.PI * 2 : Math.PI; const steps = 60; const stepSize = (endRad - startRad) / steps;
-        ctx.globalCompositeOperation = 'lighter';
-
-        // [UPGRADE] Calligraphic Brush-Stroke Rendering
-        for (let j = 0; j < 2; j++) {
-            const wallGrad = ctx.createLinearGradient(0, 0, 0, -h);
-            const rVal = 251 * transmutation + 15 * (1 - transmutation); // Shift from dark ink to gold
-            const gVal = 191 * transmutation + 8 * (1 - transmutation);
-            const bVal = 36 * transmutation + 35 * (1 - transmutation);
-
-            wallGrad.addColorStop(0, `rgba(${rVal}, ${gVal}, ${bVal}, ${0.3 * opacity})`);
-            wallGrad.addColorStop(0.5, `rgba(${rVal}, ${gVal}, ${bVal}, ${0.1 * opacity})`);
-            wallGrad.addColorStop(1, `rgba(${rVal}, ${gVal}, ${bVal}, 0)`);
-            ctx.fillStyle = wallGrad;
-
-            for (let i = 0; i < steps; i++) {
-                const a1 = startRad + i * stepSize; const a2 = a1 + stepSize;
-                const midA = (a1 + a2) / 2;
-                const edgeFactor = Math.pow(Math.abs(Math.cos(midA)), 1.5);
-
-                // [UPGRADE] Brush Stroke Noise (Calligraphic edges)
-                const brushDistort = Math.sin(i * 1.2 + time * 0.001) * 10;
-                const strokeH = h * (0.8 + Math.sin(i * 2.5) * 0.2); // Variable height strokes
-
-                const waverR = Math.cos(time * 0.001 + i * 0.5) * 15 * (1 - transmutation);
-                const rWaver = r + waverR + brushDistort;
-
-                const grain = (Math.sin(time * 0.01 + i * 1.5) * 0.1 + 0.95);
-                ctx.globalAlpha = (0.2 + 0.6 * edgeFactor * grain) * opacity;
-
-                ctx.beginPath();
-                ctx.moveTo(Math.cos(a1) * rWaver, Math.sin(a1) * rWaver * perspective);
-                ctx.lineTo(Math.cos(a2) * rWaver, Math.sin(a2) * rWaver * perspective);
-                ctx.lineTo(Math.cos(a2) * rWaver, (Math.sin(a2) * rWaver * perspective) - strokeH);
-                ctx.lineTo(Math.cos(a1) * rWaver, (Math.sin(a1) * rWaver * perspective) - strokeH);
-                ctx.fill();
-
-                // HDR Highlight
-                if (edgeFactor > 0.9) {
-                    ctx.globalAlpha = (edgeFactor - 0.9) * 5 * opacity * transmutation;
-                    ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.fillStyle = wallGrad;
+                // A. Outer Bagua (Slow Clockwise)
+                ctx.save();
+                ctx.rotate(time * 0.0002);
+                const baguaR = r * 0.9;
+                const trigrams = [[1, 1, 1], [1, 1, 0], [0, 1, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]];
+                ctx.shadowBlur = glowIntensity; ctx.shadowColor = 'rgba(245, 158, 11, 0.5)';
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i / 8) * Math.PI * 2;
+                    ctx.save(); ctx.translate(Math.cos(angle) * baguaR, Math.sin(angle) * baguaR);
+                    ctx.rotate(angle + Math.PI / 2);
+                    this.drawTrigram(ctx, trigrams[i], 62, trigramColor);
+                    ctx.restore();
                 }
-            }
-        }
+                ctx.restore();
 
-        // Golden Silk Fusion
-        if (transmutation > 0.5) {
-            const fusion = (transmutation - 0.5) * 2;
-            ctx.lineWidth = 1; ctx.strokeStyle = `rgba(251, 191, 36, ${0.4 * fusion * opacity})`;
-            for (let i = 0; i < 15; i++) {
-                const angle = startRad + (i / 15) * (endRad - startRad); const px = Math.cos(angle) * r; const py = Math.sin(angle) * r * perspective;
-                ctx.beginPath(); ctx.moveTo(px, py); ctx.bezierCurveTo(px * 0.8, py - h / 3, px * 1.2, py - h * 0.6, px * 0.5, py - h); ctx.stroke();
-            }
-        }
+                // B. Middle Scripture Ring (Medium Counter-Clockwise)
+                ctx.save();
+                ctx.rotate(-time * 0.00035);
+                ctx.font = `italic bold 32px serif`; ctx.fillStyle = trigramColor;
+                const scripture = "道可道非常道名可名非常名无名天地之始有名万物之母";
+                ctx.shadowBlur = glowIntensity * 0.5;
+                for (let i = 0; i < scripture.length; i++) {
+                    const charAngle = (i / scripture.length) * Math.PI * 2;
+                    ctx.save();
+                    ctx.translate(Math.cos(charAngle) * r * 0.62, Math.sin(charAngle) * r * 0.62);
+                    ctx.rotate(charAngle + Math.PI / 2);
+                    ctx.fillText(scripture[i], -16, 0);
+                    ctx.restore();
+                }
+                ctx.restore();
 
+                // C. Core "Master Taiji Ball"
+                ctx.save();
+                const taijiR = r * 0.32;
+                ctx.rotate(time * 0.001);
+                ctx.scale(1, 1);
+
+                // Yang (Gold)
+                ctx.beginPath(); ctx.arc(0, 0, taijiR, -Math.PI / 2, Math.PI / 2); ctx.arc(0, taijiR / 2, taijiR / 2, Math.PI / 2, -Math.PI / 2, true); ctx.arc(0, -taijiR / 2, taijiR / 2, Math.PI / 2, -Math.PI / 2, false);
+                const yangGrad = ctx.createRadialGradient(-taijiR * 0.2, -taijiR * 0.2, 0, 0, 0, taijiR * 1.2);
+                yangGrad.addColorStop(0, '#FFFBEB');
+                yangGrad.addColorStop(0.3, '#FCD34D');
+                yangGrad.addColorStop(1, '#B45309');
+                ctx.fillStyle = yangGrad; ctx.fill();
+
+                // Yin (Dark Obsidian)
+                ctx.beginPath(); ctx.arc(0, 0, taijiR, Math.PI / 2, -Math.PI / 2); ctx.arc(0, -taijiR / 2, taijiR / 2, -Math.PI / 2, Math.PI / 2, true); ctx.arc(0, taijiR / 2, taijiR / 2, -Math.PI / 2, Math.PI / 2, false);
+                const yinGrad = ctx.createRadialGradient(-taijiR * 0.2, taijiR * 0.2, 0, 0, 0, taijiR * 1.2);
+                yinGrad.addColorStop(0, '#4B5563');
+                yinGrad.addColorStop(0.3, '#1F2937');
+                yinGrad.addColorStop(1, '#000000');
+                ctx.fillStyle = yinGrad; ctx.fill();
+
+                // Dots
+                ctx.shadowBlur = 10; ctx.shadowColor = '#FFFFFF';
+                ctx.beginPath(); ctx.arc(0, -taijiR / 2, taijiR * 0.12, 0, Math.PI * 2); ctx.fillStyle = '#111827'; ctx.fill();
+                ctx.beginPath(); ctx.arc(0, taijiR / 2, taijiR * 0.12, 0, Math.PI * 2); ctx.fillStyle = '#FEF3C7'; ctx.fill();
+
+                ctx.restore();
+
+                ctx.restore();
+            };
+
+            drawRingLayer(12, 0.4);
+            drawRingLayer(0, 1.0);
+        }
         ctx.restore();
     }
 
-    private drawAmbientQi(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, h: number, perspective: number, opacity: number, time: number, transmutation: number) {
-        ctx.save(); ctx.translate(centerX, centerY); ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 60; i++) {
-            const seed = (i * 23.45 + time * 0.0005);
-            const dist = r * (0.2 + 0.8 * Math.abs(Math.sin(seed * 0.2)));
-            const angle = seed * 3.14 + (i * 0.1);
-            const px = Math.cos(angle) * dist;
-            const py = Math.sin(angle) * dist * perspective;
-            const yOff = -(i * 123.45 + time * 0.1) % (h * 1.5);
+    // [UPGRADE] Phase 33: True 3D Cylinder
+    private drawCelestialPillarHighDef(ctx: CanvasRenderingContext2D, time: number, opacity: number) {
+        if (opacity <= 0.01) return;
+        const w = 260;
+        const h = 1600;
+        const capPerspective = 0.35; // Cylinder Top/Bottom curvature
+        const rx = w / 2;
+        const ry = rx * capPerspective;
 
-            const flicker = Math.sin(time * 0.01 + i) * 0.5 + 0.5;
-            ctx.globalAlpha = 0.15 * flicker * opacity;
-            // Shift from ink droplets to golden embers
-            ctx.fillStyle = transmutation > 0.5 ? (i % 2 === 0 ? '#fbbf24' : '#ffffff') : (i % 2 === 0 ? '#1a0a2e' : '#331a4d');
-            ctx.beginPath(); ctx.arc(px, py + yOff, transmutation > 0.5 ? 1.5 : 2.5, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
-    }
-
-    private drawVoidAtmosphere(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, opacity: number, time: number, transmutation: number) {
         ctx.save();
-        const baseAlpha = opacity * 0.98;
-        // Background shifts to deeper void
-        const voidGrad = ctx.createRadialGradient(centerX, centerY, 100, centerX, centerY, 2000);
-        const r1 = 15 * (1 - transmutation); const g1 = 8 * (1 - transmutation); const b1 = 35 * (1 - transmutation);
-        voidGrad.addColorStop(0, `rgba(${r1 + 15}, ${g1 + 15}, ${b1 + 20}, ${baseAlpha})`);
-        voidGrad.addColorStop(0.3, `rgba(${r1}, ${g1}, ${b1}, ${baseAlpha})`);
-        voidGrad.addColorStop(1, `rgba(0, 0, 0, ${opacity})`);
-        ctx.fillStyle = voidGrad; ctx.fillRect(centerX - 5000, centerY - 5000, 10000, 10000);
+        ctx.globalAlpha = opacity;
+        ctx.globalCompositeOperation = 'lighter';
 
-        // Vignette with ink wisps
-        for (let i = 0; i < 10; i++) {
-            const seed = time * 0.0002 + i;
-            const x = centerX + Math.cos(seed * 1.5) * 600;
-            const y = centerY + Math.sin(seed * 2.1) * 400;
-            const inkGrad = ctx.createRadialGradient(x, y, 0, x, y, 400);
-            inkGrad.addColorStop(0, `rgba(5, 2, 12, ${0.2 * opacity * (1 - transmutation)})`);
-            inkGrad.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = inkGrad; ctx.fillRect(x - 400, y - 400, 800, 800);
+        // 1. Bottom Cap (Base)
+        ctx.save();
+        ctx.scale(1, 1);
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.2)';
+        ctx.fill();
+        ctx.restore();
+
+        // 2. Cylinder Body (Organic Wavering)
+        // Adjust gradient for roundness (Highlight in middle)
+        const cylinderGrad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+        cylinderGrad.addColorStop(0, 'rgba(251, 191, 36, 0.1)'); // Soft Edge
+        cylinderGrad.addColorStop(0.1, 'rgba(245, 158, 11, 0.5)'); // Rim
+        cylinderGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.9)'); // Core Highlight
+        cylinderGrad.addColorStop(0.9, 'rgba(245, 158, 11, 0.5)'); // Rim
+        cylinderGrad.addColorStop(1, 'rgba(251, 191, 36, 0.1)'); // Soft Edge
+
+        ctx.fillStyle = cylinderGrad;
+
+        // [Organic Bloom Pass]
+        ctx.save();
+        ctx.globalAlpha = opacity * 0.4;
+        ctx.filter = 'blur(12px)';
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.6)'; // Gold Bloom
+        ctx.fillRect(-w / 2 - 10, -h, w + 20, h);
+        ctx.restore();
+
+        // [Wavering Segments]
+        const segments = 32;
+        const segH = h / segments;
+
+        for (let i = 0; i < segments; i++) {
+            const y0 = -h + i * segH;
+            // Wave function: Wind effect + Time
+            const wave = Math.sin(time * 0.003 + (i * 0.2)) * 6.0;
+            // Breathing width
+            const breath = Math.sin(time * 0.005 + (i * 0.1)) * 4.0;
+
+            // Overlap slightly to prevent gaps
+            ctx.fillRect(-w / 2 + wave - breath, y0 - 1, w + breath * 2, segH + 2);
         }
+
+        // 3. Top Cap (Perspective Top) - Fade out
+        ctx.save();
+        ctx.translate(0, -h);
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        const topGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        topGrad.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+        topGrad.addColorStop(1, 'rgba(251, 191, 36, 0.0)');
+        ctx.fillStyle = topGrad;
+        ctx.fill();
+        ctx.restore();
+
+        // 4. Internal Scripture Stream (Clipped to Cylinder)
+        ctx.save();
+        ctx.beginPath();
+        // Clip area strictly to cylinder projection
+        ctx.rect(-w / 2 + 10, -h, w - 20, h);
+        ctx.clip();
+
+        // A. Rune Lines
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 2;
+        const flowSpeed = time * 0.4;
+        for (let offset = -90; offset <= 90; offset += 30) {
+            ctx.beginPath();
+            ctx.moveTo(offset, 0);
+            ctx.lineTo(offset, -h);
+            ctx.setLineDash([40, 30 + Math.random() * 20]);
+            ctx.lineDashOffset = -flowSpeed * (1 + Math.abs(offset) * 0.01);
+            ctx.stroke();
+        }
+
+        // B. Ascending Golden Scriptures
+        ctx.font = 'bold 24px serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = this.PALETTE.GOLD.LIGHT;
+        this.scriptures.forEach(s => {
+            ctx.globalAlpha = opacity * s.opacity;
+            // Parabola distribution for cylinder curvature? Keep simple for now
+            ctx.fillText(s.char, s.x, s.y);
+        });
+
+        // C. Qi Motes (Chaotic Energy)
+        this.drawQiActiveMotes(ctx, time, opacity);
+
+        ctx.restore();
+
+        // 5. Holographic Rings (Around Pillar)
+        const ringCount = 3;
+        for (let i = 0; i < ringCount; i++) {
+            const yPos = -h * 0.2 - (h * 0.3 * i) + Math.sin(time * 0.002 + i) * 50;
+            const ringW = w * 0.8;
+            const ringH = ringW * capPerspective; // Match cylinder perspective
+            ctx.save(); ctx.translate(0, yPos);
+            ctx.rotate(time * 0.001 * (i % 2 ? -1 : 1));
+            ctx.beginPath(); ctx.ellipse(0, 0, ringW, ringH, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(251, 191, 36, ${0.4 + Math.sin(time * 0.005 + i) * 0.2})`;
+            ctx.lineWidth = 3; ctx.stroke();
+            ctx.restore();
+        }
+
+        // 6. Atmospheric Spiral Clouds
+        const cloudLayers = 4;
+        for (let i = 0; i < cloudLayers; i++) {
+            const yScroll = -h * ((time * 0.00015 + i * 0.25) % 1);
+            const spiralW = w * (1.8 + Math.sin(time * 0.003 + i) * 0.4);
+
+            ctx.save();
+            ctx.translate(0, yScroll);
+            ctx.scale(1, 0.25);
+
+            const cloudGrad = ctx.createRadialGradient(0, 0, spiralW * 0.4, 0, 0, spiralW / 2);
+            cloudGrad.addColorStop(0, 'rgba(251, 191, 36, 0)');
+            cloudGrad.addColorStop(0.5, 'rgba(253, 186, 116, 0.3)');
+            cloudGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+            ctx.fillStyle = cloudGrad;
+            ctx.beginPath(); ctx.arc(0, 0, spiralW / 2, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
         ctx.restore();
     }
 
-    private drawTalisman(ctx: CanvasRenderingContext2D, item: any, burn: number) {
-        const { p: particle, screenX, screenY, scale } = item; const mat = particle.material;
-        if (burn > 0.8) return;
-        ctx.save(); ctx.translate(screenX, screenY); const destW = 32 * scale; const destH = 64 * scale;
-        const localTime = this.time || 0; const breathing = Math.sin(localTime * 1.5 + (particle.id * 0.5)) * 4;
-        ctx.save(); ctx.translate(0, breathing); const rotAngle = localTime * 1.0 + (particle.id * 0.5); const renderScaleX = Math.cos(rotAngle);
-        ctx.rotate(Math.sin(rotAngle) * 0.2); ctx.scale(renderScaleX, 1.0);
-        if (burn > 0.1) { ctx.globalAlpha = 1 - (burn - 0.1) / 0.9; ctx.translate((Math.random() - 0.5) * burn * 50, -burn * 200); ctx.rotate(burn * 5); }
+    private drawTalisman(ctx: CanvasRenderingContext2D, item: any, rotationSpeed: number) {
+        const { p: particle, screenX, screenY, scale, alpha, birthFlash, rotationAngle } = item;
+        const mat = particle.material;
+        if (alpha <= 0.01) return;
+
+        ctx.save(); ctx.translate(screenX, screenY); ctx.globalAlpha = alpha;
+        const destW = 32 * scale; const destH = 64 * scale;
+
+        const localTime = this.time || 0;
+        const breathing = Math.sin(localTime * 1.8 + particle.swayPhase) * 6;
+        const swayTilt = Math.cos(localTime * 1.3 + particle.id) * 0.2;
+
+        ctx.save(); ctx.translate(0, breathing); ctx.rotate(swayTilt);
+        const renderScaleX = Math.cos(rotationAngle);
+        ctx.scale(renderScaleX, 1.0);
+
+        if (birthFlash > 0.05) {
+            ctx.shadowBlur = 45 * birthFlash; ctx.shadowColor = '#FFFFFF';
+            if (this.atlas) {
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = `rgba(255, 255, 255, ${birthFlash * 0.95})`;
+                ctx.fillRect(-destW / 2, -destH / 2, destW, destH);
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        }
+
         if (this.atlas) {
             let uvX = 0, uvY = 1; if (mat.textureId === 1) uvY = 1; else if (mat.textureId === 2) uvY = 2;
             drawSprite(ctx, this.atlas, uvX * this.frameWidth + (this.frameWidth - 100) / 2, uvY * this.frameHeight + (this.frameHeight - 200) / 2, 100, 200, -destW / 2, -destH / 2, destW, destH);
-            if (renderScaleX < 0) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-destW / 2, -destH / 2, destW, destH); }
+            if (renderScaleX < 0) { ctx.fillStyle = 'rgba(10,5,20,0.5)'; ctx.fillRect(-destW / 2, -destH / 2, destW, destH); }
         } else {
-            ctx.fillStyle = renderScaleX > 0 ? mat.tint : '#D2B48C'; ctx.beginPath(); ctx.rect(-destW / 2, -destH / 2, destW, destH); ctx.fill(); ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2; ctx.stroke();
-            if (renderScaleX > 0) { ctx.beginPath(); ctx.moveTo(-destW * 0.2, -destH * 0.3); ctx.bezierCurveTo(destW * 0.5, -destH * 0.1, -destW * 0.5, destH * 0.1, destW * 0.2, destH * 0.3); ctx.strokeStyle = '#D32F2F'; ctx.lineWidth = 3; ctx.stroke(); ctx.font = `bold ${12 * scale}px serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#D32F2F'; ctx.fillText('敕', 0, destH * 0.25); }
+            ctx.fillStyle = renderScaleX > 0 ? mat.tint : '#C19A6B'; ctx.fillRect(-destW / 2, -destH / 2, destW, destH);
         }
         ctx.restore(); ctx.restore();
     }
-    private drawTalismanTrail(ctx: CanvasRenderingContext2D, item: any, centerX: number, centerY: number, perspective: number) {
-        const { currentAngle, r, yOffset, scale } = item; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        for (let i = 1; i <= 3; i++) {
-            const trailAngle = currentAngle - (0.04 * i); const tx = centerX + Math.cos(trailAngle) * r; const ty = centerY + (Math.sin(trailAngle) * r * perspective) - yOffset - 50;
-            ctx.globalAlpha = 0.1 / i; ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(tx, ty, 6 * scale, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
+
+    private drawQiActiveMotes(ctx: CanvasRenderingContext2D, time: number, masterOpacity: number) {
+        ctx.fillStyle = this.PALETTE.PURE_WHITE;
+        ctx.shadowBlur = 4; ctx.shadowColor = this.PALETTE.GOLD.LIGHT;
+
+        this.qiMotes.forEach(p => {
+            // Update
+            p.y -= p.speedY;
+            if (p.y < -1600) { p.y = 0; p.x = (Math.random() - 0.5) * 240; }
+
+            // Render
+            const flicker = Math.sin(time * 0.01 + p.phase);
+            const alpha = p.opacity * (0.5 + 0.5 * flicker) * masterOpacity;
+
+            if (alpha > 0.01) {
+                ctx.globalAlpha = alpha;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
     }
+
     private get frameWidth() { return this.atlas ? this.atlas.naturalWidth / 4 : 256; }
     private get frameHeight() { return this.atlas ? this.atlas.naturalHeight / 4 : 256; }
 }

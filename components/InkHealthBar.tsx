@@ -40,6 +40,12 @@ export const InkHealthBar: React.FC<InkHealthBarProps> = ({
         const width = 210;
         const height = 36;
         const shakeClass = isDamaged ? 'animate-shake' : '';
+        const pulseClass = isCritical ? 'animate-heartbeat' : '';
+
+        // Damage Flash Overlay
+        const damageOverlay = isDamaged ? (
+            <div className="absolute inset-0 bg-white/50 mix-blend-overlay z-50 pointer-events-none animate-flash" />
+        ) : null;
 
         // --- HIGH FIDELITY MATERIAL SHADERS (CSS) ---
         // Using multiple box-shadows and gradients to simulate depth.
@@ -50,7 +56,8 @@ export const InkHealthBar: React.FC<InkHealthBarProps> = ({
             // Name: [ 剑 · 宗 ]
 
             return (
-                <div className={`relative w-[210px] h-[40px] flex items-center group select-none ${shakeClass}`}>
+                <div className={`relative w-[210px] h-[40px] flex items-center group select-none ${shakeClass} ${pulseClass}`}>
+                    {damageOverlay}
 
                     {/* Icon: Sword Guard (Tsuba) - High Detail */}
                     <div className="absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 z-20 drop-shadow-2xl filter contrast-125">
@@ -120,7 +127,8 @@ export const InkHealthBar: React.FC<InkHealthBarProps> = ({
             // Concept: "Ming Dynasty Steampunk". Intricate Brass + Magma.
 
             return (
-                <div className={`relative w-[210px] h-[40px] flex items-center group select-none ${shakeClass}`}>
+                <div className={`relative w-[210px] h-[40px] flex items-center group select-none ${shakeClass} ${pulseClass}`}>
+                    {damageOverlay}
 
                     {/* Icon: Intricate Mechanism (Rotating) */}
                     <div className="absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 z-20 drop-shadow-2xl">
@@ -197,7 +205,8 @@ export const InkHealthBar: React.FC<InkHealthBarProps> = ({
             // High-end Taoist Instrument (Benchmarking Swordsman quality).
 
             return (
-                <div className={`relative w-[210px] h-[40px] flex items-center group select-none ${shakeClass}`}>
+                <div className={`relative w-[210px] h-[40px] flex items-center group select-none ${shakeClass} ${pulseClass}`}>
+                    {damageOverlay}
 
                     {/* Icon: "Tai Chi" Essence - Minimalist & Ethereal */}
                     {/* Icon Layer: Complex Bagua Assembly */}
@@ -308,6 +317,25 @@ export const InkHealthBar: React.FC<InkHealthBarProps> = ({
                     20%, 80% { transform: translate3d(2px, 0, 0); }
                     30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
                     40%, 60% { transform: translate3d(4px, 0, 0); }
+                }
+                @keyframes heartbeat {
+                    0% { transform: scale(1); filter: brightness(1); }
+                    14% { transform: scale(1.02); filter: brightness(1.2); }
+                    28% { transform: scale(1); filter: brightness(1); }
+                    42% { transform: scale(1.02); filter: brightness(1.2); }
+                    70% { transform: scale(1); filter: brightness(1); }
+                }
+                .animate-heartbeat {
+                    animation: heartbeat 2s infinite ease-in-out;
+                    transform-origin: center center;
+                }
+                @keyframes flash {
+                   0% { opacity: 0; }
+                   20% { opacity: 1; }
+                   100% { opacity: 0; }
+                }
+                .animate-flash {
+                   animation: flash 0.3s ease-out forwards;
                 }
             `}</style>
         </div>

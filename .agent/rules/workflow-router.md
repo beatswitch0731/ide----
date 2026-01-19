@@ -150,6 +150,30 @@ trigger: always_on
 
 ---
 
+## 🛡️ 稳定性与工程公约 (Stability & Engineering Protocol)
+
+为了杜绝“截断报错”及“大文件维护灾难”，所有代码修改必须严格执行以下 **SOP**：
+
+### Rule 1: 微创手术原则 (Surgical Editing)
+
+> **核心指令**：任何超过 **150 行** 的源文件，**严禁** 使用全量重写工具 (`write_to_file`)。
+
+- **Action**: 必须使用 `replace_file_content` 或 `multi_replace_file_content` 进行局部 Patch。
+- **Exception**: 仅在初始化新文件 (Create) 或文件极小 (<100行) 时才允许全量写入。
+
+### Rule 2: 架构熔断机制 (Architecture Circuit Breaker)
+
+> **核心指令**：当单文件行数触达 **400 行** 警戒线时，必须主动触发重构提案。
+
+- **Trigger**: 在读取文件时发现由“上帝类”趋势。
+- **Action**: 停止功能开发，优先建议模块化拆分（如将 `Renderer` 拆解为 `System A` + `System B`）。
+
+### Rule 3: 闭合性自检 (Closure Verification)
+
+- **Action**: 在对核心逻辑文件进行修改后，必须验证文件完整性（特别是末尾的 `}` 是否存在），防止 Token 截断导致的运行时崩溃。
+
+---
+
 ## 🚫 禁忌行为 (Strict Don'ts)
 
 - **[Architecture] 严禁断头路开发**：禁止写死不可扩展的代码（Hardcoding）。如发现有升级可能，必须做参数化处理。

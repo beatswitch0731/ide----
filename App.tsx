@@ -11,6 +11,7 @@ import { getBriefingBackground } from './services/briefingAssets';
 import { audioManager } from './services/audioSystem';
 import { initCollisionMask } from './src/features/story/StoryMapSystem';
 import { loadStoryBackground } from './systems/renderSystem';
+import { preloadVideo } from './utils/preload';
 import { Loader2, RefreshCcw, LogOut, Pause, Play, Save, Feather, Scroll } from 'lucide-react';
 
 enum AppPhase {
@@ -61,6 +62,15 @@ const App: React.FC = () => {
     useEffect(() => {
         // initCollisionMask('/galmaps/map_story_01_mask.png');
         // loadStoryBackground('/galmaps/map_story_01.jpg');
+
+        // [Phase 34] Silent Preload (Root Cure)
+        const timer = setTimeout(() => {
+            console.log("Start silent preload of gacha resources...");
+            preloadVideo("/aaapick/picking.mp4");
+            const img = new Image();
+            img.src = "/aaapick/static_clean.png";
+        }, 1000);
+        return () => clearTimeout(timer);
     }, []);
 
     useEffect(() => {

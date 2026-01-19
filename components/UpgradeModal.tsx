@@ -12,11 +12,28 @@ interface UpgradeModalProps {
 const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title, skipIntro = false }) => {
   // [FIX] Prevent double-clicking triggering multiple upgrades (consumes extra XP)
   const [isSelected, setIsSelected] = useState(false);
+  const [videoSrc, setVideoSrc] = useState<string>("/aaapick/picking.mp4");
 
   // [FIX] Reset interaction lock when options update (crucial for batched upgrades)
   useEffect(() => {
     setIsSelected(false);
   }, [options]);
+
+  // [Phase 34] Blob Preload URL Generation
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    fetch("/aaapick/picking.mp4")
+      .then(res => res.blob())
+      .then(blob => {
+        objectUrl = URL.createObjectURL(blob);
+        setVideoSrc(objectUrl);
+      })
+      .catch(() => { }); // Fallback to default path
+
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, []);
 
   const handleSelect = (option: Upgrade) => {
     if (isSelected) return;
@@ -36,7 +53,7 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title, s
   // 注意：浏览器通常禁止直接读取 E盘文件。
   // 如果画面显示不出来，请将文件移到项目的 public 文件夹下并引用相对路径。
   const ASSETS = {
-    VIDEO: "/aaapick/picking.mp4",
+    VIDEO: videoSrc,
     STATIC_BG: "/aaapick/static_clean.png"
   };
 
