@@ -646,6 +646,67 @@ export class FiveElementRenderer {
         ctx.restore();
     }
 
+    /**
+     * Detail: Draws a 3D cylindrical energy enclosure (Arena) around the formation.
+     * @param side 'BACK' (Z < 0) or 'FRONT' (Z > 0)
+     */
+    private drawArenaWalls(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, h: number, perspective: number, side: 'BACK' | 'FRONT', opacity: number) {
+        ctx.save();
+        ctx.translate(centerX, centerY);
+
+        const startRad = side === 'BACK' ? Math.PI : 0;
+        const endRad = side === 'BACK' ? Math.PI * 2 : Math.PI;
+        const steps = 30;
+        const stepSize = (endRad - startRad) / steps;
+
+        // Wall Gradient (Vertical Fade)
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, -h);
+        const baseColor = 'rgba(251, 191, 36,'; // Golden theme
+        wallGrad.addColorStop(0, `${baseColor} ${0.15 * opacity})`);
+        wallGrad.addColorStop(0.5, `${baseColor} ${0.05 * opacity})`);
+        wallGrad.addColorStop(1, `${baseColor} 0)`);
+
+        ctx.fillStyle = wallGrad;
+        ctx.globalCompositeOperation = 'lighter';
+
+        // Draw segments to simulate Fresnel glow (thicker at edges)
+        for (let i = 0; i < steps; i++) {
+            const a1 = startRad + i * stepSize;
+            const a2 = a1 + stepSize;
+
+            // Fresnel factor: Higher opacity near the sides (perpendicular to camera)
+            const viewAngle = (a1 + a2) / 2;
+            const cosVal = Math.cos(viewAngle);
+            const edgeFactor = Math.pow(Math.abs(cosVal), 1.5);
+
+            ctx.globalAlpha = (0.1 + 0.4 * edgeFactor) * opacity;
+
+            ctx.beginPath();
+            // Bottom points
+            ctx.moveTo(Math.cos(a1) * r, Math.sin(a1) * r * perspective);
+            ctx.lineTo(Math.cos(a2) * r, Math.sin(a2) * r * perspective);
+            // Top points
+            ctx.lineTo(Math.cos(a2) * r, (Math.sin(a2) * r * perspective) - h);
+            ctx.lineTo(Math.cos(a1) * r, (Math.sin(a1) * r * perspective) - h);
+            ctx.fill();
+        }
+
+        // Rim Light (Top curve only for cleaner look)
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(251, 191, 36, ${0.3 * opacity})`;
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= steps; i++) {
+            const a = startRad + i * stepSize;
+            const px = Math.cos(a) * r;
+            const py = (Math.sin(a) * r * perspective) - h;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
     private drawVoidAtmosphere(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, opacity: number, time: number) {
         ctx.save();
 
