@@ -27,7 +27,10 @@ interface DebugPanelProps {
     characterClass?: CharacterClass;
     onSwitchClass?: (cls: CharacterClass) => void;
     // [NEW] Boar Spawner
+    // [NEW] Boar Spawner
     onSpawnBoar?: () => void;
+    // [NEW] Level Control
+    onResetLevel?: () => void;
 }
 
 const DebugPanel: React.FC<DebugPanelProps> = ({
@@ -46,7 +49,8 @@ const DebugPanel: React.FC<DebugPanelProps> = ({
     onSwitchClass,
     onSpawnBoar,
     disableSpawning,
-    setDisableSpawning
+    setDisableSpawning,
+    onResetLevel
 }) => {
     return (
         <div
@@ -128,6 +132,14 @@ const DebugPanel: React.FC<DebugPanelProps> = ({
                             <span className="text-slate-200 font-bold">回满血 (Heal)</span>
                         </button>
                     </div>
+
+                    {/* [NEW] Reset Level Button */}
+                    {onResetLevel && (
+                        <button onClick={onResetLevel} className="w-full bg-slate-800 hover:bg-red-900/40 border border-slate-600 hover:border-red-500/60 rounded p-2.5 flex flex-col items-center gap-1 transition-colors group text-slate-200 hover:text-red-100">
+                            <RotateCcw size={18} className="text-red-400 group-hover:-rotate-180 transition-transform duration-500" />
+                            <span className="font-bold">重置等级 (Reset Lvl)</span>
+                        </button>
+                    )}
 
                     <button onClick={onKillAll} className="w-full bg-slate-800 hover:bg-red-900/40 border border-slate-600 hover:border-red-500/60 rounded p-2.5 flex flex-col items-center gap-1 transition-colors group text-slate-200 hover:text-red-100">
                         <Trash2 size={18} className="text-slate-400 group-hover:text-red-400 transition-colors" />

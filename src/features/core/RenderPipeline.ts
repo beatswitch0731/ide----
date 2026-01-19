@@ -24,6 +24,7 @@ import { drawEastSea } from '@/src/features/environment/WaterRenderer';
 import { drawGridBackground } from '@/src/features/debug/GridRenderer';
 import { renderHeavenlySword, renderSpiritBlades, renderInkLandscape } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { renderSmokeSprite } from '@/src/features/projectiles/ProjectilesRenderer';
+import { fiveElementRenderer } from '@/src/features/effects/taoist/FiveElementRenderer';
 
 // Local Type Definitions
 export type Player = Entity;
@@ -370,12 +371,17 @@ export class RenderPipeline {
         for (let i = 0; i < projectiles.length; i++) {
             const p = projectiles[i];
             if (p.projectileType === 'S1_GATHERING') continue; // Rendered in background
+            if (p.projectileType === 'TAOIST_S4_ARRAY') continue; // Custom Renderer bellow
 
             if ((p.projectileType !== 'INK_DOMAIN' && p.projectileType !== 'FINALE_TRIGGER') && (p.projectileType === 'BEAM' || (p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY))) {
                 visibleProjectiles.push(p);
             }
         }
         RenderSystem.batchRenderProjectiles(ctx, visibleProjectiles, time, camera, assets);
+
+        // S4 Spectacle Render (Top Layer for impact)
+        const s4Arrays = projectiles.filter(p => p.projectileType === 'TAOIST_S4_ARRAY');
+        s4Arrays.forEach(p => fiveElementRenderer.renderSpectacle(ctx, p, time));
 
         // Particles
         const visibleParticles = particles.filter(p =>

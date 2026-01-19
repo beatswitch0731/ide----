@@ -1,183 +1,315 @@
-/* Xianxia UI Theme: Jade & Ink */
+/* Xianxia UI Theme: Heavy Jade & Gold (Material Design) */
 
 /* --- Variables --- */
 :root {
-    --jade-primary: #d6f5f5;
-    /* Tinted White */
-    --jade-dark: #0f766e;
-    /* Deep Teal */
-    --jade-accent: #10b981;
-    /* Emerald */
+    /* Jade: Solid, Opaque, Stone-like */
+    --jade-base: #134e4a;
+    /* Deep Teal Background */
+    --jade-light: #2dd4bf;
+    /* Highlight */
+    --jade-border: #99f6e4;
+    /* Rim Light */
 
-    --ink-black: #1a1a1a;
-    /* Deep Black */
-    --ink-gray: #404040;
-    /* Wash Gray */
+    /* Gold: Metallic, Heavy */
+    --gold-base: #b45309;
+    --gold-mid: #f59e0b;
+    --gold-light: #fcd34d;
 
-    --cinnabar: #b91c1c;
-    /* Red Stamp */
-    --cinnabar-bright: #ef4444;
-    /* Bright Red */
+    /* Ink: Void */
+    --ink-bg: #020617;
 
-    --gold-trim: #d4af37;
-    /* Muted Gold */
-    --gold-glow: #fbbf24;
-    /* Bright Gold */
-}
-
-/* --- Utility Animations --- */
-@keyframes ink-flow {
-    0% {
-        mask-position: 0% 0%;
-    }
-
-    100% {
-        mask-position: 100% 0%;
-    }
-}
-
-@keyframes jade-shimmer {
-    0% {
-        background-position: -200% center;
-    }
-
-    100% {
-        background-position: 200% center;
-    }
-}
-
-@keyframes breathe-glow {
-
-    0%,
-    100% {
-        box-shadow: 0 0 10px var(--jade-accent);
-    }
-
-    50% {
-        box-shadow: 0 0 20px var(--jade-accent), 0 0 5px white;
-    }
+    /* Cinnabar: Solid Red Lacquer */
+    --cinnabar-base: #7f1d1d;
+    --cinnabar-pop: #ef4444;
 }
 
 /* --- Components --- */
 
-/* 1. Jade Panel (Base) */
+/* 1. Jade Panel: Physical Object, NOT Glass */
 .jade-panel {
-    background: linear-gradient(135deg, rgba(214, 245, 245, 0.1), rgba(15, 118, 110, 0.2));
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-top: 1px solid rgba(255, 255, 255, 0.4);
-    border-bottom: 1px solid rgba(15, 118, 110, 0.3);
+    /* Solid Background with slight gradient, high opacity */
+    background: linear-gradient(180deg, #0f1f22 0%, #042f2e 100%);
+
+    /* Double Border System for "Framed" look */
+    border: 2px solid #5eead4;
+    /* Inner Jade rim */
+    outline: 2px solid #134e4a;
+    /* Outer Dark rim */
     box-shadow:
-        0 4px 6px rgba(0, 0, 0, 0.1),
-        inset 0 0 15px rgba(214, 245, 245, 0.1);
+        0 0 0 4px #0f172a,
+        /* Black outline to separate from game world */
+        0 10px 20px rgba(0, 0, 0, 0.8);
+    /* Heavy drop shadow */
+
     border-radius: 8px;
     position: relative;
-    overflow: hidden;
+    z-index: 10;
 }
 
-/* Jade Texture Overlay (Noise) */
-.jade-panel::before {
+/* Gold Ornamentation on Panel Corners (CSS Only) */
+.jade-panel::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: -3px;
+    right: -3px;
+    bottom: -3px;
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    border-radius: 10px;
+    pointer-events: none;
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+/* 2. Avatar Area */
+.ink-smoke {
+    /* More visible smoke backdrop */
+    background: radial-gradient(circle, #000000 0%, transparent 70%);
+    opacity: 0.8 !important;
+    transform: scale(1.2);
+}
+
+/* 3. Skill Slot: Talisman / Physical Token */
+.skill-jade-tablet {
+    /* Background: Dark texture */
+    background: #1e293b;
+
+    /* Physical Frame */
+    border: 2px solid #475569;
+    box-shadow:
+        inset 0 0 10px #000,
+        0 4px 6px -1px rgba(0, 0, 0, 0.5);
+
+    border-radius: 4px;
+    /* Sharper corners for talisman look */
+    overflow: visible;
+    /* Allow glow to spill out */
+}
+
+/* Active Skill: Lit Jade */
+.skill-jade-tablet.active {
+    background: linear-gradient(135deg, #064e3b 0%, #115e59 100%);
+    border-color: #5eead4;
+    box-shadow:
+        0 0 0 2px #134e4a,
+        /* Double border */
+        0 0 15px #2dd4bf;
+    /* Outer glow */
+}
+
+/* Cooldown: Dark Ink Stone */
+/* Cooldown: Dark Ink Stone */
+.skill-jade-tablet.cooldown {
+    background: #0f172a;
+    border-color: #334155;
+    filter: grayscale(0.8);
+}
+
+/* 5. Gold Text (Titles) */
+.gold-text {
+    color: #fef3c7;
+    text-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.8),
+        0 0 10px rgba(251, 191, 36, 0.4);
+    font-family: 'Noto Serif SC', serif;
+}
+
+/* 4. Skill Slots: Cinnabar Stamps (Yin Ni) */
+.ink-skill-stamp {
+    width: 48px;
+    height: 48px;
+    border: 3px solid #ef4444;
+    /* Thicker border for stamp */
+    border-radius: 2px;
+    background: #fffafa;
+    /* Xuan Paper */
+    color: #b91c1c;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s ease-out;
+
+    /* [NEW] Wet Ink Edge for Stamp */
+    filter: url(#ink-wet-edges);
+}
+
+/* ... (skill stamp states like active/cooldown omitted for brevity in snippet, but replaced content should keep them if replacing block) ... */
+/* NOTE: To update the WHOLE block cleanly, I will replace from line 117 to 288 with the full new CSS */
+
+/* 4. Skill Slots: Cinnabar Stamps (Yin Ni) */
+.ink-skill-stamp {
+    width: 48px;
+    height: 48px;
+    /* Red Seal Ink Color */
+    border: 3px solid #ef4444;
+    border-radius: 2px;
+    background: rgba(254, 242, 242, 0.9);
+    color: #b91c1c;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    transition: all 0.2s ease-out;
+
+    /* [NEW] Wet Ink Edge */
+    filter: url(#ink-wet-edges);
+}
+
+/* Worn Texture Overlay */
+.ink-skill-stamp::before {
     content: '';
     position: absolute;
     inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
-    mix-blend-mode: overlay;
-    pointer-events: none;
-    z-index: 0;
+    opacity: 0.3;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
 }
 
-/* 2. Ink Badge (Background) */
-.ink-badge {
-    background: radial-gradient(circle at center, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0) 80%);
-    filter: blur(2px);
-    border-radius: 50%;
-    position: absolute;
-    z-index: -1;
+/* Active State */
+.ink-skill-stamp.active:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 15px rgba(239, 68, 68, 0.6);
+    background: #fff;
+    border-color: #f87171;
 }
 
-/* 3. Cinnabar Stamp (Accent) */
-.cinnabar-stamp {
-    background-color: var(--cinnabar);
-    background-image: radial-gradient(circle at 30% 30%, var(--cinnabar-bright), var(--cinnabar));
-    border: 2px solid rgba(255, 255, 255, 0.2);
-    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
-    color: white;
-    font-family: serif;
-    /* Should be a calligraphy font if available */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    /* Slightly rounded rect */
+/* Cooldown State */
+.ink-skill-stamp.cooldown {
+    border-color: #525252;
+    background: #262626;
+    color: #737373;
 }
 
-/* 4. Skill Slot: Jade Tablet */
-.skill-jade-tablet {
-    /* width/height controlled by Tailwind utility classes */
-    background: linear-gradient(135deg, #1f2937, #111827);
-    /* Dark stone when locked/CD */
-    border: 1px solid #374151;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.3s ease;
+/* Locked State */
+.ink-skill-stamp.locked {
+    opacity: 0.4;
+    border-style: dashed;
+    background: transparent;
+    border-color: #78350f;
+}
+
+/* --- Plan C: The Ink Realm (Mo Jing) --- */
+
+/* 1. Ink Seal (Level Indicator) */
+.ink-level-container {
+    width: 64px;
+    height: 64px;
     position: relative;
-    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+
+    /* [NEW] Wet Ink Edge Distortion */
+    filter: url(#ink-wet-edges);
 }
 
-.skill-jade-tablet.active {
-    background: linear-gradient(135deg, rgba(214, 245, 245, 0.9), rgba(16, 185, 129, 0.8));
-    border: 1px solid var(--jade-primary);
-    box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
-}
-
-.skill-jade-tablet.active::after {
-    content: '';
+/* The Ink Blot Background */
+.ink-blot-bg {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(45deg, transparent 40%, rgba(255, 255, 255, 0.6) 50%, transparent 60%);
-    background-size: 200% 200%;
-    animation: jade-shimmer 3s infinite;
+    inset: -5px;
+    /* Expanded for bleed */
+    background: #000;
+    /* Pure black */
+    border-radius: 50%;
+    opacity: 0.9;
+    /* Irregular shape handled by SVG filter */
 }
 
-.skill-jade-tablet.cooldown {
-    background: #1a1a1a;
-    border-color: #404040;
+/* The Calligraphy Character */
+.ink-level-text {
+    font-family: 'Noto Serif SC', 'STSong', serif;
+    font-size: 28px;
+    font-weight: 900;
+    color: #f5f5f5;
+    z-index: 60;
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+    position: relative;
 }
 
-/* Ink Smoke Effect (Simplified CSS version) */
-.ink-smoke {
+/* Smoke/Qi swirling around the seal */
+.ink-smoke-ring {
     position: absolute;
-    width: 100%;
-    height: 100%;
-    background: radial-gradient(circle, rgba(0, 0, 0, 0.6) 0%, transparent 70%);
-    animation: pulse-smoke 4s infinite ease-in-out;
+    inset: -20px;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    border-left-color: transparent;
+    border-right-color: transparent;
+    animation: slow-spin 20s linear infinite;
+    mix-blend-mode: overlay;
 }
 
-@keyframes pulse-smoke {
-
-    0%,
-    100% {
+@keyframes ink-breathe {
+    0% {
         transform: scale(1);
-        opacity: 0.6;
     }
 
     50% {
-        transform: scale(1.1);
-        opacity: 0.4;
+        transform: scale(1.05);
+    }
+
+    100% {
+        transform: scale(1.02);
     }
 }
 
-/* Gold Trim Text */
-.gold-text {
-    color: #fff;
-    text-shadow:
-        0 0 2px var(--gold-trim),
-        0 0 5px var(--gold-glow);
-    font-family: serif;
+@keyframes slow-spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* 2. Cinnabar Stroke (HP Bar) */
+.ink-hp-rail {
+    height: 18px;
+    /* Taller for brush texture */
+    background: rgba(255, 255, 255, 0.05);
+    position: relative;
+    overflow: visible;
+    /* Let ink spill */
+}
+
+.ink-hp-fill {
+    height: 100%;
+    /* Cinnabar Red */
+    background: #b91c1c;
+    /* Gradient to simulate depth */
+    background-image: linear-gradient(90deg, #7f1d1d, #ef4444, #991b1b);
+
+    /* [NEW] Dry Brush Distortion (SVG) */
+    filter: url(#ink-dry-brush);
+
+    /* [NEW] Mask for 'Fei Bai' (Flying White) Effect */
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1 0.5' numOctaves='2' stitchTiles='stitch'/%3E%3CcomponentTransfer%3E%3CfuncA type='linear' slope='1.5' intercept='-0.2'/%3E%3C/componentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1 0.5' numOctaves='2' stitchTiles='stitch'/%3E%3CcomponentTransfer%3E%3CfuncA type='linear' slope='1.5' intercept='-0.2'/%3E%3C/componentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+    mask-size: cover;
+
+    position: relative;
+    box-shadow: 0 0 5px rgba(185, 28, 28, 0.4);
+    transition: width 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+    /* Remove scaleY compression to keep it clear */
+}
+
+/* 3. Spirit Container */
+.ink-avatar-container {
+    width: 80px;
+    height: 80px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ink-avatar-bg {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.6) 0%, transparent 70%);
 }

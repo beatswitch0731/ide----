@@ -690,6 +690,7 @@ export interface SwordsmanState {
     };
     skill3: {
         active: boolean;
+        state?: 'RISING_SLASH'; // [NEW] Default S3 State
         duration?: number;
         tornadoId?: string; // Wind God: Resonance Tornado ID
         // Thunder God: Dash state

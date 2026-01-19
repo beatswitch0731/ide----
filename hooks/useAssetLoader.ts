@@ -7,7 +7,7 @@ export interface GameAssets {
     greenBush: HTMLImageElement;
     cherry1: HTMLImageElement;
     cherry2: HTMLImageElement;
-    smoke1: HTMLImageElement;
+    // smoke1: HTMLImageElement; // [DISABLED] Asset missing
     jiuQiSword: HTMLImageElement;
     loaded: boolean;
 }
@@ -20,7 +20,7 @@ export const useAssetLoader = (): GameAssets => {
         greenBush: new Image(),
         cherry1: new Image(),
         cherry2: new Image(),
-        smoke1: new Image(),
+        smoke1: new Image(), // Placeholder, not loaded
         jiuQiSword: new Image(),
         loaded: false
     });
@@ -32,21 +32,21 @@ export const useAssetLoader = (): GameAssets => {
         const greenBush = new Image();
         const cherry1 = new Image();
         const cherry2 = new Image();
-        const smoke1 = new Image();
+        // const smoke1 = new Image(); // [DISABLED]
         const jiuQiSword = new Image();
 
         // Asset paths
         tree1.src = '/assets/mapplants/Tree1a.png';
         bush1.src = '/assets/mapplants/Brush2a.png';
-        hollowTree.src = '/assets/mapplants/可用资产库/Tree.png';
+        hollowTree.src = '/assets/mapplants/Tree1a.png'; // [FIX] Fallback for missing Tree.png
         greenBush.src = `/assets/mapplants/树丛_processed.png?v=${Date.now()}`;
         cherry1.src = `/assets/mapplants/CherryBlossom1_processed.png?v=${Date.now()}`;
         cherry2.src = '/assets/mapplants/可用资产库/CherryBlossom2.png';
-        smoke1.src = '/assets/vfx/particles_smoke.png';
+        // smoke1.src = '/assets/vfx/particles_smoke.png'; // [DISABLED] File missing
         jiuQiSword.src = '/assets/effects/jiu_qi_sword.png';
 
         let loadCount = 0;
-        const total = 8;
+        const total = 7; // [FIX] Was 8, reduced after disabling smoke1
 
         const checkLoad = () => {
             loadCount++;
@@ -59,7 +59,7 @@ export const useAssetLoader = (): GameAssets => {
                     greenBush,
                     cherry1,
                     cherry2,
-                    smoke1,
+                    smoke1: new Image(), // Placeholder
                     jiuQiSword,
                     loaded: true
                 });
@@ -80,8 +80,8 @@ export const useAssetLoader = (): GameAssets => {
         cherry1.onerror = (e) => { console.error('Failed to load CherryBlossom1.png', e); checkLoad(); };
         cherry2.onload = checkLoad;
         cherry2.onerror = (e) => { console.error('Failed to load CherryBlossom2.png', e); checkLoad(); };
-        smoke1.onload = checkLoad;
-        smoke1.onerror = (e) => { console.error('Failed to load particles_smoke.png', e); checkLoad(); };
+        // smoke1.onload = checkLoad; // [DISABLED]
+        // smoke1.onerror = (e) => { console.error('Failed to load particles_smoke.png', e); checkLoad(); };
         jiuQiSword.onload = checkLoad;
         jiuQiSword.onerror = (e) => { console.error('Failed to load jiu_qi_sword.png', e); checkLoad(); };
 

@@ -2,23 +2,32 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Upgrade } from '../types';
 import { Sword, Wind, Zap, Crosshair, Shield, Copy, Skull, Target, ChevronRight, Hexagon } from 'lucide-react';
 
-// --- 全局变量：控制动画只播放一次 ---
-// 只要页面不刷新，这个变量就会记住动画已经播过了
-let hasPlayedIntro = false;
-
 interface UpgradeModalProps {
   options: Upgrade[];
   onSelect: (upgrade: Upgrade) => void;
   title?: string;
+  skipIntro?: boolean; // [FIX] Control animation via prop
 }
 
-const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title }) => {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title, skipIntro = false }) => {
+  // [FIX] Prevent double-clicking triggering multiple upgrades (consumes extra XP)
+  const [isSelected, setIsSelected] = useState(false);
 
-  // 如果全局变量是 true，直接进入 REVEAL 阶段（秒选模式）
-  // 否则进入 DRAWING 阶段（播放动画）
-  // 【修复】正确利用 hasPlayedIntro 初始化状态
-  const [phase, setPhase] = useState<'DRAWING' | 'REVEAL'>(hasPlayedIntro ? 'REVEAL' : 'DRAWING');
+  // [FIX] Reset interaction lock when options update (crucial for batched upgrades)
+  useEffect(() => {
+    setIsSelected(false);
+  }, [options]);
+
+  const handleSelect = (option: Upgrade) => {
+    if (isSelected) return;
+    setIsSelected(true);
+    onSelect(option);
+  };
+
+
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [phase, setPhase] = useState<'DRAWING' | 'REVEAL'>(skipIntro ? 'REVEAL' : 'DRAWING');
+
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const middleIndex = (options.length - 1) / 2;
@@ -39,14 +48,12 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title })
     // 当播放超过2.5秒，显示卡牌
     if (video.currentTime > 2.5 && phase === 'DRAWING') {
       setPhase('REVEAL');
-      hasPlayedIntro = true;
     }
   };
 
   const handleVideoEnded = () => {
     if (phase !== 'REVEAL') {
       setPhase('REVEAL');
-      hasPlayedIntro = true;
     }
   };
 
@@ -54,7 +61,6 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title })
   const handleVideoError = () => {
     console.warn("Video failed to load. Forcing Reveal.");
     setPhase('REVEAL');
-    // hasPlayedIntro = true; // Debug: don't set this for now
   };
 
   // 【新增】强制播放逻辑：解决浏览器可能阻止 autoPlay 的问题
@@ -103,7 +109,6 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title })
 
             // 否则（卡在0秒，或者暂停状态），强制跳过
             console.warn("Video stuck or playback blocked. Forcing Reveal.");
-            hasPlayedIntro = true;
             return 'REVEAL';
           }
           return prev;
@@ -233,11 +238,17 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title })
             return (
               <div
                 key={option.id}
-                onMouseEnter={() => setHoveredId(option.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                onClick={() => onSelect(option)}
-                className={`flex-shrink-0 relative h-[480px] transition-all duration-300 ease-out cursor-pointer [transform-style:preserve-3d] ${wrapperClass}`}
-                style={{ transform: transformStyle }}
+                onMouseEnter={() => !isSelected && setHoveredId(option.id)}
+                onMouseLeave={() => !isSelected && setHoveredId(null)}
+                onClick={() => handleSelect(option)}
+                className={`flex-shrink-0 relative h-[480px] transition-all duration-300 ease-out cursor-pointer [transform-style:preserve-3d] ${wrapperClass}
+                  ${skipIntro ? 'animate-flip-in' : ''}
+                `}
+                style={{
+                  transform: transformStyle,
+                  // [NEW] Staggered Page Flip Animation for quick selection
+                  animationDelay: skipIntro ? `${idx * 0.05}s` : '0s'
+                }}
               >
                 {/* 
                   【最终优化：直观的大字体 + 硬件加速】

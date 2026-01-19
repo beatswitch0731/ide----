@@ -54,6 +54,10 @@ interface SettingsPanelProps {
     // [NEW] Flying Mode
     flyingMode?: boolean;
     onToggleFlyingMode?: (enabled: boolean) => void;
+
+    // [NEW] Training Mode
+    gameMode?: string; // Using string to avoid cyclic dependency if GameMode enum not imported
+    onResetLevel?: () => void;
 }
 
 const SettingsPanel: React.FC<SettingsPanelProps> = ({
@@ -87,7 +91,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onToggleInfiniteHp,
     onAddScore,
     flyingMode,
-    onToggleFlyingMode
+    onToggleFlyingMode,
+    gameMode,
+    onResetLevel
 }) => {
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -400,6 +406,21 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             <button onClick={() => onAddScore?.(500)} className="bg-slate-700 hover:bg-slate-600 text-[9px] text-slate-200 py-1 rounded">+500分</button>
                             <button onClick={() => onAddScore?.(1000)} className="bg-slate-700 hover:bg-slate-600 text-[9px] text-slate-200 py-1 rounded">+1000分</button>
                         </div>
+
+                        {/* [NEW] Training Mode Only Controls */}
+                        {gameMode === 'TRAINING' && (
+                            <div className="mt-2 pt-2 border-t border-slate-700">
+                                <span className="text-[9px] text-slate-500 uppercase tracking-tight flex items-center gap-1 mb-1">
+                                    <Zap size={10} /> 训练模式专属
+                                </span>
+                                <button
+                                    onClick={onResetLevel}
+                                    className="w-full bg-red-900/40 hover:bg-red-800/60 text-red-300 border border-red-800/50 text-[10px] py-1.5 rounded transition-all font-bold flex items-center justify-center gap-1"
+                                >
+                                    <Trash2 size={12} /> 重置等级 (Level 1)
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

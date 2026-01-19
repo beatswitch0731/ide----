@@ -622,6 +622,239 @@ class AudioManager {
 
 
     // =====================================================================
+    // PROCEDURAL SWORDSMAN SFX (GENERATORS)
+    // [NOTE] These are placeholders using WebAudio synthesis.
+    // To use real files, replace the body of these functions with:
+    // this.playUrlSFX('/assets/sfx/filename.mp3', volume);
+    // =====================================================================
+
+    /**
+     * S4: Paper Unfurl (Scroll Open)
+     * [REPLACE] Source: /assets/sfx/swordsman/scroll_open.wav
+     */
+    public playPaperUnfurl() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Pink Noise Sweep (Simulating paper friction)
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+
+        const filter = this.context.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(400, t);
+        filter.frequency.linearRampToValueAtTime(1200, t + 1.5); // Sweep up
+        filter.Q.value = 0.5;
+
+        const gain = this.context.createGain();
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.3, t + 0.2);
+        gain.gain.linearRampToValueAtTime(0, t + 2.0); // 2s duration
+
+        noise.connect(filter); filter.connect(gain); gain.connect(this.sfxGainNode);
+        noise.start(t); noise.stop(t + 2.1);
+    }
+
+    /**
+     * S4: Ink Drip (Randomized)
+     * [REPLACE] Source: /assets/sfx/swordsman/ink_drip_01.wav
+     */
+    public playInkDrip() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Sine Drop (Water droplet)
+        const osc = this.context.createOscillator();
+        osc.type = 'sine';
+        // Random pitch center
+        const startFreq = 600 + Math.random() * 400;
+        osc.frequency.setValueAtTime(startFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(startFreq * 0.5, t + 0.1); // Quick drop
+
+        const gain = this.context.createGain();
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.15, t + 0.01); // Soft attack
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+
+        osc.connect(gain); gain.connect(this.sfxGainNode);
+        osc.start(t); osc.stop(t + 0.2);
+    }
+
+    /**
+     * S4: Heavy Gong (Finisher)
+     * [REPLACE] Source: /assets/sfx/swordsman/gong_finish.wav
+     */
+    public playHeavyGong() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Check Ducking (Silence everything else)
+        this.duckMusic(0.2, 0.1);
+        setTimeout(() => this.duckMusic(1.0, 3.0), 500); // Resume after 0.5s
+
+        // Cluster of Low Sines (Metallic spectrum)
+        const freqs = [60, 130, 190, 240];
+        freqs.forEach((f, i) => {
+            const osc = this.context!.createOscillator();
+            osc.frequency.setValueAtTime(f, t);
+            const g = this.context!.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.6 / (i + 1), t + 0.05); // Attack
+            g.gain.exponentialRampToValueAtTime(0.001, t + 4.0); // Long decay
+
+            osc.connect(g); g.connect(this.sfxGainNode!);
+            osc.start(t); osc.stop(t + 4.5);
+        });
+    }
+
+    /**
+     * S2: Sword Air Cut (Throw) - NON-PIERCING
+     * [REPLACE] Source: /assets/sfx/swordsman/sword_throw.wav
+     */
+    public playSwordAirCut() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Filtered Noise Swoosh (Not Whistle)
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+
+        const filter = this.context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(800, t);
+        filter.frequency.linearRampToValueAtTime(200, t + 0.3); // Down sweep = "Whoosh"
+
+        const gain = this.context.createGain();
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.25, t + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+
+        // Pitch Shift Variation (prevent machine gun)
+        const rate = 0.9 + Math.random() * 0.2;
+        noise.playbackRate.value = rate;
+
+        noise.connect(filter); filter.connect(gain); gain.connect(this.sfxGainNode);
+        noise.start(t); noise.stop(t + 0.4);
+    }
+
+    /**
+     * S2: Low Metal Hit (Stuck)
+     * [REPLACE] Source: /assets/sfx/swordsman/sword_hit_ground.wav
+     */
+    public playLowMetalHit(volume: number = 1.0) {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Short "Thud" + Faint "Ring"
+        // 1. Thud (Square wave blip)
+        const osc = this.context.createOscillator();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(100, t);
+        osc.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+
+        const g1 = this.context.createGain();
+        g1.gain.setValueAtTime(0, t);
+        g1.gain.linearRampToValueAtTime(0.3 * volume, t + 0.01);
+        g1.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+
+        // 2. Ring (Sine) - VERY QUIET
+        const ring = this.context.createOscillator();
+        ring.frequency.setValueAtTime(600, t);
+
+        const g2 = this.context.createGain();
+        g2.gain.setValueAtTime(0, t);
+        g2.gain.linearRampToValueAtTime(0.05 * volume, t + 0.02);
+        g2.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+
+        // Lowpass Safety
+        const lp = this.context.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 2000;
+
+        osc.connect(g1); g1.connect(lp);
+        ring.connect(g2); g2.connect(lp);
+        lp.connect(this.sfxGainNode);
+
+        osc.start(t); osc.stop(t + 0.2);
+        ring.start(t); ring.stop(t + 0.6);
+    }
+
+    // S2 LOOP HANDLER
+    private activeDeepWindLoop: AudioBufferSourceNode | null = null;
+    private deepWindGain: GainNode | null = null;
+
+    /**
+     * S2: Deep Wind Loop (Returning)
+     * [REPLACE] Source: /assets/sfx/swordsman/wind_loop_deep.wav
+     */
+    public playDeepWindLoop() {
+        if (this.activeDeepWindLoop) return; // Already playing
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+
+        const filter = this.context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(300, t); // Deep rumble
+        filter.Q.value = 2.0;
+
+        const gain = this.context.createGain();
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.4, t + 0.5); // Slow fade in
+
+        // LFO for "Whoo-whoo" pulsing
+        const lfo = this.context.createOscillator();
+        lfo.frequency.value = 2; // 2Hz pulse
+        const lfoG = this.context.createGain();
+        lfoG.gain.value = 100;
+        lfo.connect(lfoG); lfoG.connect(filter.frequency);
+        lfo.start(t);
+
+        noise.connect(filter); filter.connect(gain); gain.connect(this.sfxGainNode);
+        noise.start(t);
+
+        this.activeDeepWindLoop = noise;
+        this.deepWindGain = gain;
+    }
+
+    public stopDeepWindLoop() {
+        if (!this.activeDeepWindLoop || !this.deepWindGain || !this.context) return;
+        const t = this.context.currentTime;
+
+        // Soft fade out
+        this.deepWindGain.gain.cancelScheduledValues(t);
+        this.deepWindGain.gain.setTargetAtTime(0, t, 0.2);
+        this.activeDeepWindLoop.stop(t + 0.3);
+
+        this.activeDeepWindLoop = null;
+        this.deepWindGain = null;
+    }
+
+    /**
+     * S3: Thunder Snap (Dash Complete)
+     * [REPLACE] Source: /assets/sfx/swordsman/thunder_snap.wav
+     */
+    public playThunderSnap() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // Logarithmic decay noise
+        const noise = this.createNoiseNode();
+        if (!noise) return;
+
+        const filter = this.context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(800, t); // Muffled pop
+
+        const gain = this.context.createGain();
+        gain.gain.setValueAtTime(0.8, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2); // Very short "Zap"
+
+        noise.connect(filter); filter.connect(gain); gain.connect(this.sfxGainNode);
+        noise.start(t); noise.stop(t + 0.25);
+    }
+
     // =====================================================================
     // PROCEDURAL BGM: TIAN YA GUO KE STYLE (CHINESE XIANXIA - D MINOR/PENTATONIC)
     // =====================================================================

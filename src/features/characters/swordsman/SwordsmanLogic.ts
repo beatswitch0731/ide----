@@ -428,7 +428,7 @@ const fireSpiritBlade = (ctx: CombatContext, s2: any) => {
         }
     } as any);
 
-    NewAudioManager.playThrowSound(); // Placeholder
+    NewAudioManager.playSwordAirCut(); // [AUDIO] Procedural: Low-pass swoosh
     ctx.player.castAnim = 15; // Animation: Throw
 };
 
@@ -457,7 +457,9 @@ const recallSpiritBlades = (ctx: CombatContext, s2: any) => {
     s2.isRecalling = true;
     s2.recallStartTime = Date.now();
     addFloatingText("收!", player.pos.x, player.pos.y - 60, '#facc15', 1.5);
-    NewAudioManager.playRecallSound(); // Placeholder
+    // [AUDIO] S2 Recall: Start "Deep Wind" Loop
+    NewAudioManager.playDeepWindLoop();
+    NewAudioManager.playRecallSound(); // Keep the "Ping" for start emphasis
     player.castAnim = 20; // Animation: Recall (Longer)
 };
 
@@ -573,6 +575,9 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
                 p.params.z = 0;
                 p.duration = SPIRIT_BLADE_CONFIG.PIN_DURATION / 16;
                 p.piercing = true;
+
+                // [AUDIO] S2 Stuck: Low Metal Thud
+                NewAudioManager.playLowMetalHit();
 
                 // Impact VFX - P1 Realism (Texture Smoke + Rock Debris)
 
@@ -912,6 +917,8 @@ export const handleSkill2 = (ctx: CombatContext, dt: number) => {
             player.cooldowns['s2'] = s2.cooldownEndTime;
             s2.hasUsedSkill = false;
             s2.isActive = false;
+            // [AUDIO] Stop Loop when all returned
+            NewAudioManager.stopDeepWindLoop();
             return;
         }
     }
@@ -992,7 +999,55 @@ const handleSkill3 = (ctx: CombatContext, dt: number) => {
             s3.tornadoId = undefined;
             s3.isDashing = false;
             player.isThunderDashing = false;
+            s3.state = undefined; // Reset State
         }
+    }
+
+    // ======================================================
+    // DEFAULT S3: 升龙斩 (RISING DRAGON SLASH)
+    // ======================================================
+    if (s3.state === 'RISING_SLASH') {
+        const progress = 1 - (s3.duration / 300); // 0 -> 1
+        const ease = 1 - Math.pow(1 - progress, 3); // Cubic Ease Out
+
+        if (s3.dashStartPos && s3.dashTargetPos) {
+            player.pos.x = s3.dashStartPos.x + (s3.dashTargetPos.x - s3.dashStartPos.x) * ease;
+            player.pos.y = s3.dashStartPos.y + (s3.dashTargetPos.y - s3.dashStartPos.y) * ease;
+        }
+
+        // Hit Detection (Path Damage)
+        const hitRadius = 80;
+        const damage = (stats.currentDamage || 10) * 1.5;
+
+        enemies.forEach(e => {
+            if (e.deathTimer) return;
+            // Prevent multi-hit in one slash
+            if ((e as any).risingSlashHit) return;
+
+            const dx = e.pos.x - player.pos.x;
+            const dy = e.pos.y - player.pos.y;
+            if (dx * dx + dy * dy < hitRadius * hitRadius) {
+                e.hp -= damage;
+                e.hitFlash = 10;
+                // Knockback
+                const angle = Math.atan2(dy, dx);
+                e.pos.x += Math.cos(angle) * 30;
+                e.pos.y += Math.sin(angle) * 30;
+
+                addFloatingText(Math.floor(damage).toString(), e.pos.x, e.pos.y - 40, '#fef08a', 1.2);
+                (e as any).risingSlashHit = true;
+
+                // Audio: Hit Sound
+                NewAudioManager.playLowMetalHit(0.5);
+                ctx.triggerShake(3, 5);
+            }
+        });
+
+        // Cleanup hit flags at end
+        if (progress >= 0.9) {
+            enemies.forEach(e => delete (e as any).risingSlashHit);
+        }
+        return;
     }
 
     // ======================================================
@@ -1046,6 +1101,9 @@ const handleSkill3 = (ctx: CombatContext, dt: number) => {
             }
 
             ctx.triggerShake(8, 10);
+            ctx.triggerShake(8, 10);
+            // [AUDIO] S3 Dash End: Thunder Snap (Short Zap)
+            NewAudioManager.playThunderSnap();
             NewAudioManager.playExplosion();
         } else {
             // 冲刺进行中: 插值移动
@@ -1188,8 +1246,10 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
             if (s4.castTimer <= 0) {
                 s4.state = 'UNFURLING';
                 s4.domainRadius = 0;
-                // Optional: Sound/Text
-                NewAudioManager.playSwordUnsheathe();
+                s4.domainRadius = 0;
+                // [AUDIO] S4 Unfurl: Paper Scroll Sound
+                NewAudioManager.playPaperUnfurl();
+                // NewAudioManager.playSwordUnsheathe(); // Removed sharp sound
             }
         }
 
@@ -1212,8 +1272,9 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
                 s4.state = 'FINISHING';
                 s4.finishTimer = 800; // 0.8s finish
 
-                // Audio: Close Scroll
-                NewAudioManager.playSwordUnsheathe();
+                // [AUDIO] S4 Finish: Heavy Gong
+                NewAudioManager.playHeavyGong();
+                // NewAudioManager.playSwordUnsheathe();
                 addFloatingText("画境·收!", player.pos.x, player.pos.y - 120, '#0f172a', 3.0);
             }
 
@@ -1267,6 +1328,9 @@ const handleSkill4 = (ctx: CombatContext, dt: number) => {
                             } as any);
                         }
                     }
+
+                    // [AUDIO] S4 Tick: Ink Drip
+                    NewAudioManager.playInkDrip();
                 }
             });
         }
@@ -1860,28 +1924,48 @@ export const triggerSwordsmanSkill = (ctx: CombatContext, slotIndex: number) => 
             ctx.triggerShake(12, 15);
             NewAudioManager.playExplosion();
         } else {
-            // Default Dash (Normal Flash Move)
-            addFloatingText("风刃·突进!", player.pos.x, player.pos.y - 100, '#e2e8f0', 1.5);
-            ctx.triggerShake(3, 5);
-            NewAudioManager.playDash();
-
+            // [DEFAULT] Rising Dragon Slash (升龙斩)
             const worldMouseX = (ctx.mouse.x / (ctx.zoom || 1)) + ctx.camera.x;
             const worldMouseY = (ctx.mouse.y / (ctx.zoom || 1)) + ctx.camera.y;
             const angle = Math.atan2(worldMouseY - player.pos.y, worldMouseX - player.pos.x);
 
-            // Impulse Dash
-            player.velocity.x += Math.cos(angle) * 25;
-            player.velocity.y += Math.sin(angle) * 25;
+            s3.active = true;
+            s3.state = 'RISING_SLASH';
+            s3.duration = 300; // 0.3s Dash
 
-            // Blur Particles
-            for (let i = 0; i < 5; i++) {
-                particles.push({
-                    id: Math.random().toString(), type: 'particle',
-                    pos: { ...player.pos }, velocity: { x: 0, y: 0 },
-                    radius: 3 + Math.random() * 3, color: '#e2e8f0',
-                    duration: 15
-                } as any);
-            }
+            // Calculate Target (Fixed Distance 250px)
+            const DASH_DIST = 250;
+            s3.dashStartPos = { ...player.pos };
+            s3.dashTargetPos = {
+                x: player.pos.x + Math.cos(angle) * DASH_DIST,
+                y: player.pos.y + Math.sin(angle) * DASH_DIST
+            };
+
+            (player as any).isInvincible = true; // Short i-frame during dash
+
+            addFloatingText("升龙斩!", player.pos.x, player.pos.y - 100, '#e2e8f0', 1.5);
+            ctx.triggerShake(5, 5);
+
+            // Audio
+            NewAudioManager.playSwordUnsheathe();
+            NewAudioManager.playDash();
+
+            // Visual: Vertical Slash Projectile
+            projectiles.push({
+                id: Math.random().toString(),
+                type: 'projectile',
+                projectileType: 'S1_SLASH_V2', // Reuse Slash Asset
+                ownerId: player.id,
+                pos: { x: player.pos.x, y: player.pos.y },
+                velocity: { x: Math.cos(angle) * 10, y: Math.sin(angle) * 10 },
+                rotation: angle,
+                radius: 100,
+                color: '#e2e8f0', // White/Steel
+                damage: 0, // Handled by Logic
+                duration: 20,
+                maxDuration: 20,
+                knockback: 0
+            } as any);
         }
 
     } else if (slotIndex === 3) {

@@ -126,6 +126,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const [currentNarrative, setCurrentNarrative] = useState<NarrativeEvent | null>(null);
     const [showMiniMap, setShowMiniMap] = useState(false);
     const [pendingLevelUps, setPendingLevelUps] = useState(0); // New state for batched leveling
+    const [skipUpgradeIntro, setSkipUpgradeIntro] = useState(false); // [FIX] Control animation state for chained upgrades
     const [playerAmmo, setPlayerAmmo] = useState<number>(14);
     const [isReloading, setIsReloading] = useState<boolean>(false);
     const [swordsmanHits, setSwordsmanHits] = useState<number>(0); // [NEW] Sync S1 hits for UI
@@ -799,7 +800,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 addFloatingText("✦", player.pos.x - 40, player.pos.y - 60, '#5eead4', 2.0);
                 addFloatingText("✦", player.pos.x + 40, player.pos.y - 60, '#5eead4', 2.0);
 
-                triggerLevelUp();
+                triggerLevelUp(false); // [FIX] Manual interaction = Play Intro
             } else {
                 addFloatingText("修为不足...", player.pos.x, player.pos.y - 60, '#94a3b8', 1.5);
                 audioManager.playUiSelect();
@@ -1091,7 +1092,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const keysRef = { current: inputManager.keys };
     const mouseRef = { current: inputManager.mouse };
 
-    const triggerLevelUp = () => {
+    const triggerLevelUp = (chained: boolean = false) => {
+        // [FIX] If chained (subsequent level up in same batch), skip intro animation.
+        setSkipUpgradeIntro(chained);
         audioManager.playLevelUp(); statsRef.current.isPaused = true;
         const availableUpgrades = ALL_UPGRADES.filter(u => {
             if (u.maxStacks) { const currentCount = playerRef.current.upgradeCounts?.[u.id] || 0; if (currentCount >= u.maxStacks) return false; }
@@ -1196,12 +1199,13 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             if (availableEvolutions.length > 0) {
                 setEvolutionOptions(availableEvolutions);
+                setSkipUpgradeIntro(true); // [FIX] Ensure Evolution also skips intro if coming from Upgrade
                 return;
             }
         }
         // [FIX] Chained Level-Up: If XP still sufficient, trigger another level-up
         if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
-            triggerLevelUp();
+            triggerLevelUp(true); // [FIX] Chained level up = Skip Intro
         } else {
             statsRef.current.isPaused = false;
         }
@@ -1219,7 +1223,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         setEvolutionOptions(null);
         // [FIX] Chained Level-Up: If XP still sufficient, trigger another level-up
         if (statsRef.current.xp >= statsRef.current.xpToNextLevel) {
-            triggerLevelUp();
+            triggerLevelUp(true); // [FIX] Chained level up = Skip Intro
         } else {
             statsRef.current.isPaused = false;
         }
@@ -1382,6 +1386,51 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const handleDebugAddScore = (amount: number) => {
         scoreManager.addScore(amount);
         addFloatingText(`DEBUG: +${amount} 积分`, playerRef.current.pos.x, playerRef.current.pos.y - 60, '#facc15', 2.0);
+    };
+
+    // [NEW] Reset Level (Training Mode) - HARD RESET
+    const handleResetLevel = () => {
+        // 1. Reset Base Stats
+        statsRef.current.level = 1;
+        statsRef.current.xp = 0;
+        statsRef.current.xpToNextLevel = 100; // Default base
+        statsRef.current.activeCooldowns = {};
+
+        // 2. Clear Upgrades & Modifiers (Deep Reset)
+        playerRef.current.upgradeCounts = {};
+        playerRef.current.modifiers = {
+            damageMult: 1.0, fireRateMult: 1.0, speedMult: 1.0, rangeMult: 1.0, maxHpMult: 1.0, extraProjectiles: 0, blockChance: 0, executionThreshold: 0, funnelCount: 0, funnelFireRateMult: 1.0, funnelElectricChance: 0, funnelBurnChance: 0, knockbackMult: 1.0, ricochetCount: 0,
+            iaidoMultiplier: 0
+        };
+        // Clear Class Specific States (Critical for removing lingering effects like Spirit Swords)
+        playerRef.current.swordsmanState = undefined;
+        playerRef.current.skillState = undefined;
+        playerRef.current.talismanStacks = 0;
+
+        // 3. Recalculate Derived Stats
+        const stats = CLASS_STATS[characterClass];
+        // Reset valid stats from ClassStats
+        statsRef.current.currentDamage = stats.damage;
+        statsRef.current.playerHp = stats.maxHp;
+        statsRef.current.playerMaxHp = stats.maxHp;
+
+        // Sync Player Entity
+        playerRef.current.hp = stats.maxHp;
+        playerRef.current.maxHp = stats.maxHp;
+        playerRef.current.maxAmmo = stats.maxAmmo;
+        playerRef.current.ammo = stats.maxAmmo;
+
+        // 4. [CRITICAL] Clear Active Entities & Effects to prevent Crash/Lingering
+        projectilesRef.current = [];
+        particlesRef.current = [];
+        // Optional: Clear enemies if desired, or keep them. Let's keep enemies for training continuity.
+
+        // 5. Reset Boss Manager (if any boss active)
+        bossManagerStateRef.current = createBossManagerState();
+
+        // Visual Feedback
+        addFloatingText("等级重置!", playerRef.current.pos.x, playerRef.current.pos.y - 100, '#ef4444', 2.0);
+        NewAudioManager.playUiSelect();
     };
 
     // Initial Map - 只在角色类型改变时生成地图，避免暂停/升级时重复生成
@@ -2381,120 +2430,91 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 }
 
                 // S4: CHIBAKU TENSEI (Cinematic Drop: 2s Drop + 1s Aftermath)
-                if (p.projectileType === 'CHIBAKU_CORE') {
+                // S4: SOVEREIGN TALISMAN ORDER (万符·朝宗)
+                if (p.projectileType === 'TAOIST_S4_ARRAY') {
                     p.duration! -= timeScale;
+                    p.s4Timer = (p.s4Timer || 0) + timeScale;
 
-                    // 1. GLOBAL SLOWDOWN (Cinematic Time Dilation)
-                    // While active, force enemies to move at 30% speed.
+                    // --- STATE MACHINE ---
+                    if (p.s4State === 'RISING') {
+                        // Phase 1: Rising (0 -> 120 frames) (2s)
+                        // Logic: Talismans floating up (Renderer handles visuals)
 
-                    // A. Apply Heavy Drag (Simulated Time Slow)
-                    enemiesRef.current.forEach(e => {
-                        if (e.deathTimer) return;
-                        // Reduce velocity to 30% per frame aggressively
-                        e.velocity.x *= 0.7;
-                        e.velocity.y *= 0.7;
-                    });
-
-
-                    // Phase 1: Global Pull (The "Pull" state)
-                    const pullStrength = 1.0 * timeScale;
-                    enemiesRef.current.forEach(e => {
-                        if (e.deathTimer) return;
-                        const dx = p.pos.x - e.pos.x;
-                        const dy = p.pos.y - e.pos.y;
-                        const dist = Math.hypot(dx, dy);
-                        if (dist > 50) {
-                            e.velocity.x += (dx / dist) * pullStrength;
-                            e.velocity.y += (dy / dist) * pullStrength;
-                        }
-                    });
-
-                    // 2. IMPACT TRIGGER (At 2.0s mark -> Duration 180 total, so at 60 remaining)
-                    // Using a flag to ensure it happens exactly once.
-                    const impactFrame = 60; // 120 frames passed (2s)
-                    if (!p.hasImpacted && p.duration <= impactFrame) {
-                        p.hasImpacted = true; // Mark as exploded
-
-                        // A. Massive Screen Shake
-                        triggerShake(60, 60);
-
-                        // B. 580% Damage + Burn
-                        const burstDmg = statsRef.current.currentDamage * 5.8;
-                        const blastR = 1200; // Full screen-ish
-
+                        // Oppressive Slow (Preparation)
                         enemiesRef.current.forEach(e => {
                             if (e.deathTimer) return;
-                            const dist = Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y);
-
-                            // Hit everything on screen
-                            if (dist < blastR) {
-                                e.hp -= burstDmg;
-                                e.hitFlash = 40;
-                                addFloatingText(burstDmg.toFixed(0), e.pos.x, e.pos.y, '#ef4444', 4.0);
-
-                                // Apply "BURN" (Magma Scorch)
-                                spawnParticle(e.pos, '#f97316', 30, 8); // Fire burst
-
-                                // Knockback (Away from center)
-                                const pushAngle = Math.atan2(e.pos.y - p.pos.y, e.pos.x - p.pos.x);
-                                e.velocity.x += Math.cos(pushAngle) * 40; // Violent push
-                                e.velocity.y += Math.sin(pushAngle) * 40;
-
-                                // Execution Check
-                                if (e.hp <= 0) {
-                                    addFloatingText("灰飞烟灭", e.pos.x, e.pos.y - 60, '#7f1d1d', 3.0);
-                                }
+                            const d = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                            if (d < p.radius) {
+                                e.velocity.x *= 0.9;
+                                e.velocity.y *= 0.9;
                             }
                         });
 
-                        // C. Audio
-                        audioManager.playExplosion();
-
-                        // D. Visual Shockwave Entity (for clean rendering separation)
-                        projectilesRef.current.push({
-                            id: nextId(), type: 'projectile', projectileType: 'CHIBAKU_SHOCKWAVE',
-                            pos: { ...p.pos }, velocity: { x: 0, y: 0 },
-                            radius: 10, // Expands in renderer
-                            color: '#ffffff',
-                            hp: 1, maxHp: 1,
-                            damage: 0, // Damage already dealt
-                            duration: 60,
-                            maxDuration: 60 // Shockwave lives for 1s
-                        });
-
-                        // END CORE IMMEDIATELY (No visual aftermath crater anymore)
-                        p.duration = 0;
-
-                        // NEW: Nebula Genesis (Spawn Field on Explosion)
-                        if (player.modifiers?.hasNebulaField) {
-                            projectilesRef.current.push({
-                                id: `NEBULA_${nextId()}`, type: 'projectile', projectileType: 'NEBULA_FIELD',
-                                pos: { ...p.pos }, velocity: { x: 0, y: 0 },
-                                radius: 350, // Large area
-                                color: '#4c1d95',
-                                hp: 1, maxHp: 1, damage: statsRef.current.currentDamage * 0.5, // DOT damage
-                                duration: 900, // 15 Seconds
-                                maxDuration: 900
-                            });
-                            addFloatingText("星云创生", p.pos.x, p.pos.y - 100, '#818cf8', 3.0);
-                        }
-
-                        // NEW: Celestial Wrath (Meteor Shower)
-                        if (player.modifiers?.hasCelestialWrath) {
-                            projectilesRef.current.push({
-                                id: `METEOR_STORM_${nextId()}`, type: 'projectile', projectileType: 'METEOR_STORM',
-                                pos: { ...p.pos }, velocity: { x: 0, y: 0 },
-                                radius: 300, color: '#ef4444',
-                                hp: 1, maxHp: 1, damage: statsRef.current.currentDamage * 0.8,
-                                duration: 180, // 3 seconds
-                                maxDuration: 180
-                            });
-                            addFloatingText("天罚陨石雨!", p.pos.x, p.pos.y - 130, '#ef4444', 2.5);
-                            NewAudioManager.playThunder();
+                        if (p.s4Timer >= 100) {
+                            p.s4State = 'ACTIVE';
+                            // Visual Trigger: Beam Impact
+                            triggerShake(50, 60);
+                            triggerFlash(1.0); // Blind the player with grandeur
+                            NewAudioManager.playExplosion(); // BOOM
+                            addFloatingText("敕令!!", p.pos.x, p.pos.y - 150, '#ef4444', 4.0);
                         }
                     }
+                    else if (p.s4State === 'ACTIVE') {
+                        // Phase 2: Active (120 -> 540 frames) (7s)
+                        // Beam Damage & Control
 
-                    // Remove when done (Aftermath ended)
+                        // 1. Extreme Slow (Time Freeze in Beam)
+                        enemiesRef.current.forEach(e => {
+                            if (e.deathTimer) return;
+                            const d = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                            if (d < 200) { // Core Beam
+                                e.velocity.x *= 0.1; // Almost frozen
+                                e.velocity.y *= 0.1;
+                            } else if (d < p.radius) { // Array Area
+                                e.velocity.x *= 0.6; // Heavy drag
+                                e.velocity.y *= 0.6;
+                            }
+                        });
+
+                        // 2. Tick Damage (Every 4 frames)
+                        if (Math.floor(timeRef.current) % 4 === 0) {
+                            const beamRadius = 250;
+                            const victims = spatialHashRef.current.query(p.pos, beamRadius);
+                            victims.forEach(e => {
+                                if (e.deathTimer) return;
+                                if (Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < beamRadius) {
+                                    // High DPS
+                                    const tickDmg = (p.damage || 100) * 0.02; // Total 10.0x over duration
+                                    e.hp -= tickDmg;
+                                    e.hitFlash = 10;
+                                    if (Math.random() > 0.8) {
+                                        addFloatingText(tickDmg.toFixed(0), e.pos.x, e.pos.y - 40, '#facc15', 1.0);
+                                    }
+                                }
+                            });
+                        }
+
+                        // 3. Random Lightning/Explosions in Array
+                        if (Math.random() > 0.85) {
+                            const ang = Math.random() * Math.PI * 2;
+                            const r = Math.random() * p.radius;
+                            const ex = p.pos.x + Math.cos(ang) * r;
+                            const ey = p.pos.y + Math.sin(ang) * r;
+                            // Visual only explosion
+                            spawnParticle(ex, '#facc15', 10, 5);
+                            // Maybe small AOE dmg?
+                        }
+
+                        if (p.s4Timer >= 500) {
+                            p.s4State = 'BURNING';
+                            // NewAudioManager.playPaperHit(); // Burning sound?
+                        }
+                    }
+                    else if (p.s4State === 'BURNING') {
+                        // Phase 3: Burning/Ending (540 -> 600) (1s)
+                        // Just let it fade
+                    }
+
                     if (p.duration <= 0) {
                         projectilesRef.current.splice(i, 1);
                     }
@@ -4291,6 +4311,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }}
                     disableSpawning={disableSpawning}
                     setDisableSpawning={setDisableSpawning}
+                    onResetLevel={handleResetLevel} // [NEW] Reset Level
                 />
             )}
 
@@ -4347,12 +4368,14 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     onToggleInfiniteHp: setInfiniteHp,
                     onAddScore: handleDebugAddScore,
                     flyingMode,
-                    onToggleFlyingMode: setFlyingMode
+                    onToggleFlyingMode: setFlyingMode,
+                    gameMode, // [NEW] Pass GameMode for conditional UI
+                    onResetLevel: handleResetLevel // [NEW] Reset Handler
                 }}
             />
 
-            {levelUpOptions && (<UpgradeModal options={levelUpOptions} onSelect={handleSelectUpgrade} title="系统升级" />)}
-            {evolutionOptions && (<UpgradeModal options={evolutionOptions} onSelect={handleSelectEvolution} title="技能进化" />)}
+            {levelUpOptions && (<UpgradeModal options={levelUpOptions} onSelect={handleSelectUpgrade} title="系统升级" skipIntro={skipUpgradeIntro} />)}
+            {evolutionOptions && (<UpgradeModal options={evolutionOptions} onSelect={handleSelectEvolution} title="技能进化" skipIntro={skipUpgradeIntro} />)}
             <div className="absolute inset-0 pointer-events-none">
                 <UIOverlay
                     stats={{

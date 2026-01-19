@@ -476,7 +476,7 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 const angle = Math.atan2(player.pos.y - oldPos.y, player.pos.x - oldPos.x);
 
                 projectiles.push({
-                    id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_SLASH',
+                    id: Math.random().toString(), type: 'projectile', projectileType: 'MAGE_DIMENSION_SLASH',
                     pos: { x: (oldPos.x + player.pos.x) / 2, y: (oldPos.y + player.pos.y) / 2 },
                     velocity: { x: 0, y: 0 },
                     radius: dist / 2, // Covers the length
@@ -523,29 +523,32 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
             player.attackAnim = 40; // Visual Trigger
             player.attackAnim = 40; // Visual Trigger
 
-        } else if (slotIndex === 3) { // X4: Chibaku Tensei (Ultimate)
-            addFloatingText("地爆天星!!", player.pos.x, player.pos.y - 100, '#000000', 3.0);
-            triggerShake(20, 180); // Long shake
-            NewAudioManager.playChibakuTensei();
+        } else if (slotIndex === 3) { // X4: Sovereign Talisman Order (万符朝宗)
+            addFloatingText("万符·朝宗!!", player.pos.x, player.pos.y - 120, '#facc15', 3.0);
+            triggerShake(30, 180); // Long oppression
+            NewAudioManager.playChibakuTensei(); // Reusing Chant SFX
 
             const worldMouseX = (mouse.x / zoom) + camera.x;
             const worldMouseY = (mouse.y / zoom) + camera.y;
 
-            // Spawn the Singularity Core
+            // Spawn the Array Controller (Static at cast location)
             projectiles.push({
-                id: `CHIBAKU_CORE_${Math.random()}`,
+                id: `S4_ARRAY_${Math.random()}`,
                 type: 'projectile',
-                projectileType: 'CHIBAKU_CORE',
-                pos: { x: worldMouseX, y: worldMouseY },
+                projectileType: 'TAOIST_S4_ARRAY',
+                pos: { x: player.pos.x, y: player.pos.y }, // Centered on player when cast
                 velocity: { x: 0, y: 0 },
-                radius: 50, color: '#000000',
+                radius: 800,
+                color: '#facc15',
                 hp: 1, maxHp: 1,
-                damage: 0,
-                duration: 180, // 3 seconds (Extended)
-                chibakuState: 'PULL' // Initial state
-            });
-            player.attackAnim = 60; // Visual Trigger
-            player.attackAnim = 60; // Visual Trigger
+                damage: baseStats.damage * 10.0 * damageMult,
+                duration: 600, // 10s total life
+                s4State: 'RISING', // Initial State
+                s4Timer: 0,
+                creationTime: now // Sync anchor
+            } as any);
+
+            player.attackAnim = 100; // Long cast pose
         }
     }
 };

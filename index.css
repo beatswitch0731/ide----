@@ -1,3 +1,6 @@
+@import './components/XianxiaUI.css';
+/* [NEW] Xianxia UI Theme */
+
 .loader {
   position: absolute;
   top: 50%;
@@ -100,8 +103,6 @@
   animation-delay: -1s;
 }
 
-@import './components/XianxiaUI.css';
-/* [NEW] Xianxia UI Theme */
 
 @keyframes fazer1 {
   0% {
@@ -271,4 +272,24 @@
     left: -100%;
     opacity: 0;
   }
+}
+
+/* [NEW] Quick Page Flip Animation for Gacha Skip */
+@keyframes flipIn {
+  0% {
+    transform: perspective(1200px) rotateY(90deg) translateZ(-100px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: perspective(1200px) rotateY(0deg) translateZ(0);
+    opacity: 1;
+  }
+}
+
+.animate-flip-in {
+  /* Using both fill-mode: backwards (for delay) and forwards (to keep end state) */
+  animation: flipIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }

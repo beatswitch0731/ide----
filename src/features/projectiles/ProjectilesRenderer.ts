@@ -359,7 +359,8 @@ export const renderSlash = (ctx: CanvasRenderingContext2D, p: Entity, isProjecti
         const startAngle = -totalArc / 2;
         const endAngle = totalArc / 2;
         const currentEndAngle = startAngle + (endAngle - startAngle) * swingProgress;
-        const r = p.radius;
+        const r = p.radius || 60; // [FIX] Added fallback to prevent NaN error
+        if (!Number.isFinite(r)) return;
         const drawKatana = (angle: number, alpha: number, type: 'SHADOW' | 'NORMAL' | 'GHOST') => {
             ctx.save();
             ctx.rotate(angle);
