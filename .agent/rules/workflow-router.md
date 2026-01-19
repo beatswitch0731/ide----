@@ -52,6 +52,7 @@ trigger: always_on
 ### Rule 1: 一根多枝原则 (One Root, Many Branches)
 
 当用户请求开发“技能 X”时，你必须假设“技能 X”存在 **Level 2, Level 3** 或 **元素分支 (Fire/Ice/Void)**。
+
 - **Action**: 在写代码前，**必须主动询问**：“这个技能是否有后续升级或分支变体？如果有，我需要先设计 `BaseSkill` 类。”
 - **Code Standard**: 严禁 Hardcode。
   - ❌ `function castFireball() { ... }` (错误：写死了)
@@ -59,7 +60,8 @@ trigger: always_on
 
 ### Rule 2: 资产复用与变体 (Asset Variants)
 
-* **Visual Logic**: 如果设计一个“红色火焰”特效，必须同时考虑“蓝色幽冥火”分支的可能性。
+- **Visual Logic**: 如果设计一个“红色火焰”特效，必须同时考虑“蓝色幽冥火”分支的可能性。
+
 - **Implementation**: 渲染代码必须支持 `tintColor` 或 `textureVariant` 参数，而不是为每个分支写死一个新的 Renderer。
 
 ---
@@ -116,6 +118,7 @@ trigger: always_on
 ### 3. 交付后：记忆锚点更新 (Anchor Update)
 
 完成任务后，更新 `.agent/active_context.md`，记录：
+
 - 新增 Asset 路径。
 - **新增的 Skill Config 结构**（记录为了支持分支而新增的参数字段）。
 

@@ -584,6 +584,11 @@ export interface Entity {
     isFunnelShot?: boolean;
     isInferno?: boolean;
 
+    // Taoist Skill Props
+    s4TargetPos?: Vector2; // Used for Wan Fu Chao Zong confirmation targeting
+    s4State?: string;
+    s4Timer?: number;
+
     swordState?: SwordState;
     isDefensive?: boolean; // [V5] Buzzsaw mode: deflects enemy projectiles
     subState?: 'IDLE' | 'SEEKING' | 'RETURNING'; // [V5] Interceptor State

@@ -153,18 +153,13 @@ const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo
 
                     {/* Right: Brush Stroke Bars & Skills */}
                     <div className="flex flex-col gap-2 pb-4 pl-0 relative z-40">
-                        {/* Name & HP */}
-                        <div className="flex items-baseline gap-2 pl-2 opacity-90">
-                            <span className="text-xl text-stone-200 tracking-widest" style={{ fontFamily: '"Ma Shan Zheng", serif' }}>
-                                {classStats ? classStats.description.split('。')[0] : '未知侠客'}
-                            </span>
-                        </div>
-                        {/* HP Bar */}
+                        {/* Name & HP - Removed Name as it's now handled by InkHealthBar */}
                         <div className="pl-1">
                             <InkHealthBar
                                 currentHp={stats.playerHp}
                                 maxHp={stats.playerMaxHp}
                                 className="-skew-x-6 scale-y-90 origin-left"
+                                charClass={characterClass}
                             />
                         </div>
 

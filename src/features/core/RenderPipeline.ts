@@ -383,6 +383,14 @@ export class RenderPipeline {
         const s4Arrays = projectiles.filter(p => p.projectileType === 'TAOIST_S4_ARRAY');
         s4Arrays.forEach(p => fiveElementRenderer.renderSpectacle(ctx, p, time));
 
+        // [NEW] S4 Preview Render (Targeting Phase)
+        const s4Previews = projectiles.filter(p => p.projectileType === 'TAOIST_S4_PREVIEW');
+        s4Previews.forEach(p => {
+            // Use player position for origin if needed, or just target
+            // visual is centered at p.pos (mouse target)
+            fiveElementRenderer.drawPreview(ctx, p.pos.x, p.pos.y);
+        });
+
         // Particles
         const visibleParticles = particles.filter(p =>
             (p.particleType !== 'SCORCH' && p.particleType !== 'CRATER') &&

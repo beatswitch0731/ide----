@@ -624,9 +624,17 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     // [NEW] 确认释放瞄准中的技能
     const confirmAimingSkill = () => {
         if (aimingSkillSlot === null) return;
+        const player = playerRef.current;
 
-        // 使用当前鼠标世界坐标作为技能目标
-        handleTriggerSkill(aimingSkillSlot);
+        // [FIX] If player is already AIMING this skill, RELEASE it instead of re-triggering
+        if (player.skillState && player.skillState.state === 'AIMING') {
+            // Call release logic
+            const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+            CombatSystem.releaseXuanmenSkill(ctx, aimingSkillSlot, characterClass);
+        } else {
+            // Otherwise, trigger the skill normally
+            handleTriggerSkill(aimingSkillSlot);
+        }
 
         // 退出瞄准模式
         setAimingSkillSlot(null);
@@ -1760,7 +1768,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         // We probably want to set a transient damage multiplier here or in fireWeapon
                         // For now, let's add a visual indicator (Throttle to 3s)
                         if (Math.floor(timeRef.current) % 180 === 0) {
-                            addFloatingText("▲ 颂念中", player.pos.x, player.pos.y - 60, '#fbbf24', 1.0);
+
                         }
 
                         // Note: Actual damage calculation in CombatSystem should check stationaryTimer
@@ -1791,7 +1799,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     const pName = phases[player.fiveElementsPhase];
                     const pColor = colors[player.fiveElementsPhase];
 
-                    addFloatingText(pName, player.pos.x, player.pos.y - 80, pColor, 1.5);
+                    // addFloatingText(pName, player.pos.x, player.pos.y - 80, pColor, 1.5);
                     spawnParticle(player.pos, pColor, 15, 4);
                     // Sound?
                 }
@@ -4226,14 +4234,19 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     }, [characterClass, isPaused, levelUpOptions, evolutionOptions]);
 
     return (
-        <div className="relative w-full h-full flex justify-center items-center bg-black overflow-hidden">
+        <div className="relative w-full h-full flex justify-center items-center bg-slate-900 overflow-hidden"
+            style={{
+                background: 'radial-gradient(circle at center, #1e1b4b 0%, #020617 100%)'
+            }}>
             <canvas
                 ref={canvasRef}
                 style={{
-                    aspectRatio: `${INTERNAL_WIDTH}/${INTERNAL_HEIGHT}`,
-                    maxWidth: '100%',
-                    maxHeight: '100%',
-                    boxShadow: '0 0 20px rgba(0,0,0,0.5)' // Nice shadow
+                    width: '100%',
+                    height: '100%',
+                    // [USER_REQUEST] Fixed Ratio Removed for Full Screen Stretching
+                    // aspectRatio: `${INTERNAL_WIDTH}/${INTERNAL_HEIGHT}`, 
+                    objectFit: 'fill', // Force stretch to fill
+                    boxShadow: '0 0 20px rgba(0,0,0,0.5)'
                 }}
                 className={`block bg-slate-900 ${aimingSkillSlot !== null ? 'cursor-crosshair' : ''}`}
                 onClick={(e) => {

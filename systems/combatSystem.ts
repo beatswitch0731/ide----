@@ -7,6 +7,7 @@ import { inputManager } from '@/src/features/input/InputManager'; // [NEW] Input
 import NewAudioManager from '../services/AudioManager'; // [RESTORED]
 import { calculateDamageMultiplier } from '@/src/features/combat/DamageLogic';
 import { triggerSwordsmanSkill, releaseSwordsmanSkill } from '@/src/features/characters/swordsman/SwordsmanLogic';
+import { updateTaoistS4Array } from '@/src/features/combat/logic/TaoistS4Logic';
 
 export interface CombatContext {
     player: Entity;
@@ -175,6 +176,10 @@ export const updateFunnels = (ctx: CombatContext, now: number, characterClass: C
 // New: Update Logic for Five Element Swords (Automatic Attacks)
 export const updateElementalSwords = (ctx: CombatContext, now: number) => {
     const { player, enemies, projectiles, particles, stats, audioManager, addFloatingText } = ctx;
+
+    // [NEW] Update S4 Array Entity (Taoist Ultimate)
+    const s4Arrays = projectiles.filter(p => p.projectileType === 'TAOIST_S4_ARRAY');
+    s4Arrays.forEach(arr => updateTaoistS4Array(ctx, arr, now));
 
     const swords = projectiles.filter(p => p.projectileType === 'SPIRIT_SWORD' && p.element);
 
@@ -524,31 +529,36 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
             player.attackAnim = 40; // Visual Trigger
 
         } else if (slotIndex === 3) { // X4: Sovereign Talisman Order (万符朝宗)
-            addFloatingText("万符·朝宗!!", player.pos.x, player.pos.y - 120, '#facc15', 3.0);
-            triggerShake(30, 180); // Long oppression
-            NewAudioManager.playChibakuTensei(); // Reusing Chant SFX
+            // STAGE 1: Targeting / Aiming
+            // On KeyDown: Start Aiming State
+            if (player.skillState?.skillId === 'x4' && player.skillState.state === 'AIMING') {
+                return; // Already aiming
+            }
 
             const worldMouseX = (mouse.x / zoom) + camera.x;
             const worldMouseY = (mouse.y / zoom) + camera.y;
 
-            // Spawn the Array Controller (Static at cast location)
-            projectiles.push({
-                id: `S4_ARRAY_${Math.random()}`,
-                type: 'projectile',
-                projectileType: 'TAOIST_S4_ARRAY',
-                pos: { x: player.pos.x, y: player.pos.y }, // Centered on player when cast
-                velocity: { x: 0, y: 0 },
-                radius: 800,
-                color: '#facc15',
-                hp: 1, maxHp: 1,
-                damage: baseStats.damage * 10.0 * damageMult,
-                duration: 600, // 10s total life
-                s4State: 'RISING', // Initial State
-                s4Timer: 0,
-                creationTime: now // Sync anchor
-            } as any);
+            player.skillState = { skillId: 'x4', state: 'AIMING', chargeStartTime: now, targetPos: { x: worldMouseX, y: worldMouseY } };
+            // Note: s4TargetPos ensures we have a dedicated field for the confirm phase
+            player.s4TargetPos = { x: worldMouseX, y: worldMouseY };
 
-            player.attackAnim = 100; // Long cast pose
+            addFloatingText("万符·定位", player.pos.x, player.pos.y - 120, '#facc15', 1.5);
+            NewAudioManager.playChargeReady();
+
+            // Spawn PREVIEW indicator (Visual only)
+            projectiles.push({
+                id: `S4_PREVIEW_${Math.random()}`,
+                type: 'projectile',
+                projectileType: 'TAOIST_S4_PREVIEW',
+                pos: { x: worldMouseX, y: worldMouseY },
+                velocity: { x: 0, y: 0 },
+                radius: 0,
+                color: 'transparent',
+                hp: 1, maxHp: 1,
+                damage: 0,
+                duration: 9999, // Persist until release
+                ownerId: player.id
+            });
         }
     }
 };
@@ -677,14 +687,71 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
                 });
             }
         }
+
+    } else if (slotIndex === 3 && player.skillState.skillId === 'x4') {
+        const worldMouseX = (mouse.x / zoom) + camera.x;
+        const worldMouseY = (mouse.y / zoom) + camera.y;
+        let targetPos = player.skillState.targetPos || (player as any).s4TargetPos;
+
+        if (!targetPos) {
+            targetPos = { x: worldMouseX, y: worldMouseY };
+        }
+
+        player.skillState = undefined;
+
+        // 1. Remove Preview
+        const previewIndex = projectiles.findIndex(p => p.projectileType === 'TAOIST_S4_PREVIEW' && p.ownerId === player.id);
+        if (previewIndex !== -1) projectiles.splice(previewIndex, 1);
+
+        // 2. Teleport
+        spawnParticle(particles, player.pos, '#facc15', 15, 8);
+        const oldX = player.pos.x;
+        const oldY = player.pos.y;
+        player.pos.x = targetPos.x;
+        player.pos.y = targetPos.y;
+
+        particles.push({
+            id: Math.random().toString(), type: 'particle', particleType: 'SLASH',
+            pos: { x: (oldX + player.pos.x) / 2, y: (oldY + player.pos.y) / 2 },
+            velocity: { x: 0, y: 0 },
+            radius: Math.hypot(player.pos.x - oldX, player.pos.y - oldY),
+            color: '#facc15',
+            rotation: Math.atan2(player.pos.y - oldY, player.pos.x - oldX),
+            hp: 0, maxHp: 0, duration: 15
+        });
+
+        addFloatingText("万符·朝宗!!", player.pos.x, player.pos.y - 120, '#facc15', 3.0);
+        triggerShake(30, 180);
+        NewAudioManager.playChibakuTensei();
+
+        // 3. Spawn Real Array
+        projectiles.push({
+            id: `S4_ARRAY_${Math.random()}`,
+            type: 'projectile',
+            projectileType: 'TAOIST_S4_ARRAY',
+            pos: { x: player.pos.x, y: player.pos.y },
+            velocity: { x: 0, y: 0 },
+            radius: 800,
+            color: '#facc15',
+            hp: 1, maxHp: 1,
+            damage: baseStats.damage * 10.0 * damageMult,
+            duration: 600,
+            s4State: 'RISING',
+            s4Timer: 0,
+            creationTime: now
+        } as any);
+
+        player.attackAnim = 100;
+
+        // Cooldown
         const skill = baseStats.skills[slotIndex];
-        if (!player.cooldowns) player.cooldowns = {};
         player.cooldowns[skill.id] = now + skill.cooldown;
+
     } else if (slotIndex === 2 && player.skillState.skillId === 'x3') { // Release S3: Starfall Void Seal
-        const targetPos = player.skillState.targetPos || player.s3TargetPos;
+        const s3Pos = player.skillState.targetPos || player.s3TargetPos;
         player.skillState = undefined; // Clear state
 
-        if (targetPos) {
+        if (s3Pos) {
             addFloatingText("星落虚空印!", player.pos.x, player.pos.y - 80, '#818cf8', 3.0);
             triggerShake(30, 60);
             audioManager.playShoot('MAGIC');
@@ -693,7 +760,7 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
             const baseMult = player.modifiers?.essenceGrasp ? 5.6 : 5.0;
             projectiles.push({
                 id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_RIFT',
-                pos: { x: targetPos.x, y: targetPos.y }, velocity: { x: 0, y: 0 },
+                pos: { x: s3Pos.x, y: s3Pos.y }, velocity: { x: 0, y: 0 },
                 radius: 180 * rangeMult, color: '#4c1d95',
                 hp: 999, maxHp: 999, damage: baseStats.damage * baseMult * damageMult,
                 duration: 240, maxDuration: 240 // 4 Seconds
@@ -781,13 +848,23 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
                 id: Math.random().toString(), type: 'projectile', projectileType: 'SOUL_FIX_TALISMAN',
                 // [V5 Visual Sync] Validated magic circle pos at (40, -55) in renderSystem
                 pos: firePos,
-                velocity: { x: Math.cos(angle) * 15, y: Math.sin(angle) * 15 },
-                radius: 12, color: '#fbbf24',
-                hp: 1, maxHp: 1,
-                damage: 5,
-                duration: 60 * rangeMult, homing: true
+                velocity: { x: Math.cos(angle) * 12, y: Math.sin(angle) * 12 },
+                radius: 6, color: '#fbbf24', hp: 1, maxHp: 1,
+                damage: baseStats.damage * 0.4 * damageMult,
+                duration: 60, ownerId: player.id
             });
-            audioManager.playShoot('MAGIC');
+        }
+    } else if (player.skillState.skillId === 'x4' && player.skillState.state === 'AIMING') {
+        // [FIX] S4 Tracking & Updates
+        // 1. Update Target Position
+        player.skillState.targetPos = { x: worldMouseX, y: worldMouseY };
+        (player as any).s4TargetPos = { x: worldMouseX, y: worldMouseY };
+
+        // 2. Update Preview Projectile
+        const previewProj = projectiles.find(p => p.projectileType === 'TAOIST_S4_PREVIEW' && p.ownerId === player.id);
+        if (previewProj) {
+            previewProj.pos.x = worldMouseX;
+            previewProj.pos.y = worldMouseY;
         }
     } else if (player.skillState.skillId === 'x2' && player.skillState.state === 'AIMING') {
         // S2: Update aiming reticle position
@@ -806,6 +883,22 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
 export const fireWeapon = (ctx: CombatContext, now: number, characterClass: CharacterClass) => {
     const { player, enemies, projectiles, particles, props, stats, mouse, camera, audioManager, addFloatingText, triggerShake, lastShotTime, setLastShotTime } = ctx;
     const zoom = ctx.zoom || 1.0;
+
+    // [FIX] If player is in AIMING state (e.g., S4 targeting), release the skill instead of attacking
+    if (player.skillState && player.skillState.state === 'AIMING') {
+        // Determine slot from skillId
+        let slot = -1;
+        if (player.skillState.skillId === 'x1') slot = 0;
+        else if (player.skillState.skillId === 'x2') slot = 1;
+        else if (player.skillState.skillId === 'x3') slot = 2;
+        else if (player.skillState.skillId === 'x4') slot = 3;
+
+        if (slot >= 0) {
+            releaseXuanmenSkill(ctx, slot, characterClass);
+            return; // Don't fire normal weapon
+        }
+    }
+
     if (player.chargeTimer && player.chargeTimer > 0) return;
     if (player.dashTimer && player.dashTimer > 0) return;
     if (player.reloading) return;

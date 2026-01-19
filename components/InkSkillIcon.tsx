@@ -12,7 +12,7 @@ interface InkSkillIconProps {
 
 // --- CALLIGRAPHIC PATH LIBRARY ---
 // Vivid, Concise, "Meaning-First" Strokes
-const ICONS: Record<string, JSX.Element> = {
+const ICONS: Record<string, React.ReactElement> = {
     // === SAMURAI (The Way of the Line) ===
     's1': ( // "Severing Slash": A clean, horizontal cut breaking a circle
         <g>
