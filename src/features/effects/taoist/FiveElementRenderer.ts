@@ -44,7 +44,9 @@ export class FiveElementRenderer {
         FIRE_INK: '#D32F2F',
         METAL_BELL: '#CD7F32',
         WOOD_JADE: '#2E8B57',
-        WATER_QI: '#9370DB'
+        WATER_QI: '#9370DB',
+        INK_BLACK: '#0a0a0a',
+        GOLD_PURE: '#fbbf24'
     };
 
     private beamCanvas: HTMLCanvasElement;
@@ -132,13 +134,20 @@ export class FiveElementRenderer {
         const animProgress = state === 'RISING' ? easeOutBack(progress) : progress;
         const centerX = entity.pos.x; const centerY = entity.pos.y;
 
-        // Fusion Logic
+        // [UPGRADE] Gilded Transmutation Logic
+        // 0.0 -> 1.0 mapping across state changes
+        let globalTransmutation = 0;
+        if (state === 'RISING') globalTransmutation = 0;
+        else if (state === 'ACTIVE') globalTransmutation = progress;
+        else globalTransmutation = 1.0;
+
+        // Fusion Logic (Internal Haze Expansion)
         const FUSION_START_T = 0.6;
         const fusionProgress = state === 'ACTIVE' && progress > FUSION_START_T
             ? (progress - FUSION_START_T) / (1 - FUSION_START_T)
             : (state === 'BURNING' ? 1 : 0);
 
-        // --- 2. Calculate Particles with Acceleration ---
+        // --- 2. Calculate Particles ---
         const perspective = 0.6; const renderList: any[] = [];
         const RING_CONFIG = [{ r: 160, s: 2.5, dir: 1 }, { r: 280, s: 1.0, dir: -1 }, { r: 400, s: 0.5, dir: 1 }];
 
@@ -165,9 +174,9 @@ export class FiveElementRenderer {
         // --- 1. Atmosphere ---
         const maxDim = 0.85; let currentDim = state === 'ACTIVE' ? maxDim : maxDim * progress;
         if (state === 'BURNING') currentDim = maxDim * (1 - progress);
-        if (currentDim > 0.01) this.drawVoidAtmosphere(ctx, centerX, centerY, 800 * (state === 'RISING' ? progress : 1), currentDim);
+        if (currentDim > 0.01) this.drawVoidAtmosphere(ctx, centerX, centerY, 800 * (state === 'RISING' ? progress : 1), currentDim, globalTransmutation);
 
-        // --- 3. Depth-Splitted Volumetric Rendering ---
+        // --- 3. Depth-Splitted Rendering ---
         const floorR = 360 * (state === 'RISING' ? animProgress : 1);
         const arenaRadius = floorR * 1.35; const arenaH = 650 * (state === 'BURNING' ? 1 - progress : animProgress);
         const hazeBaseR = (400 + 150 * fusionProgress) * animProgress;
@@ -178,45 +187,25 @@ export class FiveElementRenderer {
 
         // A. BACK LAYERS
         if (globalAlpha > 0.05) {
-            this.drawArenaWalls(ctx, centerX, centerY, arenaRadius, arenaH, perspective, 'BACK', globalAlpha, time, fusionProgress);
-            this.drawVolumetricHaze(ctx, centerX, centerY, hazeBaseR, hazeTopR, hazeHeight, perspective, 'BACK', globalAlpha, time, fusionProgress);
+            this.drawArenaWalls(ctx, centerX, centerY, arenaRadius, arenaH, perspective, 'BACK', globalAlpha, time, globalTransmutation);
+            this.drawVolumetricHaze(ctx, centerX, centerY, hazeBaseR, hazeTopR, hazeHeight, perspective, 'BACK', globalAlpha, time, globalTransmutation);
         }
 
-        // [UPGRADE] Ambient Qi Particles (Inside)
-        this.drawAmbientQi(ctx, centerX, centerY, arenaRadius * 0.8, arenaH, perspective, globalAlpha, time);
+        // Ambient Qi
+        this.drawAmbientQi(ctx, centerX, centerY, arenaRadius * 0.8, arenaH, perspective, globalAlpha, time, globalTransmutation);
 
-        // B. FLOOR
-        ctx.save(); ctx.translate(centerX, centerY); ctx.scale(1, perspective);
-        const safeFloorR = Math.max(0.01, floorR || 0); const floorGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, safeFloorR);
-        floorGrad.addColorStop(0, 'rgba(15, 5, 30, 0.95)'); floorGrad.addColorStop(0.5, 'rgba(20, 10, 40, 0.85)'); floorGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.beginPath(); ctx.arc(0, 0, safeFloorR, 0, Math.PI * 2); ctx.fillStyle = floorGrad; ctx.fill();
-        if (state !== 'RISING' || progress > 0.5) {
-            const trigrams = [[1, 1, 1], [1, 1, 0], [0, 1, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]];
-            const baguaAlpha = state === 'BURNING' ? (1 - progress) : Math.min(1, (progress - 0.5) * 2);
-            ctx.globalAlpha = baguaAlpha; const baguaR = floorR * 0.8;
-            ctx.save(); ctx.rotate(time * 0.0001);
-            for (let i = 0; i < 8; i++) {
-                const angle = (i / 8) * Math.PI * 2 - Math.PI / 2; ctx.save(); ctx.translate(Math.cos(angle) * baguaR, Math.sin(angle) * baguaR); ctx.rotate(angle + Math.PI / 2); ctx.shadowBlur = 10; ctx.shadowColor = '#fbbf24'; this.drawTrigram(ctx, trigrams[i], 50, '#fbbf24'); ctx.restore();
-            }
-            ctx.restore();
-            ctx.save(); ctx.rotate(-time * 0.0003); const taijiSize = floorR * 0.25; const PI2 = Math.PI * 2;
-            ctx.beginPath(); ctx.arc(0, 0, taijiSize, -Math.PI / 2, Math.PI / 2); ctx.arc(0, taijiSize / 2, taijiSize / 2, Math.PI / 2, -Math.PI / 2, true); ctx.arc(0, -taijiSize / 2, taijiSize / 2, Math.PI / 2, -Math.PI / 2, false); ctx.fillStyle = '#CCA340'; ctx.fill();
-            ctx.beginPath(); ctx.arc(0, 0, taijiSize, Math.PI / 2, -Math.PI / 2); ctx.arc(0, -taijiSize / 2, taijiSize / 2, -Math.PI / 2, Math.PI / 2, true); ctx.arc(0, taijiSize / 2, taijiSize / 2, -Math.PI / 2, Math.PI / 2, false); ctx.fillStyle = '#1a0a2e'; ctx.fill();
-            ctx.beginPath(); ctx.arc(0, -taijiSize / 2, taijiSize * 0.15, 0, PI2); ctx.fillStyle = '#1a0a2e'; ctx.fill();
-            ctx.beginPath(); ctx.arc(0, taijiSize / 2, taijiSize * 0.15, 0, PI2); ctx.fillStyle = '#CCA340'; ctx.fill();
-            ctx.restore(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
-        }
-        ctx.restore();
+        // B. FLOOR (Ink Pool)
+        this.drawInkPool(ctx, centerX, centerY, floorR, perspective, state, progress, time, globalTransmutation);
 
-        // C. FAR PARTICLES -> PILLAR (Core) -> NEAR PARTICLES
+        // C. FAR PARTICLES -> PILLAR -> NEAR PARTICLES
         renderList.forEach(item => { if (item.depth <= 0) { this.drawTalismanTrail(ctx, item, centerX, centerY, perspective); this.drawTalisman(ctx, item, state === 'BURNING' ? progress : 0); } });
         if (state === 'ACTIVE' || state === 'BURNING') { ctx.save(); ctx.translate(centerX, centerY); this.drawCelestialPillarCore(ctx, time, state === 'BURNING' ? progress : 0); ctx.restore(); }
         renderList.forEach(item => { if (item.depth > 0) { this.drawTalismanTrail(ctx, item, centerX, centerY, perspective); this.drawTalisman(ctx, item, state === 'BURNING' ? progress : 0); } });
 
         // D. FRONT LAYERS
         if (globalAlpha > 0.05) {
-            this.drawVolumetricHaze(ctx, centerX, centerY, hazeBaseR, hazeTopR, hazeHeight, perspective, 'FRONT', globalAlpha, time, fusionProgress);
-            this.drawArenaWalls(ctx, centerX, centerY, arenaRadius, arenaH, perspective, 'FRONT', globalAlpha, time, fusionProgress);
+            this.drawVolumetricHaze(ctx, centerX, centerY, hazeBaseR, hazeTopR, hazeHeight, perspective, 'FRONT', globalAlpha, time, globalTransmutation);
+            this.drawArenaWalls(ctx, centerX, centerY, arenaRadius, arenaH, perspective, 'FRONT', globalAlpha, time, globalTransmutation);
         }
 
         // Ripple Effect
@@ -227,6 +216,71 @@ export class FiveElementRenderer {
             ctx.strokeStyle = `rgba(255, 215, 0, ${(1 - progress * 2) * 0.3})`;
             ctx.lineWidth = 10; ctx.stroke(); ctx.restore();
         }
+    }
+
+    private drawInkPool(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, perspective: number, state: string, progress: number, time: number, transmutation: number) {
+        ctx.save(); ctx.translate(centerX, centerY); ctx.scale(1, perspective);
+        const safeR = Math.max(0.1, r || 0);
+
+        // [UPGRADE] Ink Ripples Logic
+        ctx.save();
+        const poolGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, safeR);
+        const inkAlpha = 0.95 * (1 - transmutation * 0.8); // Ink fades as gold takes over
+        poolGrad.addColorStop(0, `rgba(10, 5, 20, ${inkAlpha})`);
+        poolGrad.addColorStop(0.6, `rgba(20, 10, 40, ${inkAlpha * 0.8})`);
+        poolGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = poolGrad;
+        ctx.beginPath(); ctx.arc(0, 0, safeR, 0, Math.PI * 2); ctx.fill();
+
+        // Ripples in the ink
+        if (state === 'RISING') {
+            for (let i = 0; i < 3; i++) {
+                const rippleProgress = (time * 0.001 + i * 0.3) % 1.0;
+                const rippleR = safeR * rippleProgress;
+                ctx.strokeStyle = `rgba(251, 191, 36, ${0.1 * (1 - rippleProgress)})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, 0, rippleR, 0, Math.PI * 2); ctx.stroke();
+            }
+        }
+        ctx.restore();
+
+        // [UPGRADE] Gilded Transmutation (Liquid Gold)
+        if (transmutation > 0.1) {
+            const goldR = safeR * transmutation;
+            const goldGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, goldR);
+            goldGrad.addColorStop(0, `rgba(251, 191, 36, ${0.4 * transmutation})`);
+            goldGrad.addColorStop(1, `rgba(180, 120, 30, 0)`);
+            ctx.fillStyle = goldGrad;
+            ctx.beginPath(); ctx.arc(0, 0, goldR, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Bagua & Taiji (Unified style)
+        if (state !== 'RISING' || progress > 0.5) {
+            const trigrams = [[1, 1, 1], [1, 1, 0], [0, 1, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]];
+            const baguaAlpha = state === 'BURNING' ? (1 - progress) : Math.min(1, (progress - 0.5) * 2);
+            ctx.globalAlpha = baguaAlpha; const baguaR = r * 0.8;
+
+            ctx.save(); ctx.rotate(time * 0.0001);
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2 - Math.PI / 2; ctx.save(); ctx.translate(Math.cos(angle) * baguaR, Math.sin(angle) * baguaR); ctx.rotate(angle + Math.PI / 2);
+                // Color shifts from gold to burning red during transmutation
+                const trigramColor = transmutation > 0.5 ? '#f59e0b' : '#fbbf24';
+                ctx.shadowBlur = 10 + transmutation * 20; ctx.shadowColor = trigramColor;
+                this.drawTrigram(ctx, trigrams[i], 50, trigramColor); ctx.restore();
+            }
+            ctx.restore();
+
+            ctx.save(); ctx.rotate(-time * 0.0003); const taijiSize = r * 0.25;
+            const darkColor = transmutation > 0.5 ? '#2d1b4d' : '#1a0a2e';
+            const lightColor = transmutation > 0.5 ? '#fcd34d' : '#CCA340';
+
+            ctx.beginPath(); ctx.arc(0, 0, taijiSize, -Math.PI / 2, Math.PI / 2); ctx.arc(0, taijiSize / 2, taijiSize / 2, Math.PI / 2, -Math.PI / 2, true); ctx.arc(0, -taijiSize / 2, taijiSize / 2, Math.PI / 2, -Math.PI / 2, false); ctx.fillStyle = lightColor; ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 0, taijiSize, Math.PI / 2, -Math.PI / 2); ctx.arc(0, -taijiSize / 2, taijiSize / 2, -Math.PI / 2, Math.PI / 2, true); ctx.arc(0, taijiSize / 2, taijiSize / 2, -Math.PI / 2, Math.PI / 2, false); ctx.fillStyle = darkColor; ctx.fill();
+            ctx.beginPath(); ctx.arc(0, -taijiSize / 2, taijiSize * 0.15, 0, Math.PI * 2); ctx.fillStyle = darkColor; ctx.fill();
+            ctx.beginPath(); ctx.arc(0, taijiSize / 2, taijiSize * 0.15, 0, Math.PI * 2); ctx.fillStyle = lightColor; ctx.fill();
+            ctx.restore();
+        }
+        ctx.restore();
     }
 
     private drawCelestialPillarCore(ctx: CanvasRenderingContext2D, time: number, burnProgress: number) {
@@ -245,7 +299,7 @@ export class FiveElementRenderer {
         ctx.globalCompositeOperation = 'source-over';
     }
 
-    private drawVolumetricHaze(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, baseR: number, topR: number, h: number, perspective: number, side: 'BACK' | 'FRONT', opacity: number, time: number, fusion: number) {
+    private drawVolumetricHaze(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, baseR: number, topR: number, h: number, perspective: number, side: 'BACK' | 'FRONT', opacity: number, time: number, transmutation: number) {
         ctx.save(); ctx.translate(centerX, centerY);
         const startRad = side === 'BACK' ? Math.PI : 0; const endRad = side === 'BACK' ? Math.PI * 2 : Math.PI;
         const steps = 30; const stepSize = (endRad - startRad) / steps;
@@ -253,109 +307,92 @@ export class FiveElementRenderer {
 
         for (let j = 0; j < 2; j++) {
             const layerOffset = j * 20; const hazeGrad = ctx.createLinearGradient(0, 0, 0, -h);
-            const tint = `rgba(${j === 0 ? 88 + fusion * 100 : 139 + fusion * 100}, ${j === 0 ? 28 + fusion * 150 : 92 + fusion * 120}, ${j === 0 ? 135 - fusion * 100 : 246 - fusion * 180},`;
-            hazeGrad.addColorStop(0, `${tint} ${0.5 + fusion * 0.3})`); hazeGrad.addColorStop(0.4, `${tint} 0.2)`); hazeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            const rVal = j === 0 ? 88 + transmutation * 167 : 139 + transmutation * 117; // Shift to gold
+            const gVal = j === 0 ? 28 + transmutation * 163 : 92 + transmutation * 99;
+            const bVal = j === 0 ? 135 - transmutation * 135 : 246 - transmutation * 246;
+            const tint = `rgba(${rVal}, ${gVal}, ${bVal},`;
+            hazeGrad.addColorStop(0, `${tint} ${0.5 + transmutation * 0.3})`); hazeGrad.addColorStop(0.4, `${tint} 0.2)`); hazeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
             ctx.fillStyle = hazeGrad;
 
             for (let i = 0; i < steps; i++) {
                 const a1 = startRad + i * stepSize; const a2 = a1 + stepSize; const midA = (a1 + a2) / 2;
                 const edgeFactor = Math.pow(Math.abs(Math.cos(midA)), 1.2);
-
-                // [UPGRADE] Organic Wavering (Non-linear Radius)
                 const waver = Math.sin(time * 0.003 + i * 0.4) * 15;
                 const r1 = baseR + layerOffset + waver;
                 const r2 = topR + layerOffset + waver * 0.5;
                 const hWaver = h + Math.cos(time * 0.002 + i * 0.3) * 30;
-
-                const noise = (Math.sin(time * 0.005 + i * 0.8) * 0.2 + 0.8);
-                ctx.globalAlpha = (0.05 + 0.35 * edgeFactor * noise) * opacity;
-
-                ctx.beginPath();
-                ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1 * perspective);
-                ctx.lineTo(Math.cos(a2) * r1, Math.sin(a2) * r1 * perspective);
-                // [UPGRADE] Bezier-like smearing for edges
-                ctx.lineTo(Math.cos(a2) * r2, (Math.sin(a2) * r2 * perspective) - hWaver);
-                ctx.lineTo(Math.cos(a1) * r2, (Math.sin(a1) * r2 * perspective) - hWaver);
-                ctx.fill();
-
-                if (edgeFactor > 0.85) {
-                    ctx.globalAlpha = (edgeFactor - 0.85) * 4 * opacity;
-                    ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.fillStyle = hazeGrad;
-                }
+                ctx.globalAlpha = (0.05 + 0.35 * edgeFactor) * opacity;
+                ctx.beginPath(); ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1 * perspective); ctx.lineTo(Math.cos(a2) * r1, Math.sin(a2) * r1 * perspective); ctx.lineTo(Math.cos(a2) * r2, (Math.sin(a2) * r2 * perspective) - hWaver); ctx.lineTo(Math.cos(a1) * r2, (Math.sin(a1) * r2 * perspective) - hWaver); ctx.fill();
             }
         }
         ctx.restore();
     }
 
-    private drawArenaWalls(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, h: number, perspective: number, side: 'BACK' | 'FRONT', opacity: number, time: number, fusion: number) {
+    private drawArenaWalls(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, h: number, perspective: number, side: 'BACK' | 'FRONT', opacity: number, time: number, transmutation: number) {
         ctx.save(); ctx.translate(centerX, centerY);
-        const startRad = side === 'BACK' ? Math.PI : 0; const endRad = side === 'BACK' ? Math.PI * 2 : Math.PI; const steps = 40; const stepSize = (endRad - startRad) / steps;
+        const startRad = side === 'BACK' ? Math.PI : 0; const endRad = side === 'BACK' ? Math.PI * 2 : Math.PI; const steps = 60; const stepSize = (endRad - startRad) / steps;
         ctx.globalCompositeOperation = 'lighter';
 
-        // [UPGRADE] Multi-pass Bloom Rendering
-        const passes = 2;
-        for (let p = 0; p < passes; p++) {
-            const bloomScale = 1 + p * 0.05;
-            const bloomAlpha = p === 0 ? 1 : 0.3;
-            const rEff = r * bloomScale;
+        // [UPGRADE] Calligraphic Brush-Stroke Rendering
+        for (let j = 0; j < 2; j++) {
+            const wallGrad = ctx.createLinearGradient(0, 0, 0, -h);
+            const rVal = 251 * transmutation + 15 * (1 - transmutation); // Shift from dark ink to gold
+            const gVal = 191 * transmutation + 8 * (1 - transmutation);
+            const bVal = 36 * transmutation + 35 * (1 - transmutation);
 
-            for (let j = 0; j < 2; j++) {
-                const wallGrad = ctx.createLinearGradient(0, 0, 0, -h);
-                wallGrad.addColorStop(0, `rgba(251, 191, 36, ${0.2 * opacity * bloomAlpha})`);
-                wallGrad.addColorStop(0.5, `rgba(251, 191, 36, ${0.05 * opacity * bloomAlpha})`);
-                wallGrad.addColorStop(1, `rgba(251, 191, 36, 0)`);
-                ctx.fillStyle = wallGrad;
+            wallGrad.addColorStop(0, `rgba(${rVal}, ${gVal}, ${bVal}, ${0.3 * opacity})`);
+            wallGrad.addColorStop(0.5, `rgba(${rVal}, ${gVal}, ${bVal}, ${0.1 * opacity})`);
+            wallGrad.addColorStop(1, `rgba(${rVal}, ${gVal}, ${bVal}, 0)`);
+            ctx.fillStyle = wallGrad;
 
-                for (let i = 0; i < steps; i++) {
-                    const a1 = startRad + i * stepSize; const a2 = a1 + stepSize;
-                    const midA = (a1 + a2) / 2;
-                    const edgeFactor = Math.pow(Math.abs(Math.cos(midA)), 1.5);
+            for (let i = 0; i < steps; i++) {
+                const a1 = startRad + i * stepSize; const a2 = a1 + stepSize;
+                const midA = (a1 + a2) / 2;
+                const edgeFactor = Math.pow(Math.abs(Math.cos(midA)), 1.5);
 
-                    // [UPGRADE] Organic Wavering (Dynamic Radius & Segment Deformation)
-                    const waverA = Math.sin(time * 0.002 + i * 0.2) * 0.05;
-                    const waverR = Math.cos(time * 0.001 + i * 0.5) * 20;
-                    const rWaver = rEff + waverR;
-                    const hWaver = h + Math.sin(time * 0.004 + i) * 40;
+                // [UPGRADE] Brush Stroke Noise (Calligraphic edges)
+                const brushDistort = Math.sin(i * 1.2 + time * 0.001) * 10;
+                const strokeH = h * (0.8 + Math.sin(i * 2.5) * 0.2); // Variable height strokes
 
-                    const grain = (Math.sin(time * 0.01 + i * 1.5) * 0.1 + 0.95);
-                    ctx.globalAlpha = (0.1 + 0.5 * edgeFactor * grain * bloomAlpha) * opacity;
+                const waverR = Math.cos(time * 0.001 + i * 0.5) * 15 * (1 - transmutation);
+                const rWaver = r + waverR + brushDistort;
 
-                    ctx.beginPath();
-                    ctx.moveTo(Math.cos(a1 + waverA) * rWaver, Math.sin(a1 + waverA) * rWaver * perspective);
-                    ctx.lineTo(Math.cos(a2 + waverA) * rWaver, Math.sin(a2 + waverA) * rWaver * perspective);
-                    ctx.lineTo(Math.cos(a2 + waverA) * rWaver, (Math.sin(a2 + waverA) * rWaver * perspective) - hWaver);
-                    ctx.lineTo(Math.cos(a1 + waverA) * rWaver, (Math.sin(a1 + waverA) * rWaver * perspective) - hWaver);
-                    ctx.fill();
+                const grain = (Math.sin(time * 0.01 + i * 1.5) * 0.1 + 0.95);
+                ctx.globalAlpha = (0.2 + 0.6 * edgeFactor * grain) * opacity;
 
-                    if (edgeFactor > 0.9 && p === 0) {
-                        ctx.globalAlpha = (edgeFactor - 0.9) * 5 * opacity;
-                        ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.fillStyle = wallGrad;
-                    }
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a1) * rWaver, Math.sin(a1) * rWaver * perspective);
+                ctx.lineTo(Math.cos(a2) * rWaver, Math.sin(a2) * rWaver * perspective);
+                ctx.lineTo(Math.cos(a2) * rWaver, (Math.sin(a2) * rWaver * perspective) - strokeH);
+                ctx.lineTo(Math.cos(a1) * rWaver, (Math.sin(a1) * rWaver * perspective) - strokeH);
+                ctx.fill();
+
+                // HDR Highlight
+                if (edgeFactor > 0.9) {
+                    ctx.globalAlpha = (edgeFactor - 0.9) * 5 * opacity * transmutation;
+                    ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.fillStyle = wallGrad;
                 }
             }
         }
 
-        if (fusion > 0.1) {
+        // Golden Silk Fusion
+        if (transmutation > 0.5) {
+            const fusion = (transmutation - 0.5) * 2;
             ctx.lineWidth = 1; ctx.strokeStyle = `rgba(251, 191, 36, ${0.4 * fusion * opacity})`;
             for (let i = 0; i < 15; i++) {
-                const angle = startRad + (i / 15) * (endRad - startRad) + Math.sin(time * 0.001) * 0.2; const px = Math.cos(angle) * r; const py = Math.sin(angle) * r * perspective;
+                const angle = startRad + (i / 15) * (endRad - startRad); const px = Math.cos(angle) * r; const py = Math.sin(angle) * r * perspective;
                 ctx.beginPath(); ctx.moveTo(px, py); ctx.bezierCurveTo(px * 0.8, py - h / 3, px * 1.2, py - h * 0.6, px * 0.5, py - h); ctx.stroke();
             }
         }
 
-        const ringCount = 3; for (let j = 0; j < ringCount; j++) {
-            const ringYProgress = (time * 0.0008 + j / ringCount) % 1; const ringY = -ringYProgress * h; const ringOpacity = Math.sin(Math.PI * ringYProgress) * opacity;
-            const currentR = r * (1 - (ringYProgress * 0.15)); ctx.beginPath(); ctx.strokeStyle = `rgba(251, 191, 36, ${(0.4 + fusion * 0.4) * ringOpacity})`; ctx.lineWidth = (2 + Math.sin(time * 0.01 + j) * 1) * (1 + fusion);
-            for (let i = 0; i <= steps; i++) { const a = startRad + i * stepSize; ctx.lineTo(Math.cos(a) * currentR, (Math.sin(a) * currentR * perspective) + ringY); } ctx.stroke();
-        }
         ctx.restore();
     }
 
-    private drawAmbientQi(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, h: number, perspective: number, opacity: number, time: number) {
+    private drawAmbientQi(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, r: number, h: number, perspective: number, opacity: number, time: number, transmutation: number) {
         ctx.save(); ctx.translate(centerX, centerY); ctx.globalCompositeOperation = 'lighter';
         for (let i = 0; i < 60; i++) {
             const seed = (i * 23.45 + time * 0.0005);
-            const dist = (i % 5 === 0 ? 0.3 : 1.0) * r * (0.2 + 0.8 * Math.abs(Math.sin(seed * 0.2)));
+            const dist = r * (0.2 + 0.8 * Math.abs(Math.sin(seed * 0.2)));
             const angle = seed * 3.14 + (i * 0.1);
             const px = Math.cos(angle) * dist;
             const py = Math.sin(angle) * dist * perspective;
@@ -363,22 +400,33 @@ export class FiveElementRenderer {
 
             const flicker = Math.sin(time * 0.01 + i) * 0.5 + 0.5;
             ctx.globalAlpha = 0.15 * flicker * opacity;
-            ctx.fillStyle = i % 2 === 0 ? '#fbbf24' : '#ffffff';
-            ctx.beginPath(); ctx.arc(px, py + yOff, 1.2, 0, Math.PI * 2); ctx.fill();
+            // Shift from ink droplets to golden embers
+            ctx.fillStyle = transmutation > 0.5 ? (i % 2 === 0 ? '#fbbf24' : '#ffffff') : (i % 2 === 0 ? '#1a0a2e' : '#331a4d');
+            ctx.beginPath(); ctx.arc(px, py + yOff, transmutation > 0.5 ? 1.5 : 2.5, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
     }
 
-    private drawVoidAtmosphere(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, opacity: number, time: number) {
-        ctx.save(); const baseAlpha = opacity * 0.98; const voidGrad = ctx.createRadialGradient(centerX, centerY, 100, centerX, centerY, 2000);
-        voidGrad.addColorStop(0, `rgba(15, 8, 35, ${baseAlpha})`); voidGrad.addColorStop(0.3, `rgba(8, 4, 20, ${baseAlpha})`); voidGrad.addColorStop(1, `rgba(0, 0, 0, ${opacity})`);
+    private drawVoidAtmosphere(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, opacity: number, time: number, transmutation: number) {
+        ctx.save();
+        const baseAlpha = opacity * 0.98;
+        // Background shifts to deeper void
+        const voidGrad = ctx.createRadialGradient(centerX, centerY, 100, centerX, centerY, 2000);
+        const r1 = 15 * (1 - transmutation); const g1 = 8 * (1 - transmutation); const b1 = 35 * (1 - transmutation);
+        voidGrad.addColorStop(0, `rgba(${r1 + 15}, ${g1 + 15}, ${b1 + 20}, ${baseAlpha})`);
+        voidGrad.addColorStop(0.3, `rgba(${r1}, ${g1}, ${b1}, ${baseAlpha})`);
+        voidGrad.addColorStop(1, `rgba(0, 0, 0, ${opacity})`);
         ctx.fillStyle = voidGrad; ctx.fillRect(centerX - 5000, centerY - 5000, 10000, 10000);
-        const vignette = ctx.createRadialGradient(centerX, centerY, 200, centerX, centerY, 1500);
-        vignette.addColorStop(0, `rgba(0,0,0,0)`); vignette.addColorStop(0.5, `rgba(20, 10, 45, ${opacity * 0.3})`); vignette.addColorStop(1, `rgba(0, 0, 0, ${opacity * 0.9})`);
-        ctx.fillStyle = vignette; ctx.fillRect(centerX - 5000, centerY - 5000, 10000, 10000);
-        for (let i = 0; i < 20; i++) {
-            const seed = (i * 1234.567 + time * 0.05); const x = centerX + Math.cos(seed) * (800 + Math.sin(seed * 0.5) * 300); const y = centerY + Math.sin(seed) * (600 + Math.cos(seed * 0.3) * 200) * 0.6;
-            ctx.globalAlpha = (Math.cos(seed * 3) * 0.5 + 0.5) * opacity * 0.3; ctx.fillStyle = i % 2 === 0 ? '#fbbf24' : '#8b5cf6'; ctx.beginPath(); ctx.arc(x, y, (Math.sin(seed * 2) * 0.5 + 0.5) * 2 + 1, 0, Math.PI * 2); ctx.fill();
+
+        // Vignette with ink wisps
+        for (let i = 0; i < 10; i++) {
+            const seed = time * 0.0002 + i;
+            const x = centerX + Math.cos(seed * 1.5) * 600;
+            const y = centerY + Math.sin(seed * 2.1) * 400;
+            const inkGrad = ctx.createRadialGradient(x, y, 0, x, y, 400);
+            inkGrad.addColorStop(0, `rgba(5, 2, 12, ${0.2 * opacity * (1 - transmutation)})`);
+            inkGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = inkGrad; ctx.fillRect(x - 400, y - 400, 800, 800);
         }
         ctx.restore();
     }
