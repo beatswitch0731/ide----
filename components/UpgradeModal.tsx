@@ -84,6 +84,14 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title, s
               console.log("Video playback started successfully from 0s.");
             })
             .catch(error => {
+              // 【修复】忽略中止错误 (AbortError)。
+              // 当视频正在尝试 play() 时，如果因为状态切换（如从 DRAWING 变 REVEAL）导致视频组件被卸载，
+              // 浏览器会抛出 AbortError。这在快速切换 UI 时是正常现象，不需要报错。
+              if (error.name === 'AbortError') {
+                console.log("Video play request was naturally aborted by UI transition.");
+                return;
+              }
+
               console.error("Auto-play was prevented:", error);
               video.muted = true;
               video.play().catch(() => handleVideoError());
