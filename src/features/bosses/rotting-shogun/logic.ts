@@ -1,11 +1,31 @@
 /**
  * Rotting Shogun Boss - Logic (AI & Skills)
- * 腐朽将军 AI 与技能逻辑
+ * 腐朽将军 AI 与技能逻辑 - REFACTORED (State Machine)
+ * 
+ * Key Fixes:
+ * 1. Infinite Teleport Bug: Added `COUNTER_COOLDOWN` to prevent spamming Block.
+ * 2. State Machine: IDLE -> CHASE -> PRE_ATTACK -> ATTACK -> RECOVERY.
+ * 3. 60/40 Attack Ratio.
+ * 4. Facing Lock during attacks.
  */
 
 import { Entity } from '@/types';
 import { AudioSystem } from '@/services/audioSystem';
 import { rottingShogunAttacks } from './attacks';
+
+// --- AI CONSTANTS ---
+const SKILL_COOLDOWNS = {
+    NORMAL_ATTACK: 1200,
+    VOID_SLASH: 6000,     // Primary Dash Attack
+    SOUL_VORTEX: 12000,   // Ultimate AOE
+    BLOCK: 8000           // Parry Stance (High Priority)
+};
+
+const ACTION_WEIGHTS = {
+    NORMAL_ATTACK: 60,
+    VOID_SLASH: 25,
+    SOUL_VORTEX: 15
+};
 
 export const updateRottingShogun = (
     boss: Entity,
@@ -22,204 +42,293 @@ export const updateRottingShogun = (
     if (timeScale <= 0) return;
 
     const mods = boss.modifiers as any;
-    const speedMult = isPhase2 ? 1.5 : 1.2;
+    const speedBase = isPhase2 ? 1.4 : 1.0;
+    const dt = 16 * timeScale;
 
-    // HP Monitor for Counter
-    if (!mods.prevHp) mods.prevHp = boss.hp;
+    // --- INIT STATE ---
+    if (!mods.aiState) mods.aiState = 'IDLE';
+    if (!mods.stateTimer) mods.stateTimer = 0;
+    if (!mods.cooldowns) mods.cooldowns = { VOID_SLASH: 2000, SOUL_VORTEX: 5000, BLOCK: 5000, NORMAL_ATTACK: 0 };
+    if (!mods.gcdTimer) mods.gcdTimer = 0;
+    if (!boss.velocity) boss.velocity = { x: 0, y: 0 };
+
+    // --- HP & DAMAGE MONITOR (For Parry) ---
+    if (mods.prevHp === undefined) mods.prevHp = boss.hp;
     const damageTaken = mods.prevHp - boss.hp;
     mods.prevHp = boss.hp;
 
-    // SKILL 3: Wraith Counter
-    if (mods.activeSkill === 'BLOCK') {
+    // Update timers
+    mods.gcdTimer = Math.max(0, mods.gcdTimer - dt);
+    Object.keys(mods.cooldowns).forEach(k => {
+        mods.cooldowns[k] = Math.max(0, mods.cooldowns[k] - dt);
+    });
+    mods.stateTimer += dt;
+
+    const dist = Math.hypot(player.pos.x - boss.pos.x, player.pos.y - boss.pos.y);
+    const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
+
+    // =====================================
+    // SPECIAL: REACTIVE BLOCK (Interrupts IDLE/CHASE)
+    // =====================================
+    // If getting hit heavily, small chance to force Block if off CD
+    // Note: In State Machine, interrupts usually happen in Update, but here we check trigger conditions.
+    const canBlock = mods.cooldowns.BLOCK <= 0 && mods.aiState !== 'ATTACK' && mods.aiState !== 'RECOVERY';
+    if (canBlock && damageTaken > 0 && Math.random() < 0.3) {
+        mods.aiState = 'ATTACK';
+        mods.pendingSkill = 'BLOCK';
+        mods.stateTimer = 0;
         mods.animState = 'BLOCK';
-        mods.skillTimer += 16 * timeScale;
-
-        if (damageTaken > 0 && !mods.hasCountered) {
-            mods.hasCountered = true;
-            addFloatingText("太嫩了!", boss.pos.x, boss.pos.y - 120, '#3b82f6', 2.0);
-            audioManager.playDash();
-
-            const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
-            const { teleportDistance } = rottingShogunAttacks.wraithCounter;
-            boss.pos.x = player.pos.x + Math.cos(angle) * teleportDistance;
-            boss.pos.y = player.pos.y + Math.sin(angle) * teleportDistance;
-            boss.facing = Math.cos(angle + Math.PI) > 0 ? 1 : -1;
-
-            mods.activeSkill = 'COUNTER_STIFFNESS';
-            mods.skillTimer = 0;
-            return;
-        }
-
-        if (mods.skillTimer > rottingShogunAttacks.wraithCounter.blockDuration) {
-            mods.activeSkill = null;
-            boss.specialAttackTimer = 2000;
-            mods.animState = 'IDLE';
-            mods.hasCountered = false;
-        }
-        return;
+        addFloatingText("怨灵·见切!", boss.pos.x, boss.pos.y - 120, '#3b82f6', 2.5);
     }
 
-    // Counter Stiffness State
-    else if (mods.activeSkill === 'COUNTER_STIFFNESS') {
-        mods.skillTimer += 16 * timeScale;
-        mods.animState = 'CAST';
+    // =====================================
+    // STATE MACHINE
+    // =====================================
 
-        if (mods.skillTimer > rottingShogunAttacks.wraithCounter.stiffnessDuration) {
-            mods.animState = 'SLASH';
-            triggerShake(30, 10);
-            projectiles.push({
-                id: `counter_slice_${Date.now()}`, type: 'projectile', owner: 'enemy',
-                projectileType: 'SHOGUN_SLASH',
-                pos: { x: boss.pos.x, y: boss.pos.y },
-                velocity: { x: 0, y: 0 },
-                radius: rottingShogunAttacks.wraithCounter.counterRadius,
-                color: '#3b82f6', hp: 999, maxHp: 1,
-                damage: rottingShogunAttacks.wraithCounter.counterDamage,
-                duration: 20, maxDuration: 20
-            } as any);
+    // --- IDLE ---
+    if (mods.aiState === 'IDLE') {
+        mods.animState = 'IDLE';
+        boss.facing = Math.cos(angle) > 0 ? 1 : -1;
+        boss.velocity.x *= 0.9;
+        boss.velocity.y *= 0.9;
 
-            mods.activeSkill = null;
-            boss.specialAttackTimer = rottingShogunAttacks.wraithCounter.cooldown;
-            mods.hasCountered = false;
-        }
-        return;
-    }
-
-    if (mods.activeSkill) {
-        mods.skillTimer = (mods.skillTimer || 0) + (16 * timeScale);
-
-        // SKILL 1: Void Slash
-        if (mods.activeSkill === 'VOID_SLASH') {
-            const { windupTime, dashDuration, recoveryTime, damage, slashRadius } = rottingShogunAttacks.voidSlash;
-
-            if (mods.skillTimer < windupTime) {
-                mods.animState = 'CAST';
-                const dx = player.pos.x - boss.pos.x;
-                const dy = player.pos.y - boss.pos.y;
-                boss.facing = dx > 0 ? 1 : -1;
-
-                if (mods.skillTimer > 200 && Math.random() > 0.5) {
-                    particles.push({
-                        id: `warn_${Math.random()}`, type: 'particle',
-                        pos: { x: boss.pos.x + Math.random() * 20 - 10, y: boss.pos.y + Math.random() * 20 - 10 },
-                        velocity: { x: dx * 0.05, y: dy * 0.05 },
-                        radius: 2, color: '#ef4444', alpha: 0.5, duration: 10
-                    } as any);
+        if (mods.stateTimer > 400 + Math.random() * 800) {
+            if (dist > 300) {
+                mods.aiState = 'CHASE';
+                mods.stateTimer = 0;
+            } else if (mods.gcdTimer <= 0) {
+                const skill = selectSkill(mods.cooldowns, dist, isPhase2);
+                if (skill) {
+                    mods.pendingSkill = skill;
+                    mods.aiState = 'PRE_ATTACK';
+                    mods.stateTimer = 0;
                 }
-            } else if (mods.skillTimer < windupTime + dashDuration) {
+            }
+        }
+    }
+
+    // --- CHASE ---
+    else if (mods.aiState === 'CHASE') {
+        mods.animState = 'MOVE';
+        boss.facing = Math.cos(angle) > 0 ? 1 : -1;
+
+        const accel = 0.25 * timeScale;
+        boss.velocity.x += Math.cos(angle) * accel * speedBase;
+        boss.velocity.y += Math.sin(angle) * accel * speedBase;
+
+        const maxS = speedBase * 4;
+        const curS = Math.hypot(boss.velocity.x, boss.velocity.y);
+        if (curS > maxS) {
+            boss.velocity.x = (boss.velocity.x / curS) * maxS;
+            boss.velocity.y = (boss.velocity.y / curS) * maxS;
+        }
+
+        if (dist < 250 || mods.stateTimer > 2500) {
+            mods.aiState = 'IDLE';
+            mods.stateTimer = 0;
+        }
+    }
+
+    // --- PRE_ATTACK (Telegraph) ---
+    else if (mods.aiState === 'PRE_ATTACK') {
+        boss.velocity.x *= 0.8;
+        boss.velocity.y *= 0.8;
+        // LOCK FACING
+
+        const skill = mods.pendingSkill;
+        if (skill === 'VOID_SLASH') {
+            mods.animState = 'CAST'; // Charging pose
+            // Visual shake
+            boss.pos.x += (Math.random() - 0.5) * 2;
+        } else if (skill === 'SOUL_VORTEX') {
+            mods.animState = 'SUMMON';
+        } else if (skill === 'BLOCK') {
+            mods.animState = 'BLOCK';
+        }
+
+        const windup = getWindup(skill);
+        if (mods.stateTimer > windup) {
+            mods.aiState = 'ATTACK';
+            mods.stateTimer = 0;
+            mods.hasExecuted = false; // Reset flag
+        }
+    }
+
+    // --- ATTACK (Execute) ---
+    else if (mods.aiState === 'ATTACK') {
+        const skill = mods.pendingSkill;
+
+        // 1. VOID SLASH (Dash + Cut)
+        if (skill === 'VOID_SLASH') {
+            const dashDur = 200;
+            if (mods.stateTimer < dashDur) {
                 if (!mods.hasDashed) {
                     mods.hasDashed = true;
-                    mods.animState = 'DASH';
+                    // Dash
                     audioManager.playDash();
-                    const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
-                    const dashDist = isPhase2 ? rottingShogunAttacks.voidSlash.dashDistance.phase2 : rottingShogunAttacks.voidSlash.dashDistance.phase1;
+                    const dashDist = isPhase2 ? 450 : 350;
                     boss.pos.x += Math.cos(angle) * dashDist;
                     boss.pos.y += Math.sin(angle) * dashDist;
-                }
-            } else if (mods.skillTimer < windupTime + dashDuration + recoveryTime) {
-                const slashTime = windupTime + dashDuration + 1000;
-
-                if (mods.skillTimer < slashTime) {
-                    mods.animState = 'IDLE';
-                } else {
-                    mods.animState = 'SLASH';
-                    if (!mods.hasSlashed) {
-                        mods.hasSlashed = true;
-                        triggerShake(20, 15);
-                        projectiles.push({
-                            id: `void_slice_${Date.now()}`, type: 'projectile', owner: 'enemy',
-                            projectileType: 'SHOGUN_SLASH',
-                            pos: { x: boss.pos.x, y: boss.pos.y },
-                            velocity: { x: 0, y: 0 },
-                            radius: slashRadius, color: '#a855f7', hp: 999, maxHp: 1,
-                            damage: damage, duration: 20, maxDuration: 20
-                        } as any);
-                    }
+                    mods.animState = 'DASH';
                 }
             } else {
-                mods.activeSkill = null;
-                boss.specialAttackTimer = isPhase2 ? rottingShogunAttacks.voidSlash.cooldown.phase2 : rottingShogunAttacks.voidSlash.cooldown.phase1;
-                mods.animState = 'IDLE';
-                mods.hasSlashed = false;
-            }
-        }
-
-        // SKILL 2: Soul Vortex
-        else if (mods.activeSkill === 'SOUL_VORTEX') {
-            const { chargeTime, spiritCount, spiritSpeed, spiritDamage, spiritDuration, cooldown } = rottingShogunAttacks.soulVortex;
-
-            if (mods.skillTimer < chargeTime) {
-                mods.animState = 'SUMMON';
-                if (Math.random() > 0.3) {
-                    particles.push({
-                        id: `gather_${Math.random()}`, type: 'particle',
-                        pos: { x: boss.pos.x + (Math.random() - 0.5) * 100, y: boss.pos.y + (Math.random() - 0.5) * 100 },
-                        velocity: { x: 0, y: -2 },
-                        radius: 2, color: '#d946ef', alpha: 1, duration: 20
-                    } as any);
-                }
-            }
-            else if (!mods.hasSpawnedVortex) {
-                mods.hasSpawnedVortex = true;
-                mods.animState = 'SLASH';
-                addFloatingText("去！", boss.pos.x, boss.pos.y - 120, '#d946ef', 2.0);
-                audioManager.playShoot();
-
-                for (let i = 0; i < spiritCount; i++) {
-                    const angle = (Math.PI * 2 / spiritCount) * i;
-                    const spawnDist = 40;
+                if (!mods.hasExecuted) {
+                    mods.hasExecuted = true;
+                    mods.animState = 'SLASH';
+                    triggerShake(25, 15);
                     projectiles.push({
-                        id: `soul_${Math.random()}`, type: 'projectile', owner: 'enemy',
+                        id: `void_slice_${Date.now()}`, type: 'projectile', owner: 'enemy',
+                        projectileType: 'SHOGUN_SLASH',
+                        pos: { x: boss.pos.x, y: boss.pos.y },
+                        velocity: { x: 0, y: 0 },
+                        radius: 120, color: '#a855f7', damage: 70, duration: 25, maxDuration: 25
+                    } as any);
+                    addFloatingText("居合!", boss.pos.x, boss.pos.y - 80, '#a855f7', 1.5);
+                }
+            }
+        }
+
+        // 2. SOUL VORTEX (AOE)
+        else if (skill === 'SOUL_VORTEX') {
+            mods.animState = 'SLASH';
+            if (!mods.hasExecuted) {
+                mods.hasExecuted = true;
+                audioManager.playShoot();
+                for (let i = 0; i < (isPhase2 ? 8 : 5); i++) {
+                    const a = (Math.PI * 2 / (isPhase2 ? 8 : 5)) * i;
+                    projectiles.push({
+                        id: `soul_${Date.now()}_${i}`, type: 'projectile', owner: 'enemy',
                         projectileType: 'GHOST_SPIRIT',
-                        pos: { x: boss.pos.x + Math.cos(angle) * spawnDist, y: boss.pos.y + Math.sin(angle) * spawnDist },
-                        velocity: { x: Math.cos(angle) * spiritSpeed, y: Math.sin(angle) * spiritSpeed },
-                        radius: 12, color: '#d946ef', hp: 999, maxHp: 999, damage: spiritDamage,
-                        duration: spiritDuration, maxDuration: spiritDuration,
-                        isPhase2: isPhase2
+                        pos: { x: boss.pos.x, y: boss.pos.y },
+                        velocity: { x: Math.cos(a) * 5, y: Math.sin(a) * 5 },
+                        radius: 12, color: '#d946ef', damage: 35, duration: 300, maxDuration: 300
                     } as any);
                 }
             }
-            else if (mods.skillTimer > chargeTime + 500) {
-                mods.activeSkill = null;
-                boss.specialAttackTimer = cooldown;
-                mods.animState = 'IDLE';
-                mods.hasSpawnedVortex = false;
+        }
+
+        // 3. BLOCK (Counter)
+        else if (skill === 'BLOCK') {
+            mods.animState = 'BLOCK';
+            // Wait for hit (handled in separate logic, or here if we want timed block window)
+            // For AI simplicity: It's an active window. If hit, Teleport.
+            // Check damageTaken > 0 in this frame?
+            if (damageTaken > 0 && !mods.hasCountered && mods.stateTimer < 1000) {
+                mods.hasCountered = true;
+                addFloatingText("太嫩了!", boss.pos.x, boss.pos.y - 120, '#3b82f6', 2.5);
+                audioManager.playDash();
+
+                // Teleport Behind
+                const tpDist = 150;
+                boss.pos.x = player.pos.x - Math.cos(angle) * tpDist;
+                boss.pos.y = player.pos.y - Math.sin(angle) * tpDist;
+                boss.facing = Math.cos(angle) > 0 ? 1 : -1; // Face player
+
+                // Instant Slash after TP
+                projectiles.push({
+                    id: `counter_slice_${Date.now()}`, type: 'projectile', owner: 'enemy',
+                    projectileType: 'SHOGUN_SLASH',
+                    pos: { x: boss.pos.x, y: boss.pos.y },
+                    velocity: { x: 0, y: 0 },
+                    radius: 200, color: '#3b82f6', hp: 999, damage: 60, duration: 25, maxDuration: 25
+                } as any);
             }
         }
-        return;
-    }
 
-    // Movement
-    const dist = Math.hypot(player.pos.x - boss.pos.x, player.pos.y - boss.pos.y);
-    if (dist > 150) {
-        const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
-        boss.pos.x += Math.cos(angle) * 1.5 * speedMult * timeScale;
-        boss.pos.y += Math.sin(angle) * 1.5 * speedMult * timeScale;
-        boss.facing = Math.cos(angle) > 0 ? 1 : -1;
-    }
-
-    // Reset state
-    mods.skillTimer = 0;
-    mods.hasDashed = false;
-    mods.hasSlashed = false;
-    mods.lastSpawn = -1;
-    mods.hasCountered = false;
-
-    // Skill selection
-    if (boss.specialAttackTimer !== undefined && boss.specialAttackTimer <= 0) {
-        const r = Math.random();
-        if (r < 0.4) {
-            mods.activeSkill = 'VOID_SLASH';
-            addFloatingText("居合·虚空破!", boss.pos.x, boss.pos.y - 80, '#a855f7', 2.0);
-        } else if (r < 0.8) {
-            mods.activeSkill = 'SOUL_VORTEX';
-            addFloatingText("百鬼夜行!", boss.pos.x, boss.pos.y - 80, '#d946ef', 2.0);
-        } else {
-            mods.activeSkill = 'BLOCK';
-            addFloatingText("怨灵·见切!", boss.pos.x, boss.pos.y - 80, '#3b82f6', 2.0);
+        // 4. NORMAL ATTACK
+        else if (skill === 'NORMAL_ATTACK' && !mods.hasExecuted) {
+            mods.hasExecuted = true;
+            mods.animState = 'SLASH';
+            if (dist < 180) {
+                // Deal damage logic (usually handled by collision system, here just Visual/Text)
+                // projectiles.push(...) short range slash?
+            }
         }
-        boss.specialAttackTimer = 99999;
-    } else {
-        boss.specialAttackTimer -= (16 * timeScale);
+
+        // End Attack Transition
+        const duration = getDuration(skill);
+        if (mods.stateTimer > duration) {
+            mods.aiState = 'RECOVERY';
+            mods.stateTimer = 0;
+            const cd = SKILL_COOLDOWNS[skill as keyof typeof SKILL_COOLDOWNS] || 2000;
+            mods.cooldowns[skill] = cd;
+            mods.gcdTimer = 1000;
+        }
     }
+
+    // --- RECOVERY ---
+    else if (mods.aiState === 'RECOVERY') {
+        mods.animState = 'IDLE';
+        boss.velocity.x *= 0.9;
+        boss.velocity.y *= 0.9;
+
+        if (mods.stateTimer > 600) {
+            mods.aiState = 'IDLE';
+            mods.stateTimer = 0;
+            mods.pendingSkill = null;
+            mods.hasDashed = false;
+            mods.hasExecuted = false;
+            mods.hasCountered = false;
+        }
+    }
+
+    // Apply Position
+    boss.pos.x += boss.velocity.x * timeScale;
+    boss.pos.y += boss.velocity.y * timeScale;
 };
+
+// --- HELPERS ---
+
+function selectSkill(cooldowns: any, dist: number, isPhase2: boolean): string | null {
+    const available = [];
+
+    // Void Slash (Gap closer)
+    if (cooldowns.VOID_SLASH <= 0 && dist > 200 && dist < 600) {
+        available.push({ id: 'VOID_SLASH', weight: ACTION_WEIGHTS.VOID_SLASH });
+    }
+
+    // Soul Vortex (AOE)
+    if (cooldowns.SOUL_VORTEX <= 0) {
+        available.push({ id: 'SOUL_VORTEX', weight: ACTION_WEIGHTS.SOUL_VORTEX });
+    }
+
+    // Block (Defensive - proactive use rare, mostly reactive)
+    if (cooldowns.BLOCK <= 0 && Math.random() < 0.1) {
+        available.push({ id: 'BLOCK', weight: 10 });
+    }
+
+    // Normal Attack
+    if (cooldowns.NORMAL_ATTACK <= 0 && dist < 200) {
+        available.push({ id: 'NORMAL_ATTACK', weight: ACTION_WEIGHTS.NORMAL_ATTACK });
+    }
+
+    if (available.length === 0) return null;
+
+    const totalWeight = available.reduce((s, a) => s + a.weight, 0);
+    let roll = Math.random() * totalWeight;
+    for (const action of available) {
+        if (roll < action.weight) return action.id;
+        roll -= action.weight;
+    }
+    return available[0].id;
+}
+
+function getWindup(skill: string): number {
+    switch (skill) {
+        case 'VOID_SLASH': return 600;
+        case 'SOUL_VORTEX': return 800;
+        case 'BLOCK': return 0; // Instant
+        case 'NORMAL_ATTACK': return 300;
+        default: return 500;
+    }
+}
+
+function getDuration(skill: string): number {
+    switch (skill) {
+        case 'VOID_SLASH': return 500; // Dash + Slash time
+        case 'SOUL_VORTEX': return 1000;
+        case 'BLOCK': return 1500; // Stance hold time
+        case 'NORMAL_ATTACK': return 400;
+        default: return 500;
+    }
+}

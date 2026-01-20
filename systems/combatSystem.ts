@@ -543,6 +543,10 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
             player.s4TargetPos = { x: worldMouseX, y: worldMouseY };
 
             addFloatingText("万符·定位", player.pos.x, player.pos.y - 120, '#facc15', 1.5);
+
+            // [FIX] S4 is Aim/Release. Do not set CD on press.
+            if (player.cooldowns) delete player.cooldowns[skill.id];
+
             NewAudioManager.playChargeReady();
 
             // Spawn PREVIEW indicator (Visual only)

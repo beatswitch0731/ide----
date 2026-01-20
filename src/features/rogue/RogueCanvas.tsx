@@ -24,7 +24,7 @@ import * as LootSystem from '@/systems/lootSystem';
 import * as BossSystem from '@/src/features/bosses/core/BossSystem';
 import * as EventSystem from '@/systems/eventSystem'; // Import Event System
 import { getBossForMap } from '@/data/bosses/bossData';
-import { useSandboxControls } from '@/hooks/useSandboxControls';
+import { useSandboxControls, GLOBAL_GOD_MODE } from '@/hooks/useSandboxControls';
 import { drawDetailedTree } from '@/src/features/environment/TreeRenderer';
 import { drawTileDetail } from '@/src/features/environment/TileRenderer';
 // [REMOVED] import { updateSpiritSwordsActive } from '@/src/features/characters/swordsman/SwordsmanS2Logic'; // File deleted"
@@ -75,7 +75,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
     const [showMiniMap, setShowMiniMap] = useState(false); // [NEW] MiniMap Toggle State
 
     // [FIX] Sandbox Controls (No CD mode for S2)
-    const { noCooldownRef, noCooldown, setNoCooldown } = useSandboxControls();
+    const { noCooldownRef, noCooldown, setNoCooldown, infiniteHpRef, setInfiniteHp, infiniteHp } = useSandboxControls();
 
     // Transition State
     const [transition, setTransition] = useState<{ active: boolean, opacity: number, text: string }>({ active: false, opacity: 0, text: '' });
@@ -993,8 +993,10 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                                 continue;
                             }
 
-                            player.hp -= (p.damage || 10);
-                            statsRef.current.playerHp = player.hp;
+                            if (!GLOBAL_GOD_MODE) {
+                                player.hp -= (p.damage || 10);
+                                statsRef.current.playerHp = player.hp;
+                            }
                             triggerShake(5, 5);
                             spawnParticle(player.pos, '#ef4444', 5, 5);
                             projectilesRef.current.splice(i, 1);
@@ -1332,7 +1334,17 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                             if (Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < p.radius) { e.velocity.x *= 0.5; e.velocity.y *= 0.5; if (Math.random() > 0.9) { e.hp -= 5; addFloatingText("5", e.pos.x, e.pos.y, '#94a3b8', 0.8); } }
                         } continue;
                     }
-                    else if (p.projectileType === 'VINE') { p.duration! -= timeScale; if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; } if (Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < p.radius + player.radius) { player.hp -= 0.5 * timeScale; statsRef.current.playerHp = player.hp; if (Math.floor(timeRef.current) % 10 === 0) triggerShake(2, 2); } }
+                    else if (p.projectileType === 'VINE') {
+                        p.duration! -= timeScale;
+                        if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
+                        if (Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < p.radius + player.radius) {
+                            if (!GLOBAL_GOD_MODE) {
+                                player.hp -= 0.5 * timeScale;
+                                statsRef.current.playerHp = player.hp;
+                            }
+                            if (Math.floor(timeRef.current) % 10 === 0) triggerShake(2, 2);
+                        }
+                    }
                     else if (p.projectileType === 'BLIZZARD') { p.duration! -= timeScale; if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; } if (Math.random() > 0.5) { const r = Math.random() * p.radius; const theta = Math.random() * Math.PI * 2; particlesRef.current.push({ id: Math.random().toString(), type: 'particle', pos: { x: p.pos.x + r * Math.cos(theta), y: p.pos.y + r * Math.sin(theta) }, velocity: { x: -2 + Math.random() * 4, y: 2 + Math.random() * 4 }, radius: 2, color: '#e0f2fe', hp: 0, maxHp: 0, duration: 20 }); } }
                     else if (p.projectileType === 'EXPLOSIVE') {
                         p.duration! -= timeScale; const friction = Math.pow(0.9, timeScale); p.velocity.x *= friction; p.velocity.y *= friction;
@@ -1392,7 +1404,8 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                     mapRef.current,
                     decorationsRef.current,
                     propsRef.current,
-                    (pos, color, count, speed, size) => spawnParticle(pos, color, count, speed)
+                    (pos, color, count, speed, size) => spawnParticle(pos, color, count, speed),
+                    infiniteHpRef.current // [FIX] Pass God Mode state
                 );
 
                 if (characterClass === CharacterClass.SAMURAI && player.isIaidoCharged) {
@@ -1750,8 +1763,6 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
             return () => cancelAnimationFrame(animationFrameId);
         }, [characterClass, isPaused, levelUpOptions, evolutionOptions]);
 
-
-
     return (
         <div className="relative w-full h-full">
             <canvas ref={canvasRef} className="block w-full h-full bg-slate-900" />
@@ -1827,6 +1838,13 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                                 <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1 mb-2">
                                     <Zap size={10} /> Sandbox
                                 </span>
+                                <button
+                                    onClick={() => setInfiniteHp(!infiniteHp)}
+                                    className={`w-full flex items-center justify-between px-3 py-2 rounded transition-colors border text-xs mb-2 ${infiniteHp ? 'bg-yellow-500/30 border-yellow-400 text-yellow-200' : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'}`}
+                                >
+                                    <span className="flex items-center gap-2 font-bold"><Anchor size={12} /> 无敌模式 (God Mode)</span>
+                                    <div className={`w-2 h-2 rounded-full ${infiniteHp ? 'bg-yellow-400 shadow-[0_0_6px_rgba(250,204,21,0.8)]' : 'bg-slate-600'}`} />
+                                </button>
                                 <button
                                     onClick={() => setNoCooldown(!noCooldown)}
                                     className={`w-full flex items-center justify-between px-3 py-2 rounded transition-colors border text-xs ${noCooldown ? 'bg-indigo-500/30 border-indigo-400 text-indigo-200' : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'}`}

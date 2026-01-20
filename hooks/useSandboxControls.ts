@@ -1,5 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 
+// [CRITICAL FIX] Module-level singleton for God Mode state
+// This bypasses React's closure issues in game loops
+export let GLOBAL_GOD_MODE = false;
+
 /**
  * useSandboxControls - Centralized hook for debug/sandbox mode controls
  * 
@@ -10,11 +14,22 @@ import { useState, useRef, useEffect } from 'react';
  */
 export const useSandboxControls = () => {
     // --- God Mode (Infinite HP) ---
-    const [infiniteHp, setInfiniteHp] = useState<boolean>(false);
+    const [infiniteHp, setInfiniteHpState] = useState<boolean>(false);
     const infiniteHpRef = useRef<boolean>(false);
 
+    // Custom setter that updates BOTH React state AND global variable
+    const setInfiniteHp = (value: boolean) => {
+        GLOBAL_GOD_MODE = value;
+        infiniteHpRef.current = value;
+        setInfiniteHpState(value);
+        console.log('[GOD MODE] State changed to:', value);
+    };
+
     // Sync state to ref so game loop always has latest value (avoids React closure issues)
-    useEffect(() => { infiniteHpRef.current = infiniteHp; }, [infiniteHp]);
+    useEffect(() => {
+        infiniteHpRef.current = infiniteHp;
+        GLOBAL_GOD_MODE = infiniteHp;
+    }, [infiniteHp]);
 
     // --- Flying Mode ---
     const [flyingMode, setFlyingMode] = useState<boolean>(false);

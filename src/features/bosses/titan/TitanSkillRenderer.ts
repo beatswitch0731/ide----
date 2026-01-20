@@ -27,59 +27,53 @@ export const renderBioMissile = (
     const angle = Math.atan2(p.velocity.y, p.velocity.x);
     ctx.rotate(angle);
 
+    // Optimized "Neon Tadpole" Renderer
+    // Single path instad of multiple arc calls
     const t = time * 0.2;
-    // 1. 核心（等离子头）
-    ctx.shadowBlur = 15;
-    ctx.shadowColor = '#39ff14'; // 霓虹绿
     const pulse = 1 + Math.sin(t * 2) * 0.2;
 
-    // 内层白热
+    // 1. HEAD (Glowing Orb)
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = '#39ff14'; // Neon Green Glow
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 8 * pulse, 4 * pulse, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, 6 * pulse, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0; // Reset expensive shadow
 
-    // 外层霓虹光晕
+    // 2. TAIL (Sine Wave Trail - Single Path)
+    // Much faster than drawing individual particles
+    const trailLen = 40;
+
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = '#39ff14';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+
+    // Core Tail (Bright)
+    ctx.strokeStyle = '#39ff14';
     ctx.beginPath();
-    ctx.ellipse(-2, 0, 12 * pulse, 8 * pulse, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(0, 0);
 
-    // 2. DNA双螺旋拖尾（程序化生成）
-    const trailLen = 15;
-    for (let i = 0; i < trailLen; i++) {
-        const offset = -(i * 4) - 10; // 在头部后方的距离
-        const phaseA = t + i * 0.5;
-        const phaseB = t + i * 0.5 + Math.PI; // 180度相位偏移
-
-        // 螺旋A
-        const yA = Math.sin(phaseA) * 6 * (1 - i / trailLen); // 逐渐变细
-        ctx.fillStyle = `rgba(57, 255, 20, ${1 - i / trailLen})`;
-        ctx.beginPath();
-        ctx.arc(offset, yA, 2, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 螺旋B
-        const yB = Math.sin(phaseB) * 6 * (1 - i / trailLen);
-        ctx.fillStyle = `rgba(204, 255, 0, ${1 - i / trailLen})`; // 青柠变种
-        ctx.beginPath();
-        ctx.arc(offset, yB, 2, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 连接器（DNA阶梯）- 偶尔
-        if (i % 2 === 0) {
-            ctx.strokeStyle = `rgba(255, 255, 255, ${0.2 * (1 - i / trailLen)})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(offset, yA);
-            ctx.lineTo(offset, yB);
-            ctx.stroke();
-        }
+    for (let i = 0; i < trailLen; i += 2) {
+        const x = -i;
+        // Wiggle effect
+        const y = Math.sin(t * 1.5 - i * 0.2) * (i * 0.15);
+        ctx.lineTo(x, y);
     }
+    ctx.stroke();
 
-    ctx.shadowBlur = 0;
-    ctx.globalCompositeOperation = 'source-over';
+    // Outer Glow / Secondary Tail (Fading)
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(57, 255, 20, 0.3)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let i = 0; i < trailLen; i += 4) {
+        const x = -i;
+        const y = Math.sin(t * 1.5 - i * 0.2) * (i * 0.15);
+        ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
     ctx.restore();
 };
 
@@ -244,3 +238,77 @@ export const drawShockwave = (ctx: CanvasRenderingContext2D, p: Entity) => {
 
     ctx.restore();
 };
+// ============================================================
+// [NEW] Titan Smash Wave - High Fidelity AOE
+// ============================================================
+export const renderTitanSmashWave = (
+    ctx: CanvasRenderingContext2D,
+    p: Entity,
+    time: number
+) => {
+    const maxDur = p.maxDuration || 40;
+    const progress = 1 - (p.duration! / maxDur);
+    const easedProgress = Math.pow(progress, 0.4); // Fast expansion
+    const r = p.radius * easedProgress;
+    const alpha = 1 - Math.pow(progress, 2);
+
+    ctx.save();
+    ctx.translate(p.pos.x, p.pos.y);
+    ctx.scale(1, 0.5); // 2.5D Perspective
+
+    // 1. OUTER ENERGY RING (Chromatic Aberration)
+    ctx.globalCompositeOperation = 'screen';
+
+    const colors = ['#22c55e', '#a3e635', '#ffffff'];
+    const offsets = [4, 0, -4];
+
+    colors.forEach((col, i) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 15 * (1 - progress);
+        ctx.globalAlpha = alpha * 0.6;
+
+        ctx.beginPath();
+        // Jagged Circle (Energy vibe)
+        const segments = 24;
+        for (let j = 0; j <= segments; j++) {
+            const angle = (j / segments) * Math.PI * 2;
+            const noise = Math.sin(angle * 8 + time * 0.1) * 5;
+            const dr = r + offsets[i] + noise;
+            const x = Math.cos(angle) * dr;
+            const y = Math.sin(angle) * dr;
+            if (j === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.stroke();
+    });
+
+    // 2. INTERNAL GLOW (Ring only, hollow center)
+    const grad = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, r);
+    grad.addColorStop(0, 'transparent');
+    grad.addColorStop(0.8, `rgba(163, 230, 53, ${alpha * 0.3})`);
+    grad.addColorStop(1, 'transparent');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. EXPLOSIVE RADIATING CRACKS
+    if (progress < 0.3) {
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = alpha * 0.8;
+        for (let k = 0; k < 8; k++) {
+            const angle = (k / 8) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(angle) * r * 1.2, Math.sin(angle) * r * 1.2);
+            ctx.stroke();
+        }
+    }
+
+    ctx.restore();
+};
+
+export const drawTitanSmashWave = renderTitanSmashWave;

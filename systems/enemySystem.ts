@@ -6,6 +6,7 @@ import { AudioSystem } from '@/services/audioSystem';
 import { CampManager } from '@/src/features/camp/CampManager';
 import { scoreManager } from '@/src/features/rogue/systems/ScoreManager';
 import { EnemyRegistry } from '@/src/features/enemies/EnemyRegistry';
+import { GLOBAL_GOD_MODE } from '@/hooks/useSandboxControls'; // [FIX] Import global God Mode state
 
 const isTileBlocking = (tile: TileType) => {
     return tile === TileType.WATER || tile === TileType.MOUNTAIN;
@@ -748,10 +749,13 @@ export const updateEnemies = (
             if (checkCollision(nextX, e.pos.y, e.radius, map, decorations)) {
                 // If hitting wall in X, check if we are ALREADY stuck inside
                 if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations)) {
-                    // Stuck! Push towards player aggressively
-                    const escapeAngle = Math.atan2(player.pos.y - e.pos.y, player.pos.x - e.pos.x);
-                    e.pos.x += Math.cos(escapeAngle) * 2;
-                    e.pos.y += Math.sin(escapeAngle) * 2;
+                    // Stuck! Push towards MAP CENTER to avoid sticking to player
+                    const centerX = (MAP_WIDTH * TILE_SIZE) / 2;
+                    const centerY = (MAP_HEIGHT * TILE_SIZE) / 2;
+                    const escapeAngle = Math.atan2(centerY - e.pos.y, centerX - e.pos.x);
+
+                    e.pos.x += Math.cos(escapeAngle) * 5; // Stronger push
+                    e.pos.y += Math.sin(escapeAngle) * 5;
                 }
                 e.velocity.x = 0;
             } else {
@@ -873,13 +877,13 @@ export const updateEnemies = (
                 triggerShake(5, 5);
             }
 
-            if (!isInvuln && !blocked && !infiniteHp) {
+            // [CRITICAL FIX] Use GLOBAL_GOD_MODE instead of function parameter
+            // This bypasses React closure issues
+            if (!isInvuln && !blocked && !GLOBAL_GOD_MODE) {
                 // [MODIFIED] Damage Logic with Elite scaling
                 let hitDmg = 0.5 * timeScale; // Base continuous drain
 
                 // If Explicit Damage is set (from CampManager), use it scaled down for tick rate
-                // Assuming 0.5 per frame ~ 30 dps. 
-                // If e.damage is 20, we want maybe 20 dps? -> 0.33 * timeScale
                 if (e.damage) {
                     hitDmg = (e.damage / 60) * timeScale;
                 }
@@ -887,10 +891,10 @@ export const updateEnemies = (
                 if (e.enemyType === 'THUNDER_DRUMMER') {
                     // Heavy Weight Effect
                     if (Math.random() < 0.1 * timeScale) triggerShake(3, 3);
-                    // Slightly higher damage
                     hitDmg *= 1.2;
                 }
 
+                // [GOD MODE FIX] Skip damage calculation if infiniteHp is true
                 player.hp -= hitDmg;
                 stats.playerHp = player.hp;
 

@@ -22,8 +22,10 @@
 import { TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, SPRITE_PALETTES, MAP_WIDTH, MAP_HEIGHT, IAIDO_CHARGE_FRAMES } from '@/constants';
 import { Entity, TileType, WeatherType, FloatingText, Decoration, DecorationType, MapType, CharacterClass, ShrineType, BossType, PropType, Vector2, TreeType, BossTriggerState } from '@/types';
 import { drawElderSprite, drawBlacksmithSprite, drawMerchantSprite, drawGuardSprite, drawDrunkardSprite, drawHealerSprite, drawAssassinSprite, drawScoutEnemySprite, drawCultPriestSprite, drawSwordSaintSprite } from '@/src/features/npcs/NpcRenderer';
-import { drawDevilBoy, drawTridentProjectile, drawShriekWave } from '@/src/features/bosses/devil-boy/render';
+import { drawDevilBoy, drawTridentProjectile, drawShriekWave, drawVoidTick, drawFireTrail } from '@/src/features/bosses/devil-boy/render';
 import { drawRottingShogun, drawShogunSlash, drawGhostSpirit } from '@/src/features/bosses/rotting-shogun/render';
+import { drawToxicTitan } from '@/src/features/bosses/toxic-titan/render';
+import { drawFrostHeteromorph } from '@/src/features/bosses/frost-heteromorph/render';
 import { drawBuilding, drawStoneFloor } from '@/src/features/props/BuildingRenderer';
 import { drawDock } from '@/src/features/props/DockRenderer';
 import { drawProp } from '@/src/features/props/PropRenderer';
@@ -47,7 +49,7 @@ import { drawTornado as _drawWeatherTornado, drawMagneticField as _drawMagneticF
 import { drawVoidSlash as _drawVoidSlash, renderS1Gathering as _renderS1Gathering, renderS1Impact as _renderS1Impact, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado, drawVoidFlash as _drawVoidFlash, drawChaosTide as _drawChaosTide, renderHeavenExecution as _drawHeavenExecution, renderSpiritBladeProjectile as _renderSpiritBladeProjectile, renderJiuQi, renderS2RetractHit } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
 import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
-import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave } from '@/src/features/bosses/titan/TitanSkillRenderer';
+import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave, drawTitanSmashWave } from '@/src/features/bosses/titan/TitanSkillRenderer';
 import { drawDetailedBullet as _drawDetailedBullet, drawMuzzleFlash as _drawMuzzleFlash, drawHighNoonTarget as _drawHighNoonTarget, drawHighNoonImpact as _drawHighNoonImpact, drawTNTBarrel as _drawTNTBarrel, drawElectroBlast as _drawElectroBlast, drawTeslaDetonation as _drawTeslaDetonation, drawElectroLasso as _drawElectroLasso } from '@/src/features/characters/gunner/GunnerSkillRenderer';
 export { renderNewEnemy } from '@/src/features/enemies/EnemyRenderer'; // New Enemy Renderer Export
 import { renderLightningStrike, renderMushroomSpore } from '@/src/features/projectiles/ProjectilesRenderer';
@@ -407,23 +409,13 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
             drawRottingShogun(ctx, entity, time);
             ctx.restore();
             return;
-        } else if (entity.bossType === BossType.CONSTRUCT) {
-            const scale = 3.0;
-            ctx.scale(scale, scale);
-            const float = Math.sin(time * 0.1) * 2;
-            ctx.translate(0, float);
-            ctx.fillStyle = '#0ea5e9';
-            ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(15, 0); ctx.lineTo(0, 20); ctx.lineTo(-15, 0); ctx.fill();
-            ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.ellipse(0, 0, 20, 5, time * 0.1, 0, Math.PI * 2); ctx.stroke();
-            ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, -time * 0.15, 0, Math.PI * 2); ctx.stroke();
-            ctx.fillStyle = '#fff';
-            ctx.shadowBlur = 10; ctx.shadowColor = '#0ea5e9';
-            ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+        } else if (entity.bossType === BossType.CONSTRUCT || (entity.bossType as any) === 'FROST_HETEROMORPH') {
+            drawFrostHeteromorph(ctx, entity, time);
             ctx.restore();
+            return;
         } else if (entity.bossType === BossType.TOXIC_TITAN) {
-            drawEnhancedToxicTitan(ctx, entity, time);
-            ctx.restore(); // FIX: Must restore outer ctx.save() before returning
+            drawToxicTitan(ctx, entity, time);
+            ctx.restore();
             return;
         } else if (entity.bossType === BossType.DEVIL_BOY) {
             drawDevilBoy(ctx, entity, time);
@@ -442,10 +434,13 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
             } else if (entity.enemyType === 'TANK') {
                 drawStoneGolem(ctx, entity, time);
             } else if (entity.enemyType === 'BOSS_GRASS' || entity.enemyType === 'BOSS_ICE') {
-                // Check if this is actually the new Toxic Titan
+                // Check if this is actually the new Toxic Titan or Frost Boss
                 if ((entity as any).bossType === BossType.TOXIC_TITAN) {
-                    drawEnhancedToxicTitan(ctx, entity, time);
+                    drawToxicTitan(ctx, entity, time);
+                } else if ((entity as any).bossType === BossType.CONSTRUCT || (entity.bossType as any) === 'FROST_HETEROMORPH') {
+                    drawFrostHeteromorph(ctx, entity, time);
                 } else {
+                    // Fallback using palette
                     const p = entity.enemyType === 'BOSS_GRASS' ? SPRITE_PALETTES.BOSS_GRASS : SPRITE_PALETTES.BOSS_ICE;
                     const s = 2;
                     r(ctx, p.OUTLINE, -40 * s, -40 * s, 80 * s, 80 * s);
@@ -453,7 +448,6 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
                     r(ctx, p.BASE, -30 * s, -30 * s, 60 * s, 40 * s);
                     r(ctx, p.LIGHT, -20 * s, -60 * s, 40 * s, 30 * s);
                     r(ctx, p.ACCENT, -10 * s, -50 * s, 5 * s, 5 * s);
-                    r(ctx, p.ACCENT, 5 * s, -50 * s, 5 * s, 5 * s);
                 }
             } else {
                 drawBoar(ctx, entity, time);
@@ -745,243 +739,6 @@ function drawEliteKnight(ctx: CanvasRenderingContext2D, t: Entity, time: number)
     ctx.fillStyle = '#94a3b8'; ctx.fillRect(-1, -25 + spearThrust, 2, 50);
     ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.moveTo(0, -35 + spearThrust); ctx.lineTo(4, -25 + spearThrust); ctx.lineTo(-4, -25 + spearThrust); ctx.fill();
     ctx.restore();
-    ctx.restore();
-}
-
-function drawToxicTitan(ctx: CanvasRenderingContext2D, t: Entity, time: number) {
-    ctx.save();
-    const scale = 3.0;
-    ctx.scale(scale, scale);
-
-    // === COLOR PALETTE (废土毒系配色) ===
-    const RADIOACTIVE_GREEN = '#00FF00';  // 放射绿 - 眼睛、核心
-    const ACID_LIME = '#AEEF00';          // 酸液黄绿 - 毒雾高光
-    const SWAMP_OLIVE = '#556B2F';        // 沼泽橄榄 - 身体中间调
-    const DARK_PURPLE = '#3D1F3D';        // 深紫褐 - 阴影
-    const RUST_ORANGE = '#B87333';        // 铁锈橙 - 盔甲
-    const SCRAP_GREY = '#4A4A4A';         // 废铁灰 - 盔甲暗部
-
-    // === 动画参数 ===
-    const breathe = Math.sin(time * 0.03) * 0.5 + 0.5; // 0-1 呼吸
-    const sludgeWave = Math.sin(time * 0.02);          // 污泥蠕动
-    const drip = (time * 0.1) % 1;                      // 滴落循环
-
-    // === 1. 污泥王座基座 (Sludge Throne Base) ===
-    // 底层阴影
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.beginPath();
-    ctx.ellipse(0, 20, 35, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 蠕动的污泥形状
-    ctx.fillStyle = SWAMP_OLIVE;
-    ctx.beginPath();
-    ctx.moveTo(-30, 15);
-    for (let i = 0; i <= 10; i++) {
-        const x = -30 + i * 6;
-        const wave = Math.sin(time * 0.05 + i * 0.5) * 3;
-        ctx.lineTo(x, 10 + wave);
-    }
-    ctx.lineTo(30, 20);
-    ctx.lineTo(-30, 20);
-    ctx.closePath();
-    ctx.fill();
-
-    // 污泥高光泡泡
-    ctx.fillStyle = ACID_LIME;
-    ctx.globalAlpha = 0.4 + sludgeWave * 0.2;
-    for (let i = 0; i < 5; i++) {
-        const bx = -20 + i * 10 + Math.sin(time * 0.03 + i) * 3;
-        const by = 12 + Math.sin(time * 0.04 + i * 2) * 2;
-        ctx.fillRect(bx, by, 3, 3); // 像素方块泡泡
-    }
-    ctx.globalAlpha = 1;
-
-    // === 2. 腐朽板甲躯干 (Corroded Armor Torso) ===
-    // 躯干阴影
-    ctx.fillStyle = DARK_PURPLE;
-    ctx.fillRect(-18, -25, 36, 40);
-
-    // 锈蚀盔甲主体
-    ctx.fillStyle = RUST_ORANGE;
-    ctx.fillRect(-15, -22, 30, 35);
-
-    // 盔甲像素斑驳效果
-    ctx.fillStyle = SCRAP_GREY;
-    ctx.fillRect(-12, -18, 5, 5);
-    ctx.fillRect(7, -10, 4, 6);
-    ctx.fillRect(-8, 0, 6, 4);
-    ctx.fillRect(2, -15, 5, 5);
-
-    // 腐蚀像素斑点
-    ctx.fillStyle = SWAMP_OLIVE;
-    ctx.fillRect(-10, -5, 3, 3);
-    ctx.fillRect(8, -8, 4, 3);
-    ctx.fillRect(-5, 5, 3, 4);
-
-    // === 3. 核心反应堆 (Chest Reactor Core) ===
-    // 容器外框
-    ctx.fillStyle = SCRAP_GREY;
-    ctx.fillRect(-8, -12, 16, 14);
-
-    // 半透明容器
-    ctx.fillStyle = 'rgba(0, 255, 0, 0.2)';
-    ctx.fillRect(-6, -10, 12, 10);
-
-    // 翻滚的放射性液体
-    const liquidLevel = -6 + Math.sin(time * 0.1) * 2;
-    ctx.fillStyle = RADIOACTIVE_GREEN;
-    ctx.globalAlpha = 0.6 + breathe * 0.4; // 呼吸发光
-    ctx.shadowColor = RADIOACTIVE_GREEN;
-    ctx.shadowBlur = 10 + breathe * 10;
-    ctx.fillRect(-5, liquidLevel, 10, 6);
-
-    // 液体高光像素
-    ctx.fillStyle = '#FFFFFF';
-    ctx.globalAlpha = 0.5 + breathe * 0.5;
-    ctx.fillRect(-3, liquidLevel + 1, 2, 2);
-    ctx.fillRect(2, liquidLevel + 2, 2, 1);
-    ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
-
-    // === 4. 防毒面具王冠头部 (Gas Mask Crown Head) ===
-    // 头部阴影
-    ctx.fillStyle = DARK_PURPLE;
-    ctx.beginPath();
-    ctx.arc(0, -35, 12, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 面具主体
-    ctx.fillStyle = SCRAP_GREY;
-    ctx.beginPath();
-    ctx.arc(0, -35, 10, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 面具细节 - 呼吸管
-    ctx.fillStyle = RUST_ORANGE;
-    ctx.fillRect(-14, -38, 5, 3);
-    ctx.fillRect(9, -38, 5, 3);
-    // 管子连接到后背
-    ctx.strokeStyle = RUST_ORANGE;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-12, -36);
-    ctx.quadraticCurveTo(-15, -20, -12, -5);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(12, -36);
-    ctx.quadraticCurveTo(15, -20, 12, -5);
-    ctx.stroke();
-
-    // 王冠尖端 (生锈金属)
-    ctx.fillStyle = RUST_ORANGE;
-    ctx.beginPath();
-    ctx.moveTo(-8, -42); ctx.lineTo(-6, -52); ctx.lineTo(-4, -42); ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-2, -44); ctx.lineTo(0, -56); ctx.lineTo(2, -44); ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(4, -42); ctx.lineTo(6, -52); ctx.lineTo(8, -42); ctx.fill();
-
-    // 发光眼睛 (荧光黄绿闪烁)
-    ctx.fillStyle = RADIOACTIVE_GREEN;
-    ctx.shadowColor = RADIOACTIVE_GREEN;
-    ctx.shadowBlur = 8;
-    ctx.globalAlpha = 0.7 + Math.sin(time * 0.15) * 0.3;
-    ctx.fillRect(-5, -37, 3, 3);
-    ctx.fillRect(2, -37, 3, 3);
-    ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
-
-    // === 5. 腐败法杖 (左手) (Corrupted Staff) ===
-    // 扭曲金属杖身
-    ctx.strokeStyle = SCRAP_GREY;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-22, -15);
-    ctx.quadraticCurveTo(-30, -30, -25, -50);
-    ctx.stroke();
-
-    // 杖顶骷髅
-    ctx.fillStyle = '#D4D4D4'; // 骨白
-    ctx.beginPath();
-    ctx.arc(-25, -55, 6, 0, Math.PI * 2);
-    ctx.fill();
-    // 骷髅眼窝
-    ctx.fillStyle = SWAMP_OLIVE;
-    ctx.fillRect(-27, -57, 2, 2);
-    ctx.fillRect(-23, -57, 2, 2);
-
-    // 滴落的毒液
-    ctx.fillStyle = RADIOACTIVE_GREEN;
-    ctx.shadowColor = RADIOACTIVE_GREEN;
-    ctx.shadowBlur = 5;
-    const dripY = -50 + drip * 30;
-    ctx.globalAlpha = 1 - drip;
-    ctx.fillRect(-26, dripY, 2, 4);
-    ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
-
-    // 骨缝绿色史莱姆
-    ctx.fillStyle = ACID_LIME;
-    ctx.fillRect(-27, -53, 1, 2);
-    ctx.fillRect(-24, -54, 2, 1);
-
-    // === 6. 生化巨爪 (右手) (Mutant Bio-Claw) ===
-    // 变异手臂 (比左臂大)
-    ctx.fillStyle = SWAMP_OLIVE;
-    ctx.beginPath();
-    ctx.moveTo(18, -15);
-    ctx.lineTo(28, -20);
-    ctx.lineTo(35, -15);
-    ctx.lineTo(30, 0);
-    ctx.lineTo(20, 0);
-    ctx.closePath();
-    ctx.fill();
-
-    // 针头般的利爪
-    ctx.fillStyle = SCRAP_GREY;
-    ctx.strokeStyle = RADIOACTIVE_GREEN;
-    ctx.lineWidth = 1;
-    // 5根利爪
-    for (let i = 0; i < 5; i++) {
-        const cx = 26 + i * 3;
-        const cy = -18 - i * 2;
-        const len = 12 + (i === 2 ? 5 : 0); // 中间最长
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + 2, cy - len);
-        ctx.lineTo(cx + 4, cy);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-    }
-
-    // 利爪滴毒效果
-    ctx.fillStyle = RADIOACTIVE_GREEN;
-    const clawDrip = (time * 0.08 + 0.5) % 1;
-    ctx.globalAlpha = 1 - clawDrip;
-    ctx.fillRect(32, -30 + clawDrip * 20, 2, 3);
-    ctx.globalAlpha = 1;
-
-    // === 7. 肩部毒气云雾 (Shoulder Toxic Mist) ===
-    ctx.globalAlpha = 0.3 + Math.sin(time * 0.04) * 0.1;
-    ctx.fillStyle = ACID_LIME;
-    // 左肩云雾
-    ctx.beginPath();
-    ctx.arc(-20 + Math.sin(time * 0.02) * 3, -25, 8, 0, Math.PI * 2);
-    ctx.fill();
-    // 右肩云雾
-    ctx.beginPath();
-    ctx.arc(20 + Math.cos(time * 0.025) * 3, -20, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // === 8. 偶尔冒出的像素气泡 ===
-    if (Math.sin(time * 0.5) > 0.8) {
-        ctx.fillStyle = RADIOACTIVE_GREEN;
-        ctx.fillRect(-5 + Math.sin(time) * 10, -60 - (time % 30), 3, 3);
-    }
-
     ctx.restore();
 }
 
@@ -2278,71 +2035,55 @@ const drawChibakuTensei = (ctx: CanvasRenderingContext2D, p: Entity, time: numbe
     ctx.restore();
 };
 
-// NEW: Chibaku Shockwave (Director's Cut)
+// [NEW] Chibaku Shockwave (2.5D Premium)
 const drawChibakuShockwave = (ctx: CanvasRenderingContext2D, p: Entity) => {
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
+    // 2.5D Perspective
+    ctx.scale(1, 0.6);
 
-    // Duration: 40 frames
-    const maxDur = p.maxDuration || 40;
-    const life = p.duration || 40;
-    const t = (maxDur - life) / maxDur; // 0 -> 1
+    const maxR = 800; // Target Size
+    const curR = p.radius;
+    const progress = curR / maxR;
+    const alpha = Math.max(0, 1 - progress);
 
-    // 1. THE FLASH (REMOVED per User Request: "No White Screen")
-    // if (t < 0.3) { ... }
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 10 * (1 - progress);
 
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    // 1. Shockwave Rim (White Hot)
+    ctx.strokeStyle = '#fff';
+    ctx.shadowColor = '#fff';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(0, 0, curR, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // 2. MUSHROOM CLOUD & PARTICLE STORM
-    // Fix: Clamp t and ensure waveR is positive
-    const safeT = Math.max(0, Math.min(1, t));
-    const waveR = safeT * 3000;
+    // 2. Inner Distortion Ring (Purple Void)
+    ctx.strokeStyle = '#8b5cf6'; // Violet
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, curR * 0.9, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // A. Multi-Layer Shockwaves (3-Layers)
-    // Layer 1: White Hot (Fastest)
-    ctx.lineWidth = 80 * (1 - safeT);
-    ctx.strokeStyle = `rgba(255, 255, 255, ${1 - safeT})`;
-    ctx.beginPath(); ctx.arc(0, 0, Math.max(1, waveR), 0, Math.PI * 2); ctx.stroke();
-
-    // Layer 2: Red Destruction (Mid)
-    if (safeT > 0.1) {
-        const t2 = (safeT - 0.1) / 0.9;
-        ctx.lineWidth = 120 * (1 - t2);
-        ctx.strokeStyle = `rgba(255, 50, 0, ${0.8 * (1 - t2)})`;
-        ctx.beginPath(); ctx.arc(0, 0, Math.max(1, waveR * 0.8), 0, Math.PI * 2); ctx.stroke();
+    // 3. Core Pulse Effect
+    if (progress < 0.2) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.5 - progress * 2})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, curR * 0.5, 0, Math.PI * 2);
+        ctx.fill();
     }
 
-    // Layer 3: Black Dust (Slowest/Widest)
-    if (safeT > 0.2) {
-        const t3 = (safeT - 0.2) / 0.8;
-        ctx.lineWidth = 150 * (1 - t3);
-        ctx.strokeStyle = `rgba(50, 0, 0, ${0.4 * (1 - t3)})`;  // Dark Red Smoke
-        ctx.beginPath(); ctx.arc(0, 0, Math.max(1, waveR * 0.6), 0, Math.PI * 2); ctx.stroke();
+    // 4. Ground Crack Particles (Visual)
+    if (Math.random() > 0.5) {
+        ctx.fillStyle = '#fff';
+        const ang = Math.random() * Math.PI * 2;
+        const dist = curR;
+        const size = Math.random() * 4;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist, size, 0, Math.PI * 2);
+        ctx.fill();
     }
 
-    // B. High-Density Particle Storm (120 Particles sampling)
-    const partCount = 120;
-    for (let i = 0; i < partCount; i++) {
-        const seed = i * 7.7;
-        const angle = (i / partCount) * Math.PI * 2 + Math.sin(t * 10 + seed);
-        const spd = (t * 2000) * (0.5 + (Math.sin(seed) + 1) * 0.5);
-        const size = (10 + Math.random() * 40) * (1 - t);
-
-        const px = Math.cos(angle) * spd;
-        const py = Math.sin(angle) * spd;
-
-        // Color Shift: White -> Gold -> Red -> Grey Smoke
-        let color = `rgba(255, 255, 255, ${1 - t})`;
-        if (t > 0.15) color = `rgba(250, 204, 21, ${1 - t})`; // Gold
-        if (t > 0.4) color = `rgba(220, 38, 38, ${1 - t})`; // Red
-        if (t > 0.7) color = `rgba(87, 83, 78, ${1 - t})`; // Grey Smoke
-
-        ctx.fillStyle = color;
-        ctx.beginPath(); ctx.arc(px, py, size, 0, Math.PI * 2); ctx.fill();
-    }
-
-    ctx.restore();
     ctx.restore();
 };
 
@@ -2445,6 +2186,8 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'VENOM_EXPLOSION') drawVenomExplosion(ctx, p); // NEW: Shockwave
         else if (p.projectileType === 'ROOT_SPIKE') drawTectonicRupture(ctx, p, time);
         else if (p.projectileType === 'CATACLYSM_NOVA') _drawCataclysmNova(ctx, p, time);
+        else if (p.projectileType === 'TITAN_SMASH_WAVE') drawTitanSmashWave(ctx, p, time);
+        else if (p.projectileType === 'TO_BIO_MISSILE') _drawBioMissile(ctx, p, time);
         else if (p.projectileType === 'TOXIC_NOVA') drawShockwave(ctx, p);
         else if (p.projectileType === 'MUSHROOM_SPORE') renderMushroomSpore(ctx, p.pos, time, p.radius);
         else if (p.projectileType === 'TORNADO') _drawSwordsmanTornado(ctx, p, time); // Use high-quality Swordsman renderer
@@ -2455,7 +2198,12 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'GODLY_REPULSION') drawGodlyRepulsion(ctx, p, time);
         else if (p.projectileType === 'TALISMAN_BURST') drawTalismanBurst(ctx, p);
         else if (p.projectileType === 'TALISMAN_HIT_BAGUA') drawTalismanHitBagua(ctx, p); // NEW: Hit effect
+        else if (p.projectileType === 'TALISMAN_HIT_BAGUA') drawTalismanHitBagua(ctx, p); // NEW: Hit effect
         else if (p.projectileType === 'GRAVITY_WELL') drawGravityWell(ctx, p, time);
+        else if (p.projectileType === 'VOID_TICK') drawVoidTick(ctx, p);
+        else if (p.projectileType === 'TRIDENT') drawTridentProjectile(ctx, p);
+        else if (p.projectileType === 'SHRIEK_WAVE') drawShriekWave(ctx, p);
+        else if (p.projectileType === 'FIRE_TRAIL') drawFireTrail(ctx, p); // [FIX] New Trail Render
 
         // [REF] S1 V2 Three-Stage Visuals
         else if (p.projectileType === 'S1_SLASH_V2') _drawVoidSlash(ctx, p, time);
@@ -3752,52 +3500,76 @@ export const drawVenomExplosion = (ctx: CanvasRenderingContext2D, p: Entity) => 
 
 
 // Gravity Well - Dark purple spiral vortex
+// Gravity Well - Dark purple spiral vortex (2.5D Premium Visual)
 const drawGravityWell = (ctx: CanvasRenderingContext2D, p: Entity, time: number) => {
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
+    // [FIX] 2.5D Perspective Scaling (Isometric Circular Effect)
+    ctx.scale(1, 0.6);
 
     const r = p.radius;
 
-    // Outer distortion ring
-    ctx.globalAlpha = 0.3;
-    ctx.strokeStyle = '#4c1d95';
-    ctx.lineWidth = 4;
-    ctx.setLineDash([10, 10]);
+    // 1. Dark Void Base (Ground Stain)
+    const baseGrad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r);
+    baseGrad.addColorStop(0, 'rgba(0, 0, 0, 0.9)');
+    baseGrad.addColorStop(0.7, 'rgba(76, 29, 149, 0.6)'); // deep purple
+    baseGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = baseGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 1.2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Spiral arms
+    // 2. Rotating Energy Rings
+    ctx.rotate(time * 0.002); // Slow rotation
+    ctx.lineWidth = 4;
+
+    // Ring 1 (Inner High Energy)
+    ctx.beginPath();
+    ctx.strokeStyle = '#a78bfa';
+    ctx.globalAlpha = 0.8;
+    ctx.arc(0, 0, r * 0.4 + Math.sin(time * 0.01) * 10, 0, Math.PI * 1.5);
+    ctx.stroke();
+
+    // Ring 2 (Outer Pulse)
+    ctx.beginPath();
+    ctx.rotate(Math.PI * 0.5);
     ctx.strokeStyle = '#7c3aed';
-    ctx.lineWidth = 3;
-    ctx.globalAlpha = 0.6;
-    for (let arm = 0; arm < 4; arm++) {
+    ctx.globalAlpha = 0.5;
+    ctx.arc(0, 0, r * 0.7, 0, Math.PI * 1.2);
+    ctx.stroke();
+
+    // 3. Spiral Particle Simulation (Procedural)
+    ctx.globalCompositeOperation = 'lighter'; // Additive blending for glow
+    ctx.fillStyle = '#c4b5fd';
+    for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2 + time * 0.005;
+        const dist = r * 0.3 + (Math.sin(time * 0.02 + i) * 0.5 + 0.5) * r * 0.5;
+        const size = 3 + Math.random() * 3;
+
         ctx.beginPath();
-        const baseAngle = (arm / 4) * Math.PI * 2 + time * 0.05;
-        for (let i = 0; i < 30; i++) {
-            const dist = (i / 30) * r;
-            const angle = baseAngle + (i / 30) * Math.PI * 2;
-            const x = Math.cos(angle) * dist;
-            const y = Math.sin(angle) * dist;
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
+        ctx.arc(Math.cos(angle) * dist, Math.sin(angle) * dist, size, 0, Math.PI * 2);
+        ctx.fill();
     }
 
-    // Dark core
-    const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.4);
-    coreGrad.addColorStop(0, 'rgba(0,0,0,0.9)');
-    coreGrad.addColorStop(1, 'rgba(76,29,149,0.3)');
-    ctx.globalAlpha = 0.8;
-    ctx.fillStyle = coreGrad;
+    // 4. Core Singularity pulsing
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.9 + Math.sin(time * 0.1) * 0.1;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.15, 0, Math.PI * 2);
     ctx.fill();
+
+    // 5. Outer Distortion Arc (Technology/Rune feel)
+    ctx.rotate(-time * 0.004);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.95, 0, Math.PI * 1.8); // Broken circle
+    ctx.strokeStyle = '#4c1d95';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
     ctx.restore();
 };
+
+
 
 
 

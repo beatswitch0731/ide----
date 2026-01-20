@@ -7,6 +7,8 @@
 
 import { devilBoyConfig } from './devil-boy/config';
 import { rottingShogunConfig } from './rotting-shogun/config';
+import { toxicTitanConfig } from './toxic-titan/config';
+import { frostHeteromorphConfig } from './frost-heteromorph/config';
 
 export interface BossRegistryEntry {
     config: any;
@@ -28,6 +30,20 @@ export const bossRegistry: Record<string, BossRegistryEntry> = {
         logic: () => import('./rotting-shogun/logic'),
         render: () => import('./rotting-shogun/render'),
         attacks: () => import('./rotting-shogun/attacks')
+    },
+
+    'toxic-titan': {
+        config: toxicTitanConfig,
+        logic: () => import('./toxic-titan/logic'),
+        render: () => import('./toxic-titan/render'),
+        attacks: () => import('./toxic-titan/attacks')
+    },
+
+    'frost-heteromorph': {
+        config: frostHeteromorphConfig,
+        logic: () => import('./frost-heteromorph/logic'),
+        render: () => import('./frost-heteromorph/render'),
+        attacks: () => import('./frost-heteromorph/attacks')
     },
 };
 

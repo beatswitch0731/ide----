@@ -9,6 +9,8 @@ import { BossType, MapType } from '../../types';
 // 新架构配置
 import { devilBoyConfig } from '../../src/features/bosses/devil-boy/config';
 import { rottingShogunConfig } from '../../src/features/bosses/rotting-shogun/config';
+import { toxicTitanConfig } from '../../src/features/bosses/toxic-titan/config';
+import { frostHeteromorphConfig } from '../../src/features/bosses/frost-heteromorph/config';
 
 export interface BossConfig {
     type: BossType;
@@ -41,29 +43,29 @@ export const BOSS_DEFINITIONS: Record<BossType, BossConfig> = {
     },
     [BossType.CONSTRUCT]: {
         type: BossType.CONSTRUCT,
-        name: '极寒构造体',
-        title: 'GLACIAL CONSTRUCT',
-        quote: '入侵者检测...启动歼灭程序...',
-        hpMultiplier: 4500,
-        baseDamage: 50,
-        color: '#bae6fd',
+        name: frostHeteromorphConfig.name,
+        title: 'THE FROST HETEROMORPH',
+        quote: '现实...正在重组...',
+        hpMultiplier: frostHeteromorphConfig.baseStats.health,
+        baseDamage: frostHeteromorphConfig.baseStats.damage,
+        color: frostHeteromorphConfig.palette.primary,
         radius: 70,
         phases: [0.6, 0.3],
-        themeColor: '#0ea5e9',
-        description: '守卫着永冻核心的史前机械。'
+        themeColor: frostHeteromorphConfig.palette.secondary,
+        description: frostHeteromorphConfig.description
     },
     [BossType.TOXIC_TITAN]: {
         type: BossType.TOXIC_TITAN,
-        name: '剧毒泰坦',
+        name: toxicTitanConfig.name,
         title: 'THE TOXIC TITAN',
-        quote: '感受万古的剧毒与愤怒吧！！',
-        hpMultiplier: 5000,
-        baseDamage: 60,
-        color: '#a855f7',
+        quote: '万物皆归于腐土...',
+        hpMultiplier: toxicTitanConfig.baseStats.health,
+        baseDamage: toxicTitanConfig.baseStats.damage,
+        color: toxicTitanConfig.palette.secondary,
         radius: 80,
         phases: [0.5, 0.25],
-        themeColor: '#22c55e',
-        description: '被腐化之心唤醒的古老自然神灵。'
+        themeColor: toxicTitanConfig.palette.primary,
+        description: toxicTitanConfig.description
     },
     [BossType.DEVIL_BOY]: {
         type: BossType.DEVIL_BOY,

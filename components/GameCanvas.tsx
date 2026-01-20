@@ -3000,6 +3000,53 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     if (p.duration <= 0) { projectilesRef.current.splice(i, 1); }
                     continue;
                 }
+
+                // [FIX] DEVIL BOY BOSS PROJECTILES - Damage Player
+                else if (p.projectileType === 'TRIDENT' || p.projectileType === 'VOID_TICK' || p.projectileType === 'SHRIEK_WAVE' || p.projectileType === 'VOID_SLASH') {
+                    p.duration! -= timeScale;
+                    if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
+
+                    // Movement Logic (Basic Linear/Tracking)
+                    if (p.velocity) {
+                        // [FIX] Anti-Drift for TRIDENT: Stop moving when landed (approx 70% duration remains)
+                        const landed = p.projectileType === 'TRIDENT' && p.duration! <= 45;
+                        if (!landed) {
+                            p.pos.x += p.velocity.x * timeScale;
+                            p.pos.y += p.velocity.y * timeScale;
+                        }
+                    }
+
+                    // Rotation (Visual)
+                    if (p.projectileType === 'TRIDENT') {
+                        // Tridents might rotate to face velocity? Handled in Render.
+                    }
+
+                    // PLAYER COLLISION (Damage)
+                    const distToPlayer = Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y);
+                    if (distToPlayer < (p.radius || 30) + (player.radius || 20)) {
+                        // [FIX] GOD MODE CHECK (Infinite HP)
+                        if (!infiniteHp) { // Only damage if NOT in God Mode
+                            const dmg = p.damage || 10;
+                            player.hp -= dmg;
+                            statsRef.current.playerHp = player.hp;
+
+                            triggerShake(5, 5);
+                            addFloatingText(`-${Math.floor(dmg)}`, player.pos.x, player.pos.y - 40, '#ef4444', 1.2);
+                            audioManager.playImpact();
+                        } else {
+                            addFloatingText("BLOCK", player.pos.x, player.pos.y - 40, '#fbbf24', 1.0);
+                        }
+
+                        // Destroy projectile on hit (except maybe SHRIEK_WAVE / VOID_TICK if they persist)
+                        if (p.projectileType === 'TRIDENT') {
+                            // Explosion visual
+                            spawnParticle(p.pos, '#ef4444', 10, 5);
+                            projectilesRef.current.splice(i, 1);
+                            continue;
+                        }
+                    }
+                    continue;
+                }
                 // NEW: VOID_RIFT (Xuanmen S3 - Dimensional Tear)
                 // if (p.projectileType === 'VOID_RIFT') // console.log('[TRACE] Checkpoint 4: About to enter VOID_RIFT handler!');
                 else if (p.projectileType === 'VOID_RIFT') {
