@@ -347,7 +347,10 @@ export const updateEnemies = (
         const dy = player.pos.y - e.pos.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
 
-        if (dx > 0) e.facing = 1; else e.facing = -1;
+        // [FIX] Skip global facing update for Bosses to prevent jitter fighting
+        if (!e.bossType || e.bossType === 'NONE') {
+            if (dx > 0) e.facing = 1; else e.facing = -1;
+        }
 
         if (e.hitFlash && e.hitFlash > 0) {
             // Hit stun friction
@@ -685,31 +688,39 @@ export const updateEnemies = (
                     goalY = (dy / dist) * drummerSpeed;
                 }
             } else {
-                // Separation / Flocking
-                let sepX = 0; let sepY = 0;
-                for (const other of enemies) {
-                    if (other === e) continue;
-                    const odx = e.pos.x - other.pos.x;
-                    const ody = e.pos.y - other.pos.y;
-                    const odistSq = odx * odx + ody * ody;
-                    const space = e.radius + other.radius;
-                    if (odistSq < space * space) {
-                        const odist = Math.sqrt(odistSq);
-                        const pushStrength = (space - odist) / space;
-                        sepX += (odx / odist) * pushStrength * 1.5;
-                        sepY += (ody / odist) * pushStrength * 1.5;
+                // [FIX] Boss Entities Skip Separation - They control their own position
+                const isBoss = e.bossType && e.bossType !== 'NONE';
+                if (!isBoss) {
+                    // Separation / Flocking (Normal Enemies Only)
+                    let sepX = 0; let sepY = 0;
+                    for (const other of enemies) {
+                        if (other === e) continue;
+                        const odx = e.pos.x - other.pos.x;
+                        const ody = e.pos.y - other.pos.y;
+                        const odistSq = odx * odx + ody * ody;
+                        const space = e.radius + other.radius;
+                        if (odistSq < space * space) {
+                            const odist = Math.sqrt(odistSq);
+                            const pushStrength = (space - odist) / space;
+                            sepX += (odx / odist) * pushStrength * 1.5;
+                            sepY += (ody / odist) * pushStrength * 1.5;
+                        }
                     }
-                }
 
-                // Obstacle Avoidance Force (Soft Steering)
-                let obsRep = { x: 0, y: 0 };
-                if (map) {
-                    obsRep = getObstacleRepulsion(e.pos, e.radius, map, decorations);
-                }
+                    // Obstacle Avoidance Force (Soft Steering)
+                    let obsRep = { x: 0, y: 0 };
+                    if (map) {
+                        obsRep = getObstacleRepulsion(e.pos, e.radius, map, decorations);
+                    }
 
-                // Sum forces
-                goalX = (dx / dist) + sepX + obsRep.x;
-                goalY = (dy / dist) + sepY + obsRep.y;
+                    // Sum forces
+                    goalX = (dx / dist) + sepX + obsRep.x;
+                    goalY = (dy / dist) + sepY + obsRep.y;
+                } else {
+                    // Boss: NO external forces. AI module 100% controls movement.
+                    goalX = 0;
+                    goalY = 0;
+                }
             }
 
             // [FIX] Physics Update - Bypass Clamp for Charging
@@ -743,44 +754,49 @@ export const updateEnemies = (
         }
 
         // 6. Hard Collision Resolution
-        if (map) {
-            // X Movement
-            let nextX = e.pos.x + e.velocity.x * timeScale;
-            if (checkCollision(nextX, e.pos.y, e.radius, map, decorations)) {
-                // If hitting wall in X, check if we are ALREADY stuck inside
-                if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations)) {
-                    // Stuck! Push towards MAP CENTER to avoid sticking to player
-                    const centerX = (MAP_WIDTH * TILE_SIZE) / 2;
-                    const centerY = (MAP_HEIGHT * TILE_SIZE) / 2;
-                    const escapeAngle = Math.atan2(centerY - e.pos.y, centerX - e.pos.x);
+        // [FIX] Boss Entities Skip All Position Updates Here - Their AI Module controls pos directly.
+        const isBossEntity = e.bossType && e.bossType !== 'NONE';
+        if (!isBossEntity) {
+            if (map) {
+                // X Movement
+                let nextX = e.pos.x + e.velocity.x * timeScale;
+                if (checkCollision(nextX, e.pos.y, e.radius, map, decorations)) {
+                    // If hitting wall in X, check if we are ALREADY stuck inside
+                    if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations)) {
+                        // Stuck! Push towards MAP CENTER to avoid sticking to player
+                        const centerX = (MAP_WIDTH * TILE_SIZE) / 2;
+                        const centerY = (MAP_HEIGHT * TILE_SIZE) / 2;
+                        const escapeAngle = Math.atan2(centerY - e.pos.y, centerX - e.pos.x);
 
-                    e.pos.x += Math.cos(escapeAngle) * 5; // Stronger push
-                    e.pos.y += Math.sin(escapeAngle) * 5;
+                        e.pos.x += Math.cos(escapeAngle) * 5; // Stronger push
+                        e.pos.y += Math.sin(escapeAngle) * 5;
+                    }
+                    e.velocity.x = 0;
+                } else {
+                    e.pos.x = nextX;
                 }
-                e.velocity.x = 0;
-            } else {
-                e.pos.x = nextX;
-            }
 
-            // Y Movement
-            let nextY = e.pos.y + e.velocity.y * timeScale;
-            if (checkCollision(e.pos.x, nextY, e.radius, map, decorations)) {
-                // If hitting wall in Y, check if we are ALREADY stuck inside
-                if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations)) {
-                    // Stuck! Push towards player aggressively
-                    const escapeAngle = Math.atan2(player.pos.y - e.pos.y, player.pos.x - e.pos.x);
-                    e.pos.x += Math.cos(escapeAngle) * 2;
-                    e.pos.y += Math.sin(escapeAngle) * 2;
+                // Y Movement
+                let nextY = e.pos.y + e.velocity.y * timeScale;
+                if (checkCollision(e.pos.x, nextY, e.radius, map, decorations)) {
+                    // If hitting wall in Y, check if we are ALREADY stuck inside
+                    if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations)) {
+                        // Stuck! Push towards player aggressively
+                        const escapeAngle = Math.atan2(player.pos.y - e.pos.y, player.pos.x - e.pos.x);
+                        e.pos.x += Math.cos(escapeAngle) * 2;
+                        e.pos.y += Math.sin(escapeAngle) * 2;
+                    }
+                    e.velocity.y = 0;
+                } else {
+                    e.pos.y = nextY;
                 }
-                e.velocity.y = 0;
             } else {
-                e.pos.y = nextY;
+                // Legacy fallback
+                e.pos.x += e.velocity.x * timeScale;
+                e.pos.y += e.velocity.y * timeScale;
             }
-        } else {
-            // Legacy fallback
-            e.pos.x += e.velocity.x * timeScale;
-            e.pos.y += e.velocity.y * timeScale;
         }
+        // Boss position is updated by its own logic module (e.g., devil-boy/logic.ts)
 
         // 7. Player Collision (Damage)
         if (dist < player.radius + e.radius) {

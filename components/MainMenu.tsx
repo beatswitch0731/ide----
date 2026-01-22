@@ -109,7 +109,7 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
                 </div>
               </div>
 
-              <div className="mr-16 flex flex-col gap-12 mt-12">
+              <div className="-mr-12 flex flex-col gap-12 mt-12">
                 <div className="group relative cursor-pointer" onClick={() => setShowRogueSubMenu(true)}>
                   <div className="w-24 h-24 border-4 border-[#b91c1c] rounded-sm flex items-center justify-center transform rotate-3 transition-transform duration-300 group-hover:rotate-0 group-hover:scale-110 bg-[#f2f0e6]">
                     <div className="absolute inset-1 border border-[#b91c1c] opacity-50"></div>
@@ -153,7 +153,7 @@ const MainMenu: React.FC<MainMenuProps> = ({ onSelectClass }) => {
         </div>
 
         {/* --- 3. LEFT: MAIN TITLE --- */}
-        <div className="h-full flex flex-col justify-between py-12 border-r border-slate-300/50 pr-8 mr-auto">
+        <div className="h-full flex flex-col justify-between pt-12 pb-48 border-r border-slate-300/50 pr-8 mr-auto">
 
           <div className="flex-1 flex items-center writing-vertical-rl">
             {/* 独行 stamp moved next to title */}

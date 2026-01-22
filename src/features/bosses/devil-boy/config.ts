@@ -15,6 +15,8 @@ export const devilBoyConfig: BossConfig = {
     damage: 50,
     speed: 2.5,
     size: { width: 60, height: 80 },
+    // [FIX] Jitter: Immune to knockback
+    knockbackResistance: 1.0,
 
     // 掉落配置
     loot: {

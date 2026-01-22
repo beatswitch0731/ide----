@@ -73,35 +73,59 @@ export const updateBosses = (
     triggerShake: any,
     timeScale: number = 1.0
 ) => {
-    const boss = enemies.find(e => e.bossType && e.bossType !== BossType.NONE);
-    if (!boss) return;
+    const activeBosses = enemies.filter(e => e.bossType && e.bossType !== BossType.NONE);
+    if (activeBosses.length === 0) return;
 
-    if (boss.bossState === BossState.INTRO) {
-        if (boss.alpha === undefined) boss.alpha = 0;
-        boss.alpha += 0.02;
-        if (boss.alpha >= 1) {
-            boss.alpha = 1;
-            boss.bossState = BossState.PHASE_1;
-            addFloatingText("开战!", boss.pos.x, boss.pos.y - 100, '#fff', 2.0);
+    // Update Global Boss UI (Use the first boss as the "Primary" for HP bar)
+    const primaryBoss = activeBosses[0];
+    const config = BOSS_DEFINITIONS[primaryBoss.bossType!];
+
+    // Safety check for stats (only update if we have a valid boss)
+    if (config) {
+        // Only update name/element if changed (optimization)
+        if (stats.bossName !== config.name) stats.bossName = config.name;
+
+        // Sum HP for multi-boss logic? Or just show primary?
+        // For now, show primary boss HP to keep UI simple
+        stats.bossHp = primaryBoss.hp;
+        stats.bossMaxHp = primaryBoss.maxHp;
+
+        const elType = primaryBoss.bossType === BossType.SHOGUN ? 'UNDEAD' : (primaryBoss.bossType === BossType.DEVIL_BOY ? 'VOID' : 'MACHINE');
+        if (stats.bossElement !== elType) stats.bossElement = elType;
+    }
+
+    // Iterate and update ALL bosses
+    activeBosses.forEach(boss => {
+        const bossConfig = BOSS_DEFINITIONS[boss.bossType!];
+        if (!bossConfig) return;
+
+        if (boss.bossState === BossState.INTRO) {
+            if (boss.alpha === undefined) boss.alpha = 0;
+            boss.alpha += 0.02;
+            if (boss.alpha >= 1) {
+                boss.alpha = 1;
+                boss.bossState = BossState.PHASE_1;
+                addFloatingText("开战!", boss.pos.x, boss.pos.y - 100, '#fff', 2.0);
+            }
+            return;
         }
-        return;
-    }
 
-    const hpPct = boss.hp / boss.maxHp;
-    const config = BOSS_DEFINITIONS[boss.bossType!];
+        const hpPct = boss.hp / boss.maxHp;
 
-    if (boss.bossState === BossState.PHASE_1 && config.phases[0] && hpPct < config.phases[0]) {
-        boss.bossState = BossState.PHASE_2;
-        addFloatingText("第二阶段!", boss.pos.x, boss.pos.y - 100, '#facc15', 2.5);
-        triggerShake(30, 30);
-        audioManager.playLevelUp();
+        // Phase Transition Logic
+        if (boss.bossState === BossState.PHASE_1 && bossConfig.phases[0] && hpPct < bossConfig.phases[0]) {
+            boss.bossState = BossState.PHASE_2;
+            addFloatingText("第二阶段!", boss.pos.x, boss.pos.y - 100, '#facc15', 2.5);
+            triggerShake(30, 30);
+            audioManager.playLevelUp();
 
-        const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
-        player.velocity.x += Math.cos(angle) * 30;
-        player.velocity.y += Math.sin(angle) * 30;
-    }
+            const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
+            player.velocity.x += Math.cos(angle) * 30;
+            player.velocity.y += Math.sin(angle) * 30;
+        }
 
-    performBossAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, timeScale);
+        performBossAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, timeScale);
+    });
 };
 
 export const spawnBossReward = (pos: { x: number, y: number }, shrines: Entity[]) => {

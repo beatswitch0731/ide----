@@ -2267,12 +2267,20 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                                     radius: 60, color: '#ccfbf1', damage: 0, duration: 20, maxDuration: 20
                                 } as any);
 
-                                // Knockback
+                                // Knockback Logic with Resistance
                                 if (p.velocity) {
                                     const speed = Math.hypot(p.velocity.x, p.velocity.y);
                                     if (speed > 0) {
-                                        e.velocity.x += (p.velocity.x / speed) * (p.knockback || 10);
-                                        e.velocity.y += (p.velocity.y / speed) * (p.knockback || 10);
+                                        // [FIX] Jitter: Apply Resistance
+                                        const resist = typeof e.knockbackResistance === 'number' ? e.knockbackResistance : 0;
+                                        if (resist < 1.0) {
+                                            const force = (1.0 - resist) * (p.knockback || 10);
+                                            // Safety check for NaN
+                                            if (!isNaN(force) && !isNaN(speed) && speed > 0.0001) {
+                                                e.velocity.x += (p.velocity.x / speed) * force;
+                                                e.velocity.y += (p.velocity.y / speed) * force;
+                                            }
+                                        }
                                     }
                                 }
                             }

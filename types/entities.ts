@@ -20,6 +20,7 @@ export interface BossConfig {
     damage: number;
     speed: number;
     size: { width: number; height: number };
+    knockbackResistance?: number; // 0 to 1.0 (1.0 = Immune)
 
     // 掉落配置
     loot: {

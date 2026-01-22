@@ -253,6 +253,9 @@ export const updateRottingShogun = (
             const cd = SKILL_COOLDOWNS[skill as keyof typeof SKILL_COOLDOWNS] || 2000;
             mods.cooldowns[skill] = cd;
             mods.gcdTimer = 1000;
+            // [FIX] Reset velocity to prevent drifting
+            boss.velocity.x = 0;
+            boss.velocity.y = 0;
         }
     }
 

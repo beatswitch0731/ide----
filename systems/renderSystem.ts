@@ -58,6 +58,7 @@ import { drawRepulsionVortex as _drawRepulsionVortex, drawVoidRift as _drawVoidR
 export { drawShadowClone } from '@/src/features/effects/ShadowCloneRenderer';
 export { drawInkRider } from '@/src/features/effects/InkRiderRenderer';
 import { renderThunderBurst as _renderThunderBurst } from '@/src/features/effects/ThunderEffectRenderer';
+import { drawAbyssalAfterimage } from '@/src/features/bosses/devil-boy/AbyssalDashVfx';
 
 
 // Helper for drawing rectangles
@@ -2197,6 +2198,9 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'SOUL_FIX_TALISMAN') drawSoulFixTalisman(ctx, p, time); // NEW: S1 Marking Talisman
         else if (p.projectileType === 'GODLY_REPULSION') drawGodlyRepulsion(ctx, p, time);
         else if (p.projectileType === 'TALISMAN_BURST') drawTalismanBurst(ctx, p);
+        // --- DEVIL BOY PROJECTILES ---
+        else if (p.projectileType === 'VOID_TICK') drawVoidTick(ctx, p);
+        else if (p.projectileType === 'SHRIEK_WAVE') drawShriekWave(ctx, p);
         else if (p.projectileType === 'TALISMAN_HIT_BAGUA') drawTalismanHitBagua(ctx, p); // NEW: Hit effect
         else if (p.projectileType === 'TALISMAN_HIT_BAGUA') drawTalismanHitBagua(ctx, p); // NEW: Hit effect
         else if (p.projectileType === 'GRAVITY_WELL') drawGravityWell(ctx, p, time);
@@ -2746,7 +2750,7 @@ export const batchRenderParticles = (ctx: CanvasRenderingContext2D, particles: E
         else if (p.particleType === 'SCORCH') _drawScorchMark(ctx, p);
         // [V5] Ink Rider Particles
         else if (p.particleType === 'INK_VORTEX') drawInkVortex(ctx, p, time);
-        else if (p.particleType === 'AFTERIMAGE') drawAfterimage(ctx, p);
+        else if (p.particleType === 'AFTERIMAGE') drawAbyssalAfterimage(ctx, p);
         else {
             ctx.save();
             ctx.translate(p.pos.x, p.pos.y);

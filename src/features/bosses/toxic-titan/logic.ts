@@ -221,6 +221,9 @@ export const updateToxicTitan = (
             // Trigger cooldown
             mods.cooldowns[skill] = SKILL_COOLDOWNS[skill as keyof typeof SKILL_COOLDOWNS] || 2000;
             mods.gcdTimer = 1500; // 1.5s GCD
+            // [FIX] Reset velocity to prevent drifting
+            boss.velocity.x = 0;
+            boss.velocity.y = 0;
         }
     }
 

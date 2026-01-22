@@ -267,10 +267,18 @@ export class RenderPipeline {
         }
 
         renderList.sort((a, b) => {
-            if (Math.abs(a.pos.y - b.pos.y) < 0.1) {
+            // [FIX] Z-Fighting Stability
+            // If Y is very close (within 5px), use deterministic ID sorting to prevent flickering.
+            // Also prioritize Player slightly to prevent Boss masking player in combat.
+            const diff = a.pos.y - b.pos.y;
+            if (Math.abs(diff) < 5.0) {
+                // Secondary: Player Priority? No, ID is safer.
+                // Actually, let's keep Player ON TOP if tied, for gameplay clarity.
+                if (a.type === 'player') return 1;
+                if (b.type === 'player') return -1;
                 return a.id.localeCompare(b.id);
             }
-            return a.pos.y - b.pos.y;
+            return diff;
         });
 
         renderList.forEach(e => {

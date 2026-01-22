@@ -203,7 +203,9 @@ export const updateBoss = (
     }
 
     if (boss.hp > 0) {
-        performBossAttack(boss, player, projectiles, particles, audioManager, addFloatingText, triggerShake, timeScale);
+        // [REMOVED] Redundant performBossAttack call.
+        // Boss logic is already being updated by BossSystem.updateBosses() in GameCanvas.tsx.
+        // Keeping this one causes 2x speed and jitter.
     }
 };
 

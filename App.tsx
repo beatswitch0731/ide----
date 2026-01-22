@@ -9,6 +9,7 @@ import { CharacterClass, GameState, WeatherType, MapType, GameMode } from './typ
 import { generateMissionBriefing } from './services/geminiService';
 import { getBriefingBackground } from './services/briefingAssets';
 import { audioManager } from './services/audioSystem';
+import { AssetManager } from './services/AssetManager';
 import { initCollisionMask } from './src/features/story/StoryMapSystem';
 import { loadStoryBackground } from './systems/renderSystem';
 import { preloadVideo } from './utils/preload';
@@ -34,6 +35,7 @@ const App: React.FC = () => {
     const [bgmVolume, setBgmVolume] = useState<number>(0.4);
     const [sfxVolume, setSfxVolume] = useState<number>(0.3); // Default to 30% as requested
     const [bgmSource, setBgmSource] = useState<'INTERNAL' | 'EXTERNAL'>('INTERNAL');
+    const [loadingProgress, setLoadingProgress] = useState<number>(0);
 
     const assets = useAssetLoader();
 
@@ -89,16 +91,27 @@ const App: React.FC = () => {
 
         // ROGUE, ENDLESS, and TIMED are all rogue-like modes
         if (mode === GameMode.ROGUE || mode === GameMode.ENDLESS || mode === GameMode.TIMED) {
+            // Start loading text and assets in parallel
             const seed = Math.floor(Math.random() * 9999);
-            const briefing = await generateMissionBriefing(charClass, seed);
+            const briefingPromise = generateMissionBriefing(charClass, seed);
+            const assetsPromise = AssetManager.loadAll((progress) => {
+                setLoadingProgress(progress);
+            });
+
+            // Wait for both to complete
+            const [briefing] = await Promise.all([briefingPromise, assetsPromise]);
             setLore(briefing);
-            setTimeout(() => setPhase(AppPhase.GAME), 4000);
+
+            // Give minimal time to read briefing, then proceed
+            setTimeout(() => setPhase(AppPhase.GAME), 1500);
         } else if (mode === GameMode.TRAINING) {
-            // Skip loading for training
+            // For training, still load assets but skip briefing
+            await AssetManager.loadAll((progress) => setLoadingProgress(progress));
             setPhase(AppPhase.GAME);
         } else {
             setLore("正在推演天机...\n连接江湖脉络...\n\n[江 湖 绘 卷 展 开 中]");
-            setTimeout(() => setPhase(AppPhase.GAME), 2500);
+            await AssetManager.loadAll((progress) => setLoadingProgress(progress));
+            setTimeout(() => setPhase(AppPhase.GAME), 1000);
         }
     };
 
@@ -158,9 +171,21 @@ const App: React.FC = () => {
                             <span><span></span><span></span><span></span><span></span></span>
                             <div className='base'><span></span><div className='face'></div></div>
                         </div>
-                        <div className="text-white/80 font-serif tracking-[0.5em] text-xl animate-pulse flex items-center gap-4">
+                        <div className="text-white/80 font-serif tracking-[0.5em] text-xl flex items-center gap-4">
                             <span className="h-px w-12 bg-white/50 inline-block"></span>
                             {gameMode === GameMode.STORY ? "江湖载入中" : "天道筹谋中"}
+                        </div>
+                        {/* Real Loading Progress Bar */}
+                        <div className="w-64 flex flex-col gap-2">
+                            <div className="h-1.5 w-full bg-white/20 rounded-full overflow-hidden">
+                                <div
+                                    className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-300 ease-out"
+                                    style={{ width: `${loadingProgress}%` }}
+                                />
+                            </div>
+                            <div className="text-white/60 font-mono text-sm tracking-wider">
+                                资源加载: {loadingProgress}%
+                            </div>
                         </div>
                     </div>
 

@@ -174,7 +174,8 @@ export const drawAurora = (ctx: CanvasRenderingContext2D, width: number, height:
 
     ctx.beginPath();
     ctx.moveTo(0, height);
-    for (let x = 0; x <= width; x += 10) {
+    // [PERF] Reduced sampling from 10px to 40px steps
+    for (let x = 0; x <= width; x += 40) {
         const y = (height * 0.2) + Math.sin(x * 0.005 + t) * 50 + Math.sin(x * 0.01 + t * 2) * 30;
         ctx.lineTo(x, y);
     }

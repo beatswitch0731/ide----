@@ -468,6 +468,9 @@ export interface Entity {
     hp: number;
     maxHp: number;
 
+    // Physics
+    knockbackResistance?: number; // 0 to 1.0 (1.0 = Immune)
+
     // New Simulation Props
     tags?: EntityTag[];
     ownerId?: string; // ID of NPC who owns this item
