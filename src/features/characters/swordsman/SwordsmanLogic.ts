@@ -359,7 +359,12 @@ const SPIRIT_BLADE_CONFIG = {
     RECALL_HITBOX: 30,
     THROW_COOLDOWN: 150,
     PIN_DURATION: 3000,
-    SKILL_COOLDOWN: 10000  // 10 seconds CD after all swords return
+    SKILL_COOLDOWN: 10000,  // 10 seconds CD after all swords return
+    // [BRANCH A: STAR ARRAY]
+    ARRAY_LOCK_DURATION: 5000, // 5s Lock
+    ARRAY_INNER_DMG_MULT: 0.4, // 40% ATK
+    ARRAY_EDGE_DMG_MULT: 0.8,  // 80% ATK (Double)
+    ARRAY_LINK_RANGE: 400      // Max distance for wave links
 };
 
 /**
@@ -430,6 +435,12 @@ const fireSpiritBlade = (ctx: CombatContext, s2: any) => {
 
     NewAudioManager.playSwordAirCut(); // [AUDIO] Procedural: Low-pass swoosh
     ctx.player.castAnim = 15; // Animation: Throw
+
+    // [BRANCH] Blade Anchor: Immediate visual feedback on throw
+    if (player.modifiers?.bladeAnchor) {
+        // Visual: Heavier throw effect?
+        // For now, relies on Stuck behavior.
+    }
 };
 
 /**
@@ -437,10 +448,45 @@ const fireSpiritBlade = (ctx: CombatContext, s2: any) => {
  */
 const recallSpiritBlades = (ctx: CombatContext, s2: any) => {
     console.log('[S2 DEBUG] RECALL TRIGGERED!');
-    const { projectiles, player, addFloatingText } = ctx;
+    const { projectiles, player, addFloatingText, enemies, stats, particles, camera } = ctx;
     const activeBlades = projectiles.filter(p => p.projectileType === 'SPIRIT_BLADE_V2' && p.ownerId === player.id && p.bladeState !== 'RETURNING');
 
     if (activeBlades.length === 0) return;
+
+    // [BRANCH] BLADE ANCHOR: RIPPING RECALL
+    const isAnchor = player.modifiers?.bladeAnchor;
+    if (isAnchor) {
+        // Rip Damage for STUCK blades
+        activeBlades.forEach(p => {
+            if (p.bladeState === 'STUCK') {
+                // AoE Rip
+                const ripRadius = 100;
+                const ripDmg = (stats.currentDamage || 10) * 4.0; // Massive damage
+
+                // Visual: Massive Ink Burst
+                particles.push({
+                    id: Math.random().toString(), type: 'particle',
+                    pos: { x: p.pos.x, y: p.pos.y },
+                    velocity: { x: 0, y: 0 },
+                    radius: 60, color: '#ef4444', duration: 25,
+                    particleType: 'INK_SPLAT' // Reusing ink splat visual if available, or generic
+                } as any);
+                ctx.triggerShake(10, 10);
+                NewAudioManager.playHeavyGong(); // Heavy sound impact
+
+                enemies.forEach(e => {
+                    const d = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                    if (d < ripRadius) {
+                        e.hp -= ripDmg;
+                        e.hitFlash = 15;
+                        addFloatingText("撕裂!", e.pos.x, e.pos.y - 50, '#ef4444', 2.0);
+                        // Apply Bleed?
+                        e.burnTimer = 180; // Bleed/Burn
+                    }
+                });
+            }
+        });
+    }
 
     activeBlades.forEach(p => {
         p.bladeState = 'RETURNING';
@@ -449,7 +495,11 @@ const recallSpiritBlades = (ctx: CombatContext, s2: any) => {
         // Increase damage for return
         p.damage = p.damage * (SPIRIT_BLADE_CONFIG.DAMAGE_RECALL / SPIRIT_BLADE_CONFIG.DAMAGE_THROW);
         p.radius = SPIRIT_BLADE_CONFIG.RECALL_HITBOX;
-        // p.color = '#facc15'; // [FIX] Removed Gold Tint override (User Request)
+
+        // Anchor blades return slower (heavier)
+        if (isAnchor) {
+            p.params.isAnchorReturn = true;
+        }
 
         // Initial "Pull" vfx could go here
     });
@@ -645,8 +695,52 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
                 }
             }
             if (struck) { // Also stuck on hit
+                // [BRANCH] BLADE STORM: Split on Hit
+                if (player.modifiers?.bladeStorm && !p.params.isSplit) {
+                    // Check generation to prevent inf split
+                    const generation = p.params.generation || 0;
+                    if (generation < 1) { // Only split once
+                        const splitCount = 3;
+                        for (let k = 0; k < splitCount; k++) {
+                            const splitAngle = Math.random() * Math.PI * 2;
+                            const splitSpeed = 8;
+                            projectiles.push({
+                                id: Math.random().toString(),
+                                type: 'projectile',
+                                projectileType: 'SPIRIT_BLADE_V2',
+                                ownerId: player.id,
+                                pos: { ...p.pos },
+                                velocity: { x: Math.cos(splitAngle) * splitSpeed, y: Math.sin(splitAngle) * splitSpeed },
+                                radius: p.radius * 0.6, // Smaller
+                                color: '#a5f3fc',
+                                damage: p.damage * 0.5,
+                                duration: 60, // Short life
+                                bladeState: 'FLYING',
+                                rotation: splitAngle + Math.PI / 2,
+                                piercing: true,
+                                params: {
+                                    isSplit: true,
+                                    generation: generation + 1,
+                                    targetDist: 200, // Short throw
+                                    // Override Physics
+                                    horizontalSpeed: splitSpeed,
+                                    flightDuration: 60,
+                                    initialVz: 5, // Small hop
+                                    gravity: 0.5,
+                                    angle: splitAngle,
+                                    startX: p.pos.x,
+                                    startY: p.pos.y
+                                }
+                            } as any);
+                        }
+                        NewAudioManager.playGlassShatter(); // Crystal sound provided by audio manager? Or generic
+                    }
+                }
+
                 p.bladeState = 'STUCK';
                 p.params.z = 0;
+                p.params.impactTime = Date.now(); // [VFX] For wobble animation
+                p.params.randomTilt = (Math.random() - 0.5) * 0.3; // [VFX] Slight random angle
                 p.duration = SPIRIT_BLADE_CONFIG.PIN_DURATION / 16;
                 p.piercing = true;
             }
@@ -664,6 +758,61 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
                     pos: { x: p.pos.x, y: p.pos.y },
                     targetPos: { x: player.pos.x, y: player.pos.y },
                     duration: 10
+                } as any);
+            }
+
+            // [BRANCH] BLADE ANCHOR: Gravity Well AoE (REMOVED - OLD DESIGN)
+            // Replaced by Star Array (see ARRAY_LOCKED state)
+            // Removed: bladeAnchor logic
+        }
+
+        // --- STATE: HOVER (Branch B: Mind Blade) ---
+        else if (p.bladeState === 'HOVER') {
+            // Swords follow mouse cursor at high speed
+            const mouse = inputManager.mouse;
+            const SCREEN_CENTER_X = 960;
+            const SCREEN_CENTER_Y = 540;
+
+            const worldTargetX = player.pos.x + (mouse.x - SCREEN_CENTER_X);
+            const worldTargetY = player.pos.y + (mouse.y - SCREEN_CENTER_Y);
+
+            const dx = worldTargetX - p.pos.x;
+            const dy = worldTargetY - p.pos.y;
+            const dist = Math.hypot(dx, dy);
+
+            const hoverSpeed = 18 * (dt / 16.67); // Fast tracking
+
+            if (dist > hoverSpeed) {
+                p.pos.x += (dx / dist) * hoverSpeed;
+                p.pos.y += (dy / dist) * hoverSpeed;
+                p.rotation = Math.atan2(dy, dx) + Math.PI / 2;
+            }
+
+            // Enemy Slicing (Hover blades deal damage)
+            enemies.forEach(e => {
+                if (e.hp <= 0 || e.deathTimer) return;
+                const hitDist = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y);
+                if (hitDist < e.radius + p.radius) {
+                    if (!p.hitList) p.hitList = new Set();
+                    if (!(p.hitList as Set<string>).has(e.id)) {
+                        (p.hitList as Set<string>).add(e.id);
+                        const dmg = (ctx.stats.currentDamage || 10) * 0.5;
+                        e.hp -= dmg;
+                        e.hitFlash = 5;
+                        addFloatingText(Math.floor(dmg).toString(), e.pos.x, e.pos.y - 30, '#22d3ee', 0.8);
+                        setTimeout(() => (p.hitList as Set<string>).delete(e.id), 300); // ICD 300ms
+                    }
+                }
+            });
+
+            // Hovering VFX: Light trail
+            if (Math.random() < 0.3) {
+                particles.push({
+                    id: Math.random().toString(), type: 'particle',
+                    pos: { x: p.pos.x, y: p.pos.y },
+                    velocity: { x: 0, y: 0 },
+                    radius: 5, color: '#a5f3fc', duration: 10,
+                    alpha: 0.6
                 } as any);
             }
         }
@@ -827,7 +976,7 @@ const updateSpiritBlades = (ctx: CombatContext, dt: number) => {
 };
 
 export const handleSkill2 = (ctx: CombatContext, dt: number) => {
-    const { player, projectiles, stats } = ctx;
+    const { player, projectiles, stats, enemies, addFloatingText } = ctx;
     const s2 = player.swordsmanState?.skill2 as any;
 
     // Unlock Check
@@ -922,6 +1071,8 @@ export const handleSkill2 = (ctx: CombatContext, dt: number) => {
             return;
         }
     }
+
+    const stuckBlades = projectiles.filter(b => b.projectileType === 'SPIRIT_BLADE_V2' && b.ownerId === player.id && b.bladeState === 'STUCK');
 
     // Input Handling
     if (isDown) {

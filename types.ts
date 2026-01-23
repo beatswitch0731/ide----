@@ -318,6 +318,11 @@ export interface PlayerModifiers {
     // S1 Branches
     bladeDance?: boolean;
     windEndures?: boolean;
+    // S2 Branches
+    starArray?: boolean;
+    mindBlade?: boolean;
+    bladeAnchor?: boolean;
+    bladeStorm?: boolean;
     inkTrail?: boolean;
     dragonFury?: boolean;
     unlockIaido?: boolean; // [V5] Level 5 Auto-unlock

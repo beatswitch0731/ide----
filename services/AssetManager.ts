@@ -14,7 +14,6 @@ export type AssetId =
     // VFX
     | 'VFX_TRIDENT'
     | 'VFX_RUNE'
-    | 'VFX_CRATER'
     | 'VFX_VOID_SHRIEK'
     // Map
     | 'MAP_TREE1'
@@ -39,7 +38,6 @@ const ASSET_MANIFEST: AssetEntry[] = [
     { id: 'BOSS_DEVIL_BOY_P2', src: '/assets/恶魔小子/1766134813261.jpg', chromaKey: 'corner' },
     { id: 'VFX_TRIDENT', src: '/assets/恶魔小子/三叉戟.jpg', chromaKey: 'corner' },
     { id: 'VFX_RUNE', src: '/assets/bosses/devil-boy/vfx/rune_impact.png', chromaKey: 'corner' },
-    { id: 'VFX_CRATER', src: '/assets/bosses/devil-boy/vfx/crater_impact.png', chromaKey: 'corner' },
     { id: 'VFX_VOID_SHRIEK', src: '/assets/bosses/devil-boy/vfx/void_shriek.png', chromaKey: 'corner' },
 
     // Rotting Shogun

@@ -623,7 +623,7 @@ const drawSoftGalaxy = (
 const s3GalaxyImg = new Image();
 s3GalaxyImg.src = "/assets/vfx/mage_s3_void_galaxy.png";
 const s3EnergyTileImg = new Image(); // Tiling Texture for 3D Flow
-s3EnergyTileImg.src = "/assets/vfx/mage_s3_void_energy_tile.png";
+s3EnergyTileImg.src = "/assets/vfx/mage_s3_void_moon_tile.png";
 
 /**
  * 绘制虚空裂隙 (S3 - Spherical Texture Sliding Shader)

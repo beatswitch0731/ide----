@@ -91,6 +91,13 @@ const UIOverlay: React.FC<UIOverlayProps> = ({ stats, characterClass, playerAmmo
                             <span className="text-xs text-zinc-400 font-serif tracking-widest uppercase opacity-70">斩杀</span>
                             <span className="text-3xl font-serif text-[#fecaca] leading-none mt-1 drop-shadow-md">{stats.enemiesKilled}</span>
                         </div>
+                        {/* Divider */}
+                        <div className="w-1 h-12 rounded-full bg-gradient-to-b from-transparent via-[#f97316] to-transparent opacity-50" />
+                        {/* ATK */}
+                        <div className="flex flex-col items-center">
+                            <span className="text-xs text-zinc-400 font-serif tracking-widest uppercase opacity-70">攻击</span>
+                            <span className="text-3xl font-serif text-amber-400 leading-none mt-1 drop-shadow-md">{Math.round(stats.currentDamage)}</span>
+                        </div>
                     </div>
                 </div>
             </div>

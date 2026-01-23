@@ -75,28 +75,27 @@ export const SAMURAI_EVOLUTIONS: Upgrade[] = [
     },
 
     // S2: Spirit Blades Branches (skillSlot: 1)
-    // [REMOVED] Five Elements - Pending New Design
     {
-        id: 's2_placeholder_1',
-        name: '御剑·精通 (Coming Soon)',
-        description: 'S2 分支机制正在重构中...',
+        id: 'star_array',
+        name: '御剑·剑阵五行 (Star Array)',
+        description: '【S2分支】投掷的5把剑会形成剑阵，用剑波连接，锁定5秒。阵内敌人受40%伤害，触波双倍。',
         rarity: 'LEGENDARY',
-        icon: 'lock',
+        icon: 'star',
         classSpecific: CharacterClass.SAMURAI,
         skillSlot: 1,
         maxStacks: 1,
-        apply: (m) => { }
+        apply: (m) => m.starArray = true
     },
     {
-        id: 's2_placeholder_2',
-        name: '御剑·极意 (Coming Soon)',
-        description: 'S2 分支机制正在重构中...',
+        id: 'mind_blade',
+        name: '御剑·流光随心 (Mind Blade)',
+        description: '【S2分支】长按技能键可令插地的剑腾空跟随鼠标移动，如臂使指。',
         rarity: 'LEGENDARY',
-        icon: 'lock',
+        icon: 'move',
         classSpecific: CharacterClass.SAMURAI,
         skillSlot: 1,
         maxStacks: 1,
-        apply: (m) => { }
+        apply: (m) => m.mindBlade = true
     },
 
     // S3: Dragon Ascent Branches (skillSlot: 2)

@@ -855,6 +855,39 @@ class AudioManager {
         noise.start(t); noise.stop(t + 0.25);
     }
 
+    /**
+     * S2: Glass Shatter (Blade Storm Split)
+     * [REPLACE] Source: /assets/sfx/swordsman/glass_shatter.wav
+     */
+    public playGlassShatter() {
+        if (!this.context || !this.sfxGainNode) return;
+        const t = this.context.currentTime;
+
+        // 1. High Noise Burst (Impact)
+        const noise = this.createNoiseNode();
+        if (noise) {
+            const f = this.context.createBiquadFilter();
+            f.type = 'highpass'; f.frequency.value = 2000; // High freq crunch
+            const g = this.context.createGain();
+            g.gain.setValueAtTime(0.4, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+            noise.connect(f); f.connect(g); g.connect(this.sfxGainNode);
+            noise.start(t); noise.stop(t + 0.2);
+        }
+
+        // 2. Tonal "Tink" (Debris)
+        const osc = this.context.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(3000 + Math.random() * 1000, t);
+
+        const g2 = this.context.createGain();
+        g2.gain.setValueAtTime(0.1, t);
+        g2.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+
+        osc.connect(g2); g2.connect(this.sfxGainNode);
+        osc.start(t); osc.stop(t + 0.3);
+    }
+
     // =====================================================================
     // PROCEDURAL BGM: TIAN YA GUO KE STYLE (CHINESE XIANXIA - D MINOR/PENTATONIC)
     // =====================================================================

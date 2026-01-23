@@ -14,6 +14,7 @@ import * as CombatSystem from '@/systems/combatSystem';
 import { handleWindEndures } from '@/systems/combatSystem';
 import UIOverlay from '@/components/UIOverlay';
 import MiniMap from '@/components/game/MiniMap'; // [NEW] Import MiniMap
+import { recalculatePlayerStats } from '@/src/features/combat/StatsLogic'; // [NEW] Stats Logic import
 
 // New Systems
 import { useGameInput } from '@/hooks/useGameInput';
@@ -510,13 +511,11 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
             if (!p.upgradeCounts) p.upgradeCounts = {};
             p.upgradeCounts[upgrade.id] = (p.upgradeCounts[upgrade.id] || 0) + 1;
             if (upgrade.stat === 'maxHp' || upgrade.id === 'hp_boost') {
-                const baseMaxHp = CLASS_STATS[characterClass].maxHp * (1 + (statsRef.current.level * 0.1));
-                p.maxHp = baseMaxHp * p.modifiers.maxHpMult;
-                p.hp = p.maxHp;
-                statsRef.current.playerMaxHp = p.maxHp;
-                statsRef.current.playerHp = p.hp;
-                addFloatingText("最大生命值提升!", p.pos.x, p.pos.y - 60, '#22c55e', 2);
+                // [FIXED] Now handled centrally by recalculatePlayerStats
             }
+            // [NEW] Recalculate Stats immediately (HP, Dmg, etc.)
+            recalculatePlayerStats(p, statsRef.current, characterClass);
+            addFloatingText("属性更新!", p.pos.x, p.pos.y - 60, '#22c55e', 2);
         }
         const newLevel = statsRef.current.level + 1;
 
@@ -1594,6 +1593,20 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                 // Filter out invisible projectiles (like Ink Domain controller) for rendering
                 const visibleProjectiles = projectilesRef.current.filter(p => (p.projectileType !== 'INK_DOMAIN' && p.projectileType !== 'FINALE_TRIGGER') && (p.projectileType === 'BEAM' || (p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY)));
                 RenderSystem.batchRenderProjectiles(ctx, visibleProjectiles, timeRef.current, cameraRef.current);
+
+                // ===== SAMURAI S2: STAR ARRAY WAVE RENDERING =====
+                const s2State = player.swordsmanState?.skill2;
+                if (s2State?.arrayLocked) {
+                    // Get all STUCK blades for rendering wave connections
+                    const stuckBlades = projectilesRef.current.filter(p =>
+                        p.projectileType === 'SPIRIT_BLADE_V2' &&
+                        p.ownerId === player.id &&
+                        p.bladeState === 'STUCK'
+                    );
+                    if (stuckBlades.length >= 2) {
+                        RenderSystem.renderStarArrayWaves(ctx, stuckBlades, timeRef.current, cameraRef.current);
+                    }
+                }
 
                 // ===== XUANMEN VFX OVERLAYS =====
                 // S1: Marked Enemy Indicator

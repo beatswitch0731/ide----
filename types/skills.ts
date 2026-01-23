@@ -52,6 +52,11 @@ export interface PlayerModifiers {
     iaidoCyclone?: boolean;
     bladeDance?: boolean;
     windEndures?: boolean;
+    // S2 Branches
+    starArray?: boolean;
+    mindBlade?: boolean;
+    bladeAnchor?: boolean;
+    bladeStorm?: boolean;
     inkTrail?: boolean;
     dragonFury?: boolean;
     // Xuanmen (Mage) Modifiers
