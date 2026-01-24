@@ -23,12 +23,34 @@ export type AssetId =
     | 'MAP_GREEN_BUSH'
     | 'MAP_HOLLOW_TREE'
     // Effects
-    | 'EFFECT_JIU_QI_SWORD';
+    | 'EFFECT_JIU_QI_SWORD'
+    // Swordsman VFX
+    | 'VFX_S1_SLASH'
+    | 'VFX_S1_GATHERING'
+    | 'VFX_S1_IMPACT'
+    | 'VFX_HEAVENLY_SWORD'
+    | 'VFX_S4_SCROLL'
+    | 'VFX_S2_SWORD'
+    | 'VFX_MAGE_S2_REPULSION'
+    | 'VFX_MAGE_S2_RUNE'
+    | 'VFX_MAGE_S3_GALAXY'
+    | 'VFX_MAGE_S3_TEAR'
+    | 'VFX_VOID_KANJI'
+    | 'VFX_MAGE_S3_VOID_GALAXY'
+    | 'VFX_MAGE_S3_TILE'
+    | 'VFX_TAOIST_ATLAS'
+    | 'ENV_DRAGON_BG'
+    // Toxic Titan Skills
+    | 'VFX_TOXIC_RAD_RING'
+    | 'VFX_SLUDGE_BUBBLE'
+    | 'VFX_SLUDGE_COLUMN'
+    | 'VFX_SLUDGE_DROPLET'
+    | 'VFX_TOXIC_GEYSER_V3';
 
 interface AssetEntry {
     id: AssetId;
     src: string;
-    chromaKey?: 'magenta' | 'black' | 'corner'; // Type of transparency processing
+    chromaKey?: 'magenta' | 'black' | 'corner' | 'white'; // Type of transparency processing
 }
 
 // Asset Manifest - All resources to preload
@@ -56,6 +78,38 @@ const ASSET_MANIFEST: AssetEntry[] = [
 
     // Effects
     { id: 'EFFECT_JIU_QI_SWORD', src: '/assets/effects/jiu_qi_sword.png' },
+
+    // Swordsman VFX
+    { id: 'VFX_S1_SLASH', src: '/assets/vfx/s1_slash_v2.png' },
+    { id: 'VFX_S1_GATHERING', src: '/assets/vfx/s1_gathering.png' },
+    { id: 'VFX_S1_IMPACT', src: '/assets/vfx/s1_impact_sheet.png' },
+    { id: 'VFX_HEAVENLY_SWORD', src: '/assets/mapplants/可用资产库/skysword_upscayl_5x_upscayl-standard-4x.png', chromaKey: 'white' },
+    { id: 'VFX_S4_SCROLL', src: '/assets/mapplants/可用资产库/剑客/剑客s4/s4promax.png' },
+    { id: 'VFX_S2_SWORD', src: '/assets/mapplants/可用资产库/剑客/剑客s2/飞剑建模.png' },
+
+    // Mage VFX
+    { id: 'VFX_MAGE_S2_REPULSION', src: '/assets/vfx/mage_s2_repulsion.png' },
+    { id: 'VFX_MAGE_S2_RUNE', src: '/assets/vfx/mage_s2_rune.png' },
+    { id: 'VFX_MAGE_S3_GALAXY', src: '/assets/vfx/mage_s3_galaxy_v2.png' },
+    { id: 'VFX_MAGE_S3_TEAR', src: '/assets/vfx/mage_s3_tear_v2.png' },
+    { id: 'VFX_VOID_KANJI', src: '/assets/vfx/void_kanji.png' },
+    { id: 'VFX_MAGE_S3_VOID_GALAXY', src: '/assets/vfx/mage_s3_void_galaxy.png' },
+    { id: 'VFX_MAGE_S3_TILE', src: '/assets/vfx/mage_s3_void_moon_tile.png' },
+
+    // Taoist VFX
+    { id: 'VFX_TAOIST_ATLAS', src: '/assets/vfx/taoist/talisman_atlas.png' },
+
+    // Environment
+    { id: 'ENV_DRAGON_BG', src: '/assets/dragon_platform/bg.png' },
+
+    // Toxic Titan Skills
+    // Toxic Titan Skills
+    // Toxic Titan Skills
+    { id: 'VFX_TOXIC_RAD_RING', src: '/assets/vfx/toxic_rad_wave.png' },
+    { id: 'VFX_SLUDGE_BUBBLE', src: '/assets/vfx/toxic_hazard_zone.png' },
+    { id: 'VFX_SLUDGE_COLUMN', src: '/assets/vfx/sludge_splash_3d.png' },
+    { id: 'VFX_SLUDGE_DROPLET', src: '/assets/vfx/sludge_droplet.png' },
+    { id: 'VFX_TOXIC_GEYSER_V3', src: '/assets/vfx/sludge_eruption_v6.png', chromaKey: 'corner' },
 ];
 
 class AssetManagerClass {
@@ -154,7 +208,7 @@ class AssetManagerClass {
      */
     private processTransparency(
         img: HTMLImageElement,
-        type: 'magenta' | 'black' | 'corner'
+        type: 'magenta' | 'black' | 'corner' | 'white'
     ): HTMLCanvasElement {
         const canvas = document.createElement('canvas');
         canvas.width = img.width;
@@ -186,11 +240,27 @@ class AssetManagerClass {
                     data[i + 3] = Math.floor(((diff - limit) / (limit * 2)) * 255);
                 }
             }
-        } else {
-            // Black background
+        } else if (type === 'white') {
+            // White background (Heavenly Sword logic)
             for (let i = 0; i < data.length; i += 4) {
                 const r = data[i], g = data[i + 1], b = data[i + 2];
-                if (r < 40 && g < 40 && b < 40) { // [FIX] Relaxed from 20 to 40
+                // RGB > 200 considered "near white"
+                if (r > 200 && g > 200 && b > 200) {
+                    const minVal = Math.min(r, g, b);
+                    if (minVal > 240) {
+                        data[i + 3] = 0;
+                    } else {
+                        // Linear fade 200-240
+                        const alpha = 255 - (minVal - 200) * 6;
+                        data[i + 3] = Math.max(0, Math.min(255, alpha));
+                    }
+                }
+            }
+        } else {
+            // Black background (Default)
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i], g = data[i + 1], b = data[i + 2];
+                if (r < 40 && g < 40 && b < 40) {
                     data[i + 3] = 0;
                 }
             }

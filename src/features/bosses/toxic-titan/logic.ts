@@ -13,22 +13,27 @@ import { Entity, BossState, BossType } from '@/types';
 import { AudioSystem } from '@/services/audioSystem';
 import { toxicTitanConfig } from './config';
 import { executeAttack } from './attacks';
+import { BossStateManager } from '../core/BossStateManager';
 
 // --- AI STATE MACHINE ---
-type TitanAIState = 'IDLE' | 'CHASE' | 'PRE_ATTACK' | 'ATTACK' | 'RECOVERY';
+type TitanAIState = 'IDLE' | 'CHASE' | 'PRE_ATTACK' | 'ATTACK' | 'RECOVERY' | 'MELTDOWN';
 
 // --- SKILL COOLDOWNS (in ms) ---
 const SKILL_COOLDOWNS = {
-    NORMAL_ATTACK: 1500,   // Basic melee
-    TITAN_SMASH: 8000,     // Heavy AOE
-    TOXIC_SPEW: 6000       // Ranged Barrage
+    NORMAL_ATTACK: 1500,
+    TITAN_SMASH: 8000,
+    TOXIC_SPEW: 6000,
+    MELTDOWN: 18000,      // Ultimate (Rare)
+    SLUDGE_ERUPTION: 10000 // Zoning
 };
 
 // --- ACTION WEIGHTS (60/40 Rule) ---
 const ACTION_WEIGHTS = {
-    NORMAL_ATTACK: 60,
-    TITAN_SMASH: 25,
-    TOXIC_SPEW: 15
+    NORMAL_ATTACK: 50, // Reduced slightly
+    TITAN_SMASH: 20,
+    TOXIC_SPEW: 15,
+    MELTDOWN: 5,       // Rare
+    SLUDGE_ERUPTION: 10
 };
 
 export const updateToxicTitan = (
@@ -46,63 +51,80 @@ export const updateToxicTitan = (
     if (timeScale <= 0) return;
 
     const mods = boss.modifiers as any;
-    const speedBase = isPhase2 ? 1.8 : 1.2;
+    // Unified Phase: Always Fast
+    const speedBase = 1.6;
     const dt = 16 * timeScale; // Frame time in ms
 
-    // --- INIT STATE ---
-    if (!mods.aiState) mods.aiState = 'IDLE';
-    if (!mods.stateTimer) mods.stateTimer = 0;
-    if (!mods.cooldowns) mods.cooldowns = { TITAN_SMASH: 0, TOXIC_SPEW: 0, NORMAL_ATTACK: 0 };
-    if (!mods.gcdTimer) mods.gcdTimer = 0; // Global Cooldown
-    if (!boss.velocity) boss.velocity = { x: 0, y: 0 };
+    // --- INIT STATE MANAGER ---
+    // --- INIT STATE MANAGER ---
+    if (!mods.stateManager) {
+        mods.stateManager = new BossStateManager(boss, { chaseSpeed: speedBase, turnSpeed: 0.1 });
 
-    // Update cooldowns
-    mods.gcdTimer = Math.max(0, mods.gcdTimer - dt);
-    Object.keys(mods.cooldowns).forEach(k => {
-        mods.cooldowns[k] = Math.max(0, mods.cooldowns[k] - dt);
-    });
-    mods.stateTimer += dt;
+        // Init Cooldowns map from config
+        Object.entries(SKILL_COOLDOWNS).forEach(([k, v]) => {
+            // mods.stateManager.cooldowns.set(k, 0); 
+        });
+    }
+    const ai: any = mods.stateManager; // Type cast for ease
+
+    // Sync external state to AI (Safe Init)
+    if (mods.aiState) ai.state = mods.aiState;
+    if (mods.stateTimer !== undefined) ai.stateTimer = mods.stateTimer;
+
+    // Fallback
+    if (!ai.state) ai.state = 'IDLE';
+
+    // Update Manager
+    ai.update(dt);
+
+    // Write back to mods MOVED TO END
 
     const dist = Math.hypot(player.pos.x - boss.pos.x, player.pos.y - boss.pos.y);
     const angle = Math.atan2(player.pos.y - boss.pos.y, player.pos.x - boss.pos.x);
 
     // =====================================
-    // STATE MACHINE
+    // STATE MACHINE (Delegated)
     // =====================================
 
     // --- IDLE STATE ---
-    if (mods.aiState === 'IDLE') {
+    if (ai.state === 'IDLE') {
         mods.animState = 'IDLE';
-        // Slowly turn to face player
-        boss.facing = Math.cos(angle) > 0 ? 1 : -1;
+        // USE MANAGER FOR FACING (Fixes Spinning)
+        ai.faceTarget(player, 20); // 20px deadzone
 
         // Friction
         boss.velocity.x *= 0.9;
         boss.velocity.y *= 0.9;
 
-        // Transition: Wait 0.5-1.5s then decide
-        if (mods.stateTimer > 500 + Math.random() * 1000) {
+        // Transition logic
+        if (ai.stateTimer > 500 + Math.random() * 1000) {
             if (dist > 250) {
-                // Too far -> CHASE
-                mods.aiState = 'CHASE';
-                mods.stateTimer = 0;
-            } else if (mods.gcdTimer <= 0) {
-                // In range -> Pick an attack
-                const skill = selectSkill(mods.cooldowns, dist, isPhase2);
+                ai.state = 'CHASE';
+                ai.stateTimer = 0;
+            } else if (ai.gcdTimer <= 0) {
+                // Define skills list for manager
+                const skillsList = [
+                    { id: 'NORMAL_ATTACK', weight: ACTION_WEIGHTS.NORMAL_ATTACK, range: [0, 180], cooldown: SKILL_COOLDOWNS.NORMAL_ATTACK },
+                    { id: 'TITAN_SMASH', weight: ACTION_WEIGHTS.TITAN_SMASH, range: [0, 350], cooldown: SKILL_COOLDOWNS.TITAN_SMASH },
+                    { id: 'TOXIC_SPEW', weight: ACTION_WEIGHTS.TOXIC_SPEW, range: [0, 800], cooldown: SKILL_COOLDOWNS.TOXIC_SPEW },
+                    { id: 'MELTDOWN', weight: ACTION_WEIGHTS.MELTDOWN, range: [0, 300], cooldown: SKILL_COOLDOWNS.MELTDOWN },
+                    { id: 'SLUDGE_ERUPTION', weight: ACTION_WEIGHTS.SLUDGE_ERUPTION, range: [0, 999], cooldown: SKILL_COOLDOWNS.SLUDGE_ERUPTION }
+                ];
+
+                const skill = ai.selectSkill(dist, skillsList);
                 if (skill) {
                     mods.pendingSkill = skill;
-                    mods.aiState = 'PRE_ATTACK';
-                    mods.stateTimer = 0;
+                    ai.state = 'PRE_ATTACK';
+                    ai.stateTimer = 0;
                 }
             }
         }
     }
 
     // --- CHASE STATE ---
-    else if (mods.aiState === 'CHASE') {
+    else if (ai.state === 'CHASE') {
         mods.animState = 'MOVE';
-        // Turn to face player
-        boss.facing = Math.cos(angle) > 0 ? 1 : -1;
+        ai.faceTarget(player, 20); // Fixes Spinning
 
         // Accelerate towards player
         const accel = 0.2 * timeScale;
@@ -117,17 +139,24 @@ export const updateToxicTitan = (
             boss.velocity.y = (boss.velocity.y / currentS) * maxS;
         }
 
-        // Transition: Reached player or timed out
-        if (dist < 200 || mods.stateTimer > 3000) {
-            mods.aiState = 'IDLE';
-            mods.stateTimer = 0;
+        // Transition
+        if (dist < 200 || ai.stateTimer > 3000) {
+            ai.state = 'IDLE';
+            ai.stateTimer = 0;
         }
     }
 
     // --- PRE_ATTACK STATE (Windup / Telegraph) ---
-    else if (mods.aiState === 'PRE_ATTACK') {
-        // LOCK FACING - no more spinning!
-        mods.animState = mods.pendingSkill === 'TITAN_SMASH' ? 'SMASH' : 'SPEW';
+    else if (ai.state === 'PRE_ATTACK') {
+        const skill = mods.pendingSkill;
+
+        // SPECIAL: Meltdown skips normal pre-attack, goes straight to specialized logic or handles here?
+        // Let's use PRE_ATTACK for the "Charge Up" animation
+
+        // Anim mapping
+        if (skill === 'MELTDOWN') mods.animState = 'IDLE'; // Or a special charge frame if available
+        else if (skill === 'SLUDGE_ERUPTION') mods.animState = 'SMASH'; // Stomp to summon
+        else mods.animState = (skill === 'TITAN_SMASH' || skill === 'NORMAL_ATTACK') ? 'SMASH' : 'SPEW';
 
         // Halt movement
         boss.velocity.x *= 0.8;
@@ -144,14 +173,14 @@ export const updateToxicTitan = (
         }
 
         const windupTime = mods.pendingSkill === 'TITAN_SMASH' ? 800 : 400;
-        if (mods.stateTimer > windupTime) {
-            mods.aiState = 'ATTACK';
-            mods.stateTimer = 0;
+        if (ai.stateTimer > windupTime) {
+            ai.state = 'ATTACK';
+            ai.stateTimer = 0;
         }
     }
 
     // --- ATTACK STATE (Execute) ---
-    else if (mods.aiState === 'ATTACK') {
+    else if (ai.state === 'ATTACK') {
         // LOCK FACING
         boss.velocity.x *= 0.5;
         boss.velocity.y *= 0.5;
@@ -169,9 +198,9 @@ export const updateToxicTitan = (
                 projectileType: 'TITAN_SMASH_WAVE',
                 pos: { x: boss.pos.x, y: boss.pos.y + 20 },
                 velocity: { x: 0, y: 0 },
-                radius: isPhase2 ? 180 : 140,
+                radius: 180, // Always Max Radius
                 color: '#a3e635', hp: 999, maxHp: 1,
-                damage: 60, duration: 40, maxDuration: 40,
+                damage: 50, duration: 40, maxDuration: 40, // Heavy Skill: 25% HP
                 params: { isHeavy: true }
             } as any);
 
@@ -189,8 +218,8 @@ export const updateToxicTitan = (
 
         else if (skill === 'TOXIC_SPEW') {
             mods.animState = 'SPEW';
-            // Fire projectiles over time
-            if (mods.stateTimer % (isPhase2 ? 100 : 150) < dt) {
+            // Fire projectiles over time (Fast Rate)
+            if (mods.stateTimer % 120 < dt) {
                 audioManager.playShoot();
                 const spewAngle = angle + (Math.random() - 0.5) * 0.4;
                 projectiles.push({
@@ -198,7 +227,7 @@ export const updateToxicTitan = (
                     projectileType: 'TO_BIO_MISSILE',
                     pos: { x: boss.pos.x, y: boss.pos.y - 60 },
                     velocity: { x: Math.cos(spewAngle) * 7, y: Math.sin(spewAngle) * 7 },
-                    radius: 20, color: '#39ff14', hp: 999, damage: 25, duration: 150
+                    radius: 20, color: '#39ff14', hp: 999, damage: 20, duration: 150 // Barrage: 10% HP each
                 } as any);
             }
         }
@@ -208,44 +237,185 @@ export const updateToxicTitan = (
             audioManager.playShoot();
             // Simple melee hit
             if (dist < 150) {
-                addFloatingText("普攻", boss.pos.x, boss.pos.y - 80, '#fff', 1.5);
+                // addFloatingText("普攻", boss.pos.x, boss.pos.y - 80, '#fff', 1.5); // Remove debug text
                 // Player hit handled elsewhere
             }
         }
 
+        // --- NEW SKILL: MELTDOWN ---
+        else if (skill === 'MELTDOWN') {
+            // Transitions to special MELTDOWN state which handles logic per frame
+            ai.state = 'MELTDOWN';
+            ai.stateTimer = 0;
+            addFloatingText("! 核心熔毁 !", boss.pos.x, boss.pos.y - 120, '#ef4444', 2.0);
+            ai.state = 'MELTDOWN';
+            ai.stateTimer = 0;
+            addFloatingText("! 核心熔毁 !", boss.pos.x, boss.pos.y - 120, '#ef4444', 2.0);
+            // return; // Removed to allow state sync at end of frame
+        }
+
+        // --- NEW SKILL: SLUDGE ERUPTION (Nautilus E - Riptide Style) ---
+        else if (skill === 'SLUDGE_ERUPTION' && !mods.hasExecuted) {
+            mods.hasExecuted = true;
+            addFloatingText("暗流涌动!", boss.pos.x, boss.pos.y - 100, '#84cc16', 1.5);
+            triggerShake(30, 20);
+            audioManager.playEarthRupture();
+
+            // REFACTORED: Direct scheduling of all geysers with absolute times
+            // No intermediate SPAWN_WAVE to prevent cascade bugs
+            if (!mods.delayedAttacks) mods.delayedAttacks = [];
+
+            const waveCount = 4;        // Fewer waves (4 instead of 5)
+            const baseRadius = 120;      // Start farther out
+            const radiusStep = 120;      // Larger gap between rings
+            const waveDelay = 400;       // 0.4s between rings for clear rhythm
+
+            for (let wave = 0; wave < waveCount; wave++) {
+                const r = baseRadius + wave * radiusStep;
+                const geyserCount = 4 + wave; // Sparse: 4, 5, 6, 7 per ring
+                const spawnTime = wave * waveDelay; // Absolute spawn time for this ring
+
+                for (let k = 0; k < geyserCount; k++) {
+                    const angle = (k / geyserCount) * Math.PI * 2;
+                    const tx = boss.pos.x + Math.cos(angle) * r;
+                    const ty = boss.pos.y + Math.sin(angle) * r;
+
+                    // Schedule geyser directly (no Warning phase)
+                    mods.delayedAttacks.push({
+                        timer: spawnTime,
+                        type: 'SPAWN_GEYSER',
+                        pos: { x: tx, y: ty }
+                    });
+                }
+            }
+        }
+
         // Transition: Attack duration finished
-        const attackDuration = skill === 'TOXIC_SPEW' ? 2000 : 600;
-        if (mods.stateTimer > attackDuration) {
-            mods.aiState = 'RECOVERY';
-            mods.stateTimer = 0;
-            // Trigger cooldown
-            mods.cooldowns[skill] = SKILL_COOLDOWNS[skill as keyof typeof SKILL_COOLDOWNS] || 2000;
-            mods.gcdTimer = 1500; // 1.5s GCD
+        const attackDuration = 1000; // Allow time for all waves to spawn
+        if (ai.stateTimer > attackDuration) {
+            ai.state = 'RECOVERY';
+            ai.stateTimer = 0;
+            // Trigger cooldown via Manager
+            ai.triggerCooldown(skill, SKILL_COOLDOWNS[skill as keyof typeof SKILL_COOLDOWNS] || 2000);
+
             // [FIX] Reset velocity to prevent drifting
             boss.velocity.x = 0;
             boss.velocity.y = 0;
         }
     }
 
+    // --- MELTDOWN STATE (Channeling Ultimate) ---
+    else if (ai.state === 'MELTDOWN') {
+        mods.animState = 'IDLE'; // Or specific pose
+        boss.velocity.x = 0;
+        boss.velocity.y = 0;
+
+        // Pulse Damage every 0.3s
+        if (ai.stateTimer % 300 < dt) {
+            triggerShake(10, 10); // Continuous vibration
+            // Check player distance - simple circular AOE check
+            // We don't spawn projectiles to save perf, direct logic hit
+            const rad = 250;
+            if (dist < rad) {
+                // Apply damage directly? Or spawn an invisible hitbox frame?
+                // Let's spawn a short-lived explosion hitbox
+                projectiles.push({
+                    id: `melt_${Date.now()}`, type: 'projectile', owner: 'enemy',
+                    projectileType: 'TITAN_RAD_PULSE',
+                    pos: { x: boss.pos.x, y: boss.pos.y },
+                    velocity: { x: 0, y: 0 },
+                    radius: rad, color: 'transparent',
+                    hp: 999, damage: 10, duration: 100 // DOT: 5% HP per pulse
+                } as any);
+            }
+        }
+
+        if (ai.stateTimer > 3500) {
+            ai.state = 'RECOVERY';
+            ai.stateTimer = 0;
+            ai.triggerCooldown('MELTDOWN', SKILL_COOLDOWNS.MELTDOWN);
+            ai.gcdTimer = 2000; // Long recovery override
+        }
+    }
+
     // --- RECOVERY STATE (Post-attack stiffness) ---
-    else if (mods.aiState === 'RECOVERY') {
+    else if (ai.state === 'RECOVERY') {
         mods.animState = 'IDLE';
         // Still locked, just standing
         boss.velocity.x *= 0.9;
         boss.velocity.y *= 0.9;
 
-        const recoveryTime = isPhase2 ? 600 : 1000;
-        if (mods.stateTimer > recoveryTime) {
-            mods.aiState = 'IDLE';
-            mods.stateTimer = 0;
+        const recoveryTime = 800; // Standardized Recovery
+        if (ai.stateTimer > recoveryTime) {
+            ai.state = 'IDLE';
+            ai.stateTimer = 0;
             mods.hasExecuted = false;
             mods.pendingSkill = null;
         }
     }
 
+    // --- DELAYED ATTACK PROCESSOR ---
+    if (mods.delayedAttacks) {
+        for (let i = mods.delayedAttacks.length - 1; i >= 0; i--) {
+            const da = mods.delayedAttacks[i];
+            da.timer -= dt;
+            if (da.timer <= 0) {
+                // EXECUTE DELAYED
+
+                if (da.type === 'SPAWN_WAVE') {
+                    // Spawn a ring of Telegraphs
+                    const count = da.count || 8;
+                    const r = da.radius || 200;
+
+                    for (let k = 0; k < count; k++) {
+                        const angle = (k / count) * Math.PI * 2;
+                        const tx = boss.pos.x + Math.cos(angle) * r;
+                        const ty = boss.pos.y + Math.sin(angle) * r;
+
+                        // 1. Visual Telegraph (Quick Ripple)
+                        projectiles.push({
+                            id: `warn_${Date.now()}_${k}`, type: 'projectile', owner: 'enemy',
+                            projectileType: 'TITAN_SLUDGE_WARN',
+                            pos: { x: tx, y: ty },
+                            velocity: { x: 0, y: 0 },
+                            radius: 50, color: 'transparent',
+                            hp: 999, damage: 0,
+                            duration: 200  // Very fleeting warning
+                        } as any);
+
+                        // 2. Schedule Damage Burst (Immediate follow-up)
+                        mods.delayedAttacks.push({
+                            timer: 200, // Erupts 0.2s after warning appears
+                            type: 'SPAWN_GEYSER',
+                            pos: { x: tx, y: ty }
+                        });
+                    }
+                }
+                else if (da.type === 'SPAWN_GEYSER') {
+                    audioManager.playExplosion(); // Mud burst sound
+                    projectiles.push({
+                        id: `geyser_${Date.now()}_${i}`, type: 'projectile', owner: 'enemy',
+                        projectileType: 'TITAN_SLUDGE_GEYSER', // Renders as Column
+                        pos: da.pos,
+                        velocity: { x: 0, y: 0 },
+                        radius: 50, color: '#4d7c0f',
+                        hp: 999, damage: 30, // AOE: 15% HP per pillar (can stack)
+                        duration: 500, maxDuration: 500 // Longer duration for slow-sink effect
+                    } as any);
+                }
+                mods.delayedAttacks.splice(i, 1);
+            }
+        }
+    }
+
+
     // --- Apply Velocity ---
     boss.pos.x += boss.velocity.x * timeScale;
     boss.pos.y += boss.velocity.y * timeScale;
+
+    // Write back to mods (legacy compatibility) - FINAL SYNC
+    mods.aiState = ai.state;
+    mods.stateTimer = ai.stateTimer;
 };
 
 // --- SKILL SELECTION (Weighted + Cooldown Check) ---
@@ -259,12 +429,20 @@ function selectSkill(cooldowns: Record<string, number>, dist: number, isPhase2: 
 
     // Titan Smash: Melee range
     if (cooldowns.TITAN_SMASH <= 0 && dist < 350) {
-        available.push({ id: 'TITAN_SMASH', weight: ACTION_WEIGHTS.TITAN_SMASH * (isPhase2 ? 1.5 : 1) });
+        available.push({ id: 'TITAN_SMASH', weight: ACTION_WEIGHTS.TITAN_SMASH * 1.3 });
     }
 
     // Toxic Spew: Any range
     if (cooldowns.TOXIC_SPEW <= 0) {
         available.push({ id: 'TOXIC_SPEW', weight: ACTION_WEIGHTS.TOXIC_SPEW });
+    }
+
+    // New Skills
+    if (cooldowns.MELTDOWN <= 0 && dist < 300) { // Close range punisher
+        available.push({ id: 'MELTDOWN', weight: ACTION_WEIGHTS.MELTDOWN });
+    }
+    if (cooldowns.SLUDGE_ERUPTION <= 0) {
+        available.push({ id: 'SLUDGE_ERUPTION', weight: ACTION_WEIGHTS.SLUDGE_ERUPTION });
     }
 
     if (available.length === 0) return null;

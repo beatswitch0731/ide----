@@ -19,6 +19,7 @@
 
 // Force Recompile 1
 // ... existing imports ...
+import { AssetManager } from '@/services/AssetManager';
 import { TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, SPRITE_PALETTES, MAP_WIDTH, MAP_HEIGHT, IAIDO_CHARGE_FRAMES } from '@/constants';
 import { Entity, TileType, WeatherType, FloatingText, Decoration, DecorationType, MapType, CharacterClass, ShrineType, BossType, PropType, Vector2, TreeType, BossTriggerState } from '@/types';
 import { drawElderSprite, drawBlacksmithSprite, drawMerchantSprite, drawGuardSprite, drawDrunkardSprite, drawHealerSprite, drawAssassinSprite, drawScoutEnemySprite, drawCultPriestSprite, drawSwordSaintSprite } from '@/src/features/npcs/NpcRenderer';
@@ -50,6 +51,7 @@ import { drawVoidSlash as _drawVoidSlash, renderS1Gathering as _renderS1Gatherin
 import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
 import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
 import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave, drawTitanSmashWave } from '@/src/features/bosses/titan/TitanSkillRenderer';
+import { renderSludgeTelegraph, renderSludgeGeyser } from '@/src/features/bosses/toxic-titan/TitanSkillRenderer';
 import { drawDetailedBullet as _drawDetailedBullet, drawMuzzleFlash as _drawMuzzleFlash, drawHighNoonTarget as _drawHighNoonTarget, drawHighNoonImpact as _drawHighNoonImpact, drawTNTBarrel as _drawTNTBarrel, drawElectroBlast as _drawElectroBlast, drawTeslaDetonation as _drawTeslaDetonation, drawElectroLasso as _drawElectroLasso } from '@/src/features/characters/gunner/GunnerSkillRenderer';
 export { renderNewEnemy } from '@/src/features/enemies/EnemyRenderer'; // New Enemy Renderer Export
 import { renderLightningStrike, renderMushroomSpore } from '@/src/features/projectiles/ProjectilesRenderer';
@@ -2188,6 +2190,9 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'ROOT_SPIKE') drawTectonicRupture(ctx, p, time);
         else if (p.projectileType === 'CATACLYSM_NOVA') _drawCataclysmNova(ctx, p, time);
         else if (p.projectileType === 'TITAN_SMASH_WAVE') drawTitanSmashWave(ctx, p, time);
+        else if (p.projectileType === 'TITAN_RAD_PULSE') drawShockwave(ctx, p); // Reuse generic shockwave
+        else if (p.projectileType === 'TITAN_SLUDGE_WARN') renderSludgeTelegraph(ctx, p, time);
+        else if (p.projectileType === 'TITAN_SLUDGE_GEYSER') renderSludgeGeyser(ctx, p, time);
         else if (p.projectileType === 'TO_BIO_MISSILE') _drawBioMissile(ctx, p, time);
         else if (p.projectileType === 'TOXIC_NOVA') drawShockwave(ctx, p);
         else if (p.projectileType === 'MUSHROOM_SPORE') renderMushroomSpore(ctx, p.pos, time, p.radius);
@@ -2661,6 +2666,154 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         }
         else if (p.projectileType === 'EXPLOSIVE') {
             _drawElectroBlast(ctx, p, time);
+        }
+        // --- DEVIL BOY SKILLS ---
+        else if (p.projectileType === 'FIRE_TRAIL') {
+            // Simple Fire Patch
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+            ctx.globalAlpha = (p.alpha || 0.5) * (1 - (p.duration || 0) / (p.maxDuration || 15));
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius || 35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+        else if (p.projectileType === 'VOID_TICK') {
+            // Quick Purple Bite
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+            ctx.strokeStyle = '#a855f7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-5, -5); ctx.lineTo(5, 5);
+            ctx.moveTo(5, -5); ctx.lineTo(-5, 5);
+            ctx.stroke();
+            ctx.restore();
+        }
+        // --- FROST HETEROMORPH SKILLS ---
+        else if (p.projectileType === 'BLIZZARD') {
+            // Icy Wind/Snowflake
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+            ctx.rotate(time * 0.1);
+            ctx.strokeStyle = '#bae6fd';
+            ctx.lineWidth = 2;
+            // Draw Cross
+            ctx.beginPath();
+            ctx.moveTo(-8, 0); ctx.lineTo(8, 0);
+            ctx.moveTo(0, -8); ctx.lineTo(0, 8);
+            ctx.stroke();
+            // Draw X
+            ctx.rotate(Math.PI / 4);
+            ctx.beginPath();
+            ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+            ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+            ctx.stroke();
+            ctx.restore();
+        }
+        // --- TOXIC TITAN SKILLS ---
+        else if (p.projectileType === 'TO_BIO_MISSILE') {
+            renderMushroomSpore(ctx, p.pos, time, p.radius || 15);
+        }
+        else if (p.projectileType === 'TITAN_SMASH_WAVE') {
+            // Expanding Shockwave
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+            const r = p.radius || 150;
+            const progress = 1 - (p.hp / p.maxHp); // or duration? logic.ts uses duration/maxDuration usually?
+            // logic.ts init: hp: 999, maxHp: 1 (It's a hitbox). duration: 40.
+            // So lifecycle is determined by duration.
+            const durProg = 1 - (p.duration || 0) / (p.maxDuration || 40);
+
+            ctx.globalAlpha = 1 - durProg;
+            ctx.fillStyle = '#a3e635'; // Lime green
+            ctx.beginPath();
+            ctx.arc(0, 0, r * durProg, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ring
+            ctx.lineWidth = 10 * (1 - durProg);
+            ctx.strokeStyle = '#3f6212';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * durProg * 0.9, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+        else if (p.projectileType === 'TITAN_RAD_PULSE') {
+            // Expanding Radiation Ring
+            const r = p.radius || 250;
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+            ctx.fillStyle = 'rgba(163, 230, 53, 0.2)';
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ecfccb';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
+        else if (p.projectileType === 'TITAN_SLUDGE_WARN') {
+            // Telegraph Circle
+            const dur = p.duration || 1200;
+            const r = p.radius || 50;
+            const progress = Math.max(0, dur / 1200); // 1 -> 0
+
+            ctx.save();
+            ctx.translate(p.pos.x, p.pos.y);
+            // Outer Ring
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+            // Filling Inner Circle
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.3)';
+            ctx.beginPath(); ctx.arc(0, 0, r * (1 - progress), 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+        else if (p.projectileType === 'TITAN_SLUDGE_GEYSER') {
+            const sheet = AssetManager.get('VFX_TOXIC_GEYSER_V3');
+            if (sheet && sheet instanceof HTMLImageElement && sheet.complete && sheet.naturalWidth > 0) {
+                // 10 Frames, 5 Cols, 2 Rows
+                const totalFrames = 10;
+                const cols = 5;
+                const rows = 2;
+                const fw = sheet.width / cols;
+                const fh = sheet.height / rows;
+
+                const maxDur = 600 / 16; // Approx 37 frames
+                const progress = Math.max(0, Math.min(1, 1 - (p.duration || 0) / (p.maxDuration || maxDur)));
+                const frameIndex = Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
+
+                const col = frameIndex % cols;
+                const row = Math.floor(frameIndex / cols);
+
+                ctx.save();
+                ctx.translate(p.pos.x, p.pos.y);
+                const scale = 0.8; // Adjust based on asset size (1024x1024 sheet -> 200x500 frame)
+                ctx.scale(scale, scale);
+
+                // Draw anchored at bottom center
+                ctx.drawImage(sheet,
+                    col * fw, row * fh, fw, fh,
+                    -fw / 2, -fh + 20, fw, fh
+                );
+                ctx.restore();
+            } else {
+                // Erupting Sludge Column Fallback
+                ctx.save();
+                ctx.translate(p.pos.x, p.pos.y);
+                const progress = 1 - (p.duration || 0) / (600 / 16);
+                const h = 120 * Math.sin(progress * Math.PI);
+                ctx.fillStyle = '#3f6212';
+                ctx.fillRect(-20, -h, 40, h);
+                ctx.fillStyle = '#a3e635';
+                for (let i = 0; i < 5; i++) {
+                    ctx.beginPath();
+                    ctx.arc((Math.random() - 0.5) * 40, -h * Math.random(), 5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
         } else {
             // Fallback: Generic Projectile (Fixes invisible bullets)
             ctx.save();

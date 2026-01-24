@@ -73,11 +73,14 @@ export class BossStateManager {
     /**
      * Smooth turn towards target
      */
-    faceTarget(target: Entity) {
+    faceTarget(target: Entity, threshold: number = 10) {
         if (this.state === 'ATTACK' || this.state === 'RECOVERY') return; // LOCK FACING during action
 
         const dx = target.pos.x - this.boss.pos.x;
-        // Simple 1/-1 facing for 2D platformer
-        this.boss.facing = dx > 0 ? 1 : -1;
+
+        // Hysteresis: Only turn if target is outside threshold distance
+        if (Math.abs(dx) > threshold) {
+            this.boss.facing = dx > 0 ? 1 : -1;
+        }
     }
 }

@@ -24,6 +24,10 @@ export const drawToxicTitan = (ctx: CanvasRenderingContext2D, entity: Entity, ti
     }
 
     ctx.save();
+
+    // [NEW] Meltdown Aura (Render BEHIND boss)
+    renderMeltdown(ctx, entity, time);
+
     const scale = 3.5;
     ctx.scale(scale, scale);
 
@@ -126,3 +130,4 @@ export const drawToxicTitan = (ctx: CanvasRenderingContext2D, entity: Entity, ti
 };
 
 import { drawFissure } from '../core/BossVfxRenderer';
+import { renderMeltdown } from './TitanSkillRenderer';

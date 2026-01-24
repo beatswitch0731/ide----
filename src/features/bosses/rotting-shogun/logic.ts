@@ -181,7 +181,7 @@ export const updateRottingShogun = (
                         projectileType: 'SHOGUN_SLASH',
                         pos: { x: boss.pos.x, y: boss.pos.y },
                         velocity: { x: 0, y: 0 },
-                        radius: 120, color: '#a855f7', damage: 70, duration: 25, maxDuration: 25
+                        radius: 120, color: '#a855f7', damage: 45, duration: 25, maxDuration: 25 // Skill: 22% HP
                     } as any);
                     addFloatingText("居合!", boss.pos.x, boss.pos.y - 80, '#a855f7', 1.5);
                 }
@@ -201,7 +201,7 @@ export const updateRottingShogun = (
                         projectileType: 'GHOST_SPIRIT',
                         pos: { x: boss.pos.x, y: boss.pos.y },
                         velocity: { x: Math.cos(a) * 5, y: Math.sin(a) * 5 },
-                        radius: 12, color: '#d946ef', damage: 35, duration: 300, maxDuration: 300
+                        radius: 12, color: '#d946ef', damage: 25, duration: 300, maxDuration: 300 // Projectile: 12% HP
                     } as any);
                 }
             }
@@ -230,7 +230,7 @@ export const updateRottingShogun = (
                     projectileType: 'SHOGUN_SLASH',
                     pos: { x: boss.pos.x, y: boss.pos.y },
                     velocity: { x: 0, y: 0 },
-                    radius: 200, color: '#3b82f6', hp: 999, damage: 60, duration: 25, maxDuration: 25
+                    radius: 200, color: '#3b82f6', hp: 999, damage: 50, duration: 25, maxDuration: 25 // Counter: 25% HP
                 } as any);
             }
         }

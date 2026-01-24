@@ -1,4 +1,6 @@
 
+import { AssetManager } from '@/services/AssetManager';
+
 // Helper: Local implementation since renderUtils is missing
 function drawSprite(ctx: CanvasRenderingContext2D, img: HTMLImageElement, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) {
     ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
@@ -84,8 +86,8 @@ export class FiveElementRenderer {
 
     constructor() {
         this.initformation();
-        const bust = `?v=${Date.now()}`;
-        this.loadAssets(`/assets/vfx/taoist/talisman_atlas.png${bust}`);
+        // AssetManager handles loading
+        this.loadAssets();
         this.initSparkles();
         this.initQiMotes();
     }
@@ -139,8 +141,8 @@ export class FiveElementRenderer {
         }
     }
 
-    public loadAssets(atlasPath: string) {
-        const i1 = new Image(); i1.src = atlasPath; i1.onload = () => { this.atlas = i1; };
+    public loadAssets(atlasPath?: string) {
+        this.atlas = AssetManager.get('VFX_TAOIST_ATLAS') as HTMLImageElement;
     }
 
     private drawTrigram(ctx: CanvasRenderingContext2D, trigram: number[], size: number, color: string) {

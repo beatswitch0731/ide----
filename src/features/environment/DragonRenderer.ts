@@ -1,13 +1,13 @@
 
 import { INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM } from '@/constants';
+import { AssetManager } from '@/services/AssetManager';
 
 // ============================================
 // DRAGON PLATFORM RENDERING (TIAN LONG TAI)
 // ============================================
 
-let cachedDragonBg: ImageBitmap | HTMLImageElement | null = null;
-let currentBgUrl: string | null = null;
-let bgLoadAttempted = false;
+// [MIGRATED] Dragon BG is now preloaded by AssetManager
+// const DRAGON_BG_URL = '/assets/dragon_platform/bg.png';
 
 // Accumulated rotation angle for smooth acceleration effect
 let taijiAccumulatedAngle = 0;
@@ -17,39 +17,8 @@ let lastTaijiTime = 0;
 const CENTER_X = 2016;
 const CENTER_Y = 2016;
 
-// Preload Dragon Platform BG immediately on module load
-const DRAGON_BG_URL = '/assets/dragon_platform/bg.png';
-
-const performLoad = (url: string) => {
-    if (currentBgUrl === url && cachedDragonBg) return;
-    if (bgLoadAttempted && currentBgUrl === url) return;
-
-    bgLoadAttempted = true;
-    currentBgUrl = url;
-
-    // Use standard Image() loading - more robust for large files (15MB+)
-    // fetch + createImageBitmap fails with ERR_FAILED on very large images
-    const img = new Image();
-    img.decoding = 'async';
-    img.crossOrigin = 'anonymous'; // Needed if served from CDN
-    img.src = url;
-
-    img.onload = () => {
-        cachedDragonBg = img;
-        console.log('[RenderSystem] Dragon Platform BG Loaded:', url);
-    };
-
-    img.onerror = (err) => {
-        console.error('[RenderSystem] Dragon BG load failed:', err, url);
-    };
-};
-
-if (typeof window !== 'undefined' && !cachedDragonBg && !bgLoadAttempted) {
-    performLoad(DRAGON_BG_URL);
-}
-
 export const loadDragonBg = (url: string) => {
-    performLoad(url);
+    // No-op, managed by AssetManager
 };
 
 /**
@@ -65,15 +34,16 @@ export const drawDragonPlatform = (
     ctx.save();
 
     // Draw Background Image
-    if (cachedDragonBg) {
-        const bgW = cachedDragonBg.width;
-        const bgH = cachedDragonBg.height;
+    const bgAsset = AssetManager.get('ENV_DRAGON_BG') as HTMLImageElement;
+    if (bgAsset) {
+        const bgW = bgAsset.width;
+        const bgH = bgAsset.height;
         const scale = 0.5;
         const scaledW = bgW * scale;
         const scaledH = bgH * scale;
 
         ctx.drawImage(
-            cachedDragonBg,
+            bgAsset,
             CENTER_X - scaledW / 2,
             CENTER_Y - scaledH / 2,
             scaledW,

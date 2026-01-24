@@ -16,7 +16,12 @@ import { CLASS_STATS } from '@/constants';
 export const recalculatePlayerStats = (player: Entity, stats: GameState, characterClass: CharacterClass) => {
     const baseStats = CLASS_STATS[characterClass];
     const level = stats.level;
-    const mods = player.modifiers || {};
+    const mods = (player.modifiers || {}) as {
+        maxHpMult?: number;
+        damageMult?: number;
+        speedMult?: number;
+        [key: string]: any;
+    };
 
     // 1. Calculate Max HP
     // Formula: Base + (Level * Growth) * Multipliers

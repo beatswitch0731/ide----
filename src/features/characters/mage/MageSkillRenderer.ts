@@ -8,6 +8,7 @@
  */
 
 import { Entity } from '@/types';
+import { AssetManager } from '@/services/AssetManager';
 
 // ============================================================
 // 链闪
@@ -219,12 +220,13 @@ export const renderNebulaField = (
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
-    if (s2RepulsionImg.complete) {
+    const repImg = getS2RepulsionImg();
+    if (repImg) {
         ctx.save();
         ctx.globalCompositeOperation = 'multiply';
         ctx.globalAlpha = 0.4;
         ctx.rotate(time * -0.01);
-        ctx.drawImage(s2RepulsionImg, -r, -r, r * 2, r * 2);
+        ctx.drawImage(repImg, -r, -r, r * 2, r * 2);
         ctx.restore();
     }
     ctx.globalCompositeOperation = 'lighter';
@@ -309,10 +311,8 @@ export const drawMeteorImpact = renderMeteorImpact;
 // 神罗天征 (S2 Repulsion) - INK STYLE REDESIGN
 // ============================================================
 
-const s2RepulsionImg = new Image();
-s2RepulsionImg.src = "/assets/vfx/mage_s2_repulsion.png";
-const s2RuneImg = new Image();
-s2RuneImg.src = "/assets/vfx/mage_s2_rune.png";
+const getS2RepulsionImg = () => AssetManager.get('VFX_MAGE_S2_REPULSION');
+const getS2RuneImg = () => AssetManager.get('VFX_MAGE_S2_RUNE');
 
 export const renderRepulsionVortex = (
     ctx: CanvasRenderingContext2D,
@@ -323,7 +323,9 @@ export const renderRepulsionVortex = (
     // Design: Isometric Base + Rising Cylinder + Chaos Lightning + Levitating Debris
 
     // Assets check
-    const useAssets = s2RuneImg.complete && s2RepulsionImg.complete;
+    const runeImg = getS2RuneImg();
+    const repImg = getS2RepulsionImg();
+    const useAssets = runeImg && repImg;
 
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
@@ -362,13 +364,13 @@ export const renderRepulsionVortex = (
 
     // 1.1 Outer Runes
     // 1.1 Outer Runes
-    if (useAssets) {
+    if (useAssets && runeImg) {
         ctx.save();
         ctx.rotate(time * 0.01);
         ctx.globalAlpha = 0.6 * activeT;
         // Draw Rune Circle
         const size = radius * 2.2;
-        ctx.drawImage(s2RuneImg, -size / 2, -size / 2, size, size);
+        ctx.drawImage(runeImg, -size / 2, -size / 2, size, size);
         ctx.restore();
     } else {
         // Fallback Geometric
@@ -547,12 +549,7 @@ export const drawRepulsionVortex = renderRepulsionVortex;
 
 
 // [ASSET] Void Rift Assets (COSMIC INK STYLE V2)
-const voidGalaxyImg = new Image();
-voidGalaxyImg.src = "/assets/vfx/mage_s3_galaxy_v2.png"; // NEW: High-Quality Swirl
-const voidRiftTearImg = new Image();
-voidRiftTearImg.src = "/assets/vfx/mage_s3_tear_v2.png"; // NEW: Dimensional Tear
-const voidKanjiImg = new Image();
-voidKanjiImg.src = "/assets/vfx/void_kanji.png";   // Base: Kanji
+
 // Helper to check if image is safe to draw
 const isImageReady = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
 
@@ -620,10 +617,9 @@ const drawSoftGalaxy = (
  * Tech: Procedural Particles, Isometric Projection, Multi-layer Composite
  */
 // [ASSET] Mage S3 Void Rift (Texture Based + Shader Tech)
-const s3GalaxyImg = new Image();
-s3GalaxyImg.src = "/assets/vfx/mage_s3_void_galaxy.png";
-const s3EnergyTileImg = new Image(); // Tiling Texture for 3D Flow
-s3EnergyTileImg.src = "/assets/vfx/mage_s3_void_moon_tile.png";
+// [ASSET] Mage S3 Void Rift (Texture Based + Shader Tech)
+const getS3GalaxyImg = () => AssetManager.get('VFX_MAGE_S3_GALAXY');
+const getS3EnergyTileImg = () => AssetManager.get('VFX_MAGE_S3_TILE');
 
 /**
  * 绘制虚空裂隙 (S3 - Spherical Texture Sliding Shader)
@@ -639,8 +635,9 @@ export const renderVoidRift = (
     time: number
 ): void => {
     // Assets check
-    const useAssets = s3GalaxyImg.complete &&
-        s3EnergyTileImg.complete && s3EnergyTileImg.naturalWidth > 0;
+    const galImg = getS3GalaxyImg();
+    const tileImg = getS3EnergyTileImg();
+    const useAssets = galImg && tileImg;
 
     ctx.save();
     ctx.translate(p.pos.x, p.pos.y);
@@ -674,7 +671,7 @@ export const renderVoidRift = (
         ctx.rotate(time * 0.005);
         ctx.globalAlpha = 0.8 * mainScale;
         ctx.globalCompositeOperation = 'lighter';
-        ctx.drawImage(s3GalaxyImg, -visualSize / 2, -visualSize / 2, visualSize, visualSize);
+        ctx.drawImage(galImg!, -visualSize / 2, -visualSize / 2, visualSize, visualSize);
         ctx.restore();
 
         // 1.2 Dark Void Pool Base
@@ -702,7 +699,7 @@ export const renderVoidRift = (
     // --- LAYER 2: The "3D" Void Sphere (Spherical Texture Sliding) ---
     // If assets are ready, we draw the shader ball. 
     // If only partial assets, we might skip or fallback.
-    if (s3EnergyTileImg.complete && s3EnergyTileImg.naturalWidth > 0) {
+    if (tileImg) {
         ctx.save();
         // Float Animation
         const floatY = -60 + Math.sin(time * 0.05) * 10;
@@ -734,10 +731,10 @@ export const renderVoidRift = (
         ctx.save();
         ctx.translate(scrollX, scrollY);
         // Draw 4 tiles to cover movement
-        ctx.drawImage(s3EnergyTileImg, -texSize / 2, -texSize / 2, texSize, texSize);
-        ctx.drawImage(s3EnergyTileImg, texSize / 2, -texSize / 2, texSize, texSize);
-        ctx.drawImage(s3EnergyTileImg, -texSize / 2, texSize / 2, texSize, texSize);
-        ctx.drawImage(s3EnergyTileImg, texSize / 2, texSize / 2, texSize, texSize);
+        ctx.drawImage(tileImg, -texSize / 2, -texSize / 2, texSize, texSize);
+        ctx.drawImage(tileImg, texSize / 2, -texSize / 2, texSize, texSize);
+        ctx.drawImage(tileImg, -texSize / 2, texSize / 2, texSize, texSize);
+        ctx.drawImage(tileImg, texSize / 2, texSize / 2, texSize, texSize);
         ctx.restore();
 
         // 2.4 Spherical Shading Overlay (The "3D" Look)

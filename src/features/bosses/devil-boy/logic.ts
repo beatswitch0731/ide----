@@ -344,10 +344,10 @@ export const updateDevilBoy = (
                 projectiles.push({
                     id: `trident_rain_${Date.now()}`,
                     type: 'projectile', owner: 'enemy',
-                    projectileType: 'TRIDENT',
+                    projectileType: 'TRIDENT_RAIN',
                     pos: { x: player.pos.x + Math.cos(a) * d, y: player.pos.y + Math.sin(a) * d },
                     velocity: { x: 0, y: 0 },  // [FIX] No physical movement
-                    radius: 20, color: '#facc15', damage: 30,
+                    radius: 20, color: '#facc15', damage: 25, // AOE: 12% HP each
                     duration: 240, maxDuration: 240  // [FIX] 4s Total (1s Fall + 3s Burn)
                 } as any);
             }
@@ -376,7 +376,7 @@ export const updateDevilBoy = (
                     projectileType: 'SHRIEK_WAVE',
                     pos: { ...boss.pos },
                     velocity: { x: 0, y: 0 },
-                    radius: 220, color: '#ef4444', damage: 45, duration: 50, maxDuration: 50
+                    radius: 220, color: '#ef4444', damage: 40, duration: 50, maxDuration: 50 // PBAOE: 20% HP
                 } as any);
             }
 
@@ -447,7 +447,7 @@ export const updateDevilBoy = (
                         projectileType: 'VOID_TICK',
                         pos: { x: player.pos.x, y: player.pos.y },
                         velocity: { x: 0, y: 0 },
-                        radius: 10, color: '#6d28d9', damage: 10, duration: 10
+                        radius: 10, color: '#6d28d9', damage: 8, duration: 10 // DOT: 4% HP per tick
                     } as any);
                 }
             }
@@ -460,7 +460,7 @@ export const updateDevilBoy = (
                     projectileType: 'SHRIEK_WAVE',
                     pos: { x: boss.pos.x, y: boss.pos.y },
                     velocity: { x: 0, y: 0 },
-                    radius: 300, color: '#6d28d9', damage: 60, duration: 40
+                    radius: 300, color: '#6d28d9', damage: 55, duration: 40 // Ultimate Explosion: 27% HP
                 } as any);
                 endAttack(boss, skill, 2500, 2000);
             }
@@ -488,7 +488,7 @@ export const updateDevilBoy = (
 
                 if (isInFront && Math.abs(dx) < 220 && Math.abs(dy) < 80) {
                     // [FIX] Entity is data-only (interface), manually apply damage
-                    player.hp = Math.max(0, player.hp - 20);
+                    player.hp = Math.max(0, player.hp - 25); // Basic Attack: 12% HP
                     player.hitFlash = 10;
 
                     const kb = 10;

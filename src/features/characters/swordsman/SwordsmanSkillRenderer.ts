@@ -8,20 +8,17 @@
  */
 
 import { Entity } from '@/types';
+import { AssetManager } from '@/services/AssetManager';
 
 // ============================================================
 // 虚空斩
 // ============================================================
 
-// [ASSETS] S1 Uncharged Refactor (Three-Stage)
-const s1SlashImg = new Image();
-s1SlashImg.src = "/assets/vfx/s1_slash_v2.png";
-
-const s1GatheringImg = new Image();
-s1GatheringImg.src = "/assets/mapplants/可用资产库/剑客s1无居合/起手.png";
-
-const s1ImpactSheet = new Image();
-s1ImpactSheet.src = "/assets/vfx/s1_impact_sheet.png";
+// [PERF] Assets are now preloaded via AssetManager
+// Use getter functions to access cached assets
+const getS1SlashImg = () => AssetManager.get('VFX_S1_SLASH');
+const getS1GatheringImg = () => AssetManager.get('VFX_S1_GATHERING');
+const getS1ImpactSheet = () => AssetManager.get('VFX_S1_IMPACT');
 
 /**
  * 绘制虚空斩效果 (Texture Based V2)
@@ -32,7 +29,8 @@ export const renderVoidSlash = (
     p: Entity,
     time: number
 ): void => {
-    if (!s1SlashImg.complete) return;
+    const slashAsset = getS1SlashImg();
+    if (!slashAsset) return;
 
     const maxDur = p.maxDuration || 25;
     const progress = 1 - (p.duration! / maxDur);
@@ -79,7 +77,7 @@ export const renderVoidSlash = (
     // [RESET] No asset rotation correction - using pure projectile.rotation
     // ctx.rotate(0); // Effectively no-op, kept for clarity
 
-    ctx.drawImage(s1SlashImg, -w / 2 + visualOffsetX, -h / 2 + visualOffsetY, w, h);
+    ctx.drawImage(slashAsset, -w / 2 + visualOffsetX, -h / 2 + visualOffsetY, w, h);
 
     ctx.restore();
 };
@@ -782,9 +780,7 @@ export const drawWindDragon = renderWindDragon;
 import { inputManager } from '@/src/features/input/InputManager';
 
 // [ASSET] S2 Spirit Sword (User Provided)
-const s2SwordImg = new Image();
-// Add timestamp to force reload cache
-s2SwordImg.src = `/assets/mapplants/可用资产库/剑客/剑客s2/飞剑建模.png?t=${Date.now()}`;
+const getS2SwordImg = () => AssetManager.get('VFX_S2_SWORD');
 
 // ============================================================
 // SHARED: Spirit Blade Sprite (Heavy Relic - "Dragon Slayer")
@@ -813,7 +809,8 @@ const getTintContext = (w: number, h: number) => {
 // Helper: Draw the new detailed sprite (Shared by projectile and item renderer)
 export const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: string, glow: string, scale: number = 1.0, time: number = 0) => {
     // [ASSET CHECK]
-    if (s2SwordImg.complete && s2SwordImg.naturalWidth > 0) {
+    const swordAsset = getS2SwordImg();
+    if (swordAsset) {
         // ... existing asset rendering logic ...
         ctx.save();
         ctx.scale(scale, scale);
@@ -821,10 +818,10 @@ export const drawSpiritBladeSprite = (ctx: CanvasRenderingContext2D, color: stri
 
         // REPLICATING ASSET RENDERING LOGIC HERE FOR COMPLETENESS or FALLBACK
         const displayH = 100; // Scaled down
-        const aspect = s2SwordImg.width / s2SwordImg.height;
+        const aspect = (swordAsset as HTMLImageElement).width / (swordAsset as HTMLImageElement).height;
         const displayW = displayH * aspect;
 
-        ctx.drawImage(s2SwordImg, -displayW / 2, -displayH / 2, displayW, displayH);
+        ctx.drawImage(swordAsset, -displayW / 2, -displayH / 2, displayW, displayH);
 
 
 
@@ -1862,58 +1859,8 @@ export const drawTornado = renderTornado;
 // 天剑 (Heavenly Sword)
 // ============================================================
 
-// [ASSET] 预加载天剑图片并去除白底
-const heavenlySwordImg = new Image();
-let processedSwordImg: HTMLCanvasElement | null = null; // 缓存去白底后的图片
-
-// 使用高清 5x Upscayl 版本
-heavenlySwordImg.src = "/assets/mapplants/可用资产库/skysword_upscayl_5x_upscayl-standard-4x.png";
-
-heavenlySwordImg.onload = () => {
-    try {
-        const canvas = document.createElement('canvas');
-        canvas.width = heavenlySwordImg.width;
-        canvas.height = heavenlySwordImg.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        // 绘制原图
-        ctx.drawImage(heavenlySwordImg, 0, 0);
-
-        // 获取像素数据
-        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const data = imgData.data;
-
-        // 遍历像素去白底
-        // [TUNING] 降低阈值到 200 以扣除更多近白背景
-        // 同时检测 Alpha 通道，如果原图已有透明度则保留
-        for (let i = 0; i < data.length; i += 4) {
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-
-            // 判断是否为浅色背景 (RGB > 200)
-            if (r > 200 && g > 200 && b > 200) {
-                // 简单的线性淡出，避免硬边缘锯齿
-                // 如果非常白 (>240) 则完全透明，否则半透明
-                const minVal = Math.min(r, g, b);
-                if (minVal > 240) {
-                    data[i + 3] = 0;
-                } else {
-                    // 200-240 之间过度
-                    const alpha = 255 - (minVal - 200) * 6;
-                    data[i + 3] = Math.max(0, Math.min(255, alpha));
-                }
-            }
-        }
-
-        ctx.putImageData(imgData, 0, 0);
-        processedSwordImg = canvas; // 保存处理后的 Canvas
-        console.log('[HeavenlySword] HQ Image processed: White background removed.');
-    } catch (e) {
-        console.error('[HeavenlySword] Failed to process image:', e);
-    }
-};
+// [ASSET] Preload 天剑
+const getHeavenlySwordImg = () => AssetManager.get('VFX_HEAVENLY_SWORD');
 
 /**
  * 绘制天剑效果
@@ -2191,7 +2138,7 @@ export const renderHeavenlySword = (
         ctx.shadowColor = '#22d3ee';
 
         // 优先使用去背后的图片
-        const imgToDraw = processedSwordImg || (heavenlySwordImg.complete ? heavenlySwordImg : null);
+        const imgToDraw = getHeavenlySwordImg();
 
         if (imgToDraw) {
             // [IMAGE RENDER]
@@ -2595,8 +2542,8 @@ export const drawHeavenExecution = renderHeavenExecution;
 // ============================================================
 
 // [ASSET] Preload
-const s4ScrollImg = new Image();
-s4ScrollImg.src = "/assets/mapplants/可用资产库/剑客/剑客s4/s4promax.png";
+// [ASSET] Preload
+const getS4ScrollImg = () => AssetManager.get('VFX_S4_SCROLL');
 
 export const renderInkLandscape = (
     ctx: CanvasRenderingContext2D,
@@ -2647,10 +2594,12 @@ export const renderInkLandscape = (
     ctx.clip();
 
     // --- 2. DRAW TEXTURE (The Landscape) ---
-    if (s4ScrollImg.complete && s4ScrollImg.naturalWidth > 0) {
+    // --- 2. DRAW TEXTURE (The Landscape) ---
+    const scrollImg = getS4ScrollImg();
+    if (scrollImg) {
         ctx.globalAlpha = 1.0;
         // Draw the FULL image into the clipped area (Centered)
-        ctx.drawImage(s4ScrollImg, -SCROLL_W / 2, -halfH, SCROLL_W, SCROLL_H);
+        ctx.drawImage(scrollImg, -SCROLL_W / 2, -halfH, SCROLL_W, SCROLL_H);
 
     } else {
         // Fallback
