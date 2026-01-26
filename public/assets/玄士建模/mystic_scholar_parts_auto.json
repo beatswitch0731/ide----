@@ -1,0 +1,14 @@
+{
+    "source_image": "玄士.png",
+    "output_directory": "parts",
+    "parts": {
+        "head": {
+            "x": 0,
+            "y": 0,
+            "width": 1024,
+            "height": 559,
+            "pivot_x": 0.5,
+            "pivot_y": 0.5
+        }
+    }
+}

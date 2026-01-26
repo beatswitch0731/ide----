@@ -751,6 +751,24 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                 if (shatterProgressRef.current < 0) shatterProgressRef.current = 0;
             }
 
+
+            // [FIX] Update player facing based on mouse position (ALWAYS, not just when onBoat)
+            // This ensures Mage attack sprites flip correctly when clicking left/right
+            const worldMouseX = mouseRef.current.x + cameraRef.current.x;
+            const newFacing = worldMouseX < player.pos.x ? -1 : 1;
+            player.facing = newFacing;
+
+            // DEBUG: Log facing calculation (every 60 frames = ~1 second)
+            if (Math.floor(timeRef.current) % 60 === 0) {
+                console.log('[RogueCanvas] Facing:', {
+                    mouseX: mouseRef.current.x,
+                    cameraX: cameraRef.current.x,
+                    worldMouseX: Math.floor(worldMouseX),
+                    playerX: Math.floor(player.pos.x),
+                    result: newFacing
+                });
+            }
+
             if (player.onBoat && !isTransitioningRef.current) {
                 const margin = TILE_SIZE;
                 const atEdge = player.pos.x < -margin || player.pos.x > MAP_WIDTH * TILE_SIZE + margin || player.pos.y < -margin || player.pos.y > MAP_HEIGHT * TILE_SIZE + margin;
@@ -873,7 +891,8 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                     });
                 }
 
-                const worldMouseX = mouseRef.current.x + cameraRef.current.x; if (worldMouseX < player.pos.x) player.facing = -1; else player.facing = 1;
+
+                // [REMOVED] Duplicate facing update - now handled globally before onBoat check
                 if (keysRef.current.has('MOUSE_LEFT')) CombatSystem.fireWeapon(combatCtx, now, characterClass);
 
                 lastEnemySpawnTimeRef.current = EnemySystem.spawnEnemy(enemiesRef.current, player, statsRef.current, lastEnemySpawnTimeRef.current, now, mapRef.current);

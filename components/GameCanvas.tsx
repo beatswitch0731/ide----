@@ -1867,7 +1867,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 });
             }
 
-            const worldMouseX = mouseRef.current.x + cameraRef.current.x; if (worldMouseX < player.pos.x) player.facing = -1; else player.facing = 1;
+            // [FIX] Update player facing based on mouse position
+            // IMPORTANT: Use inputManager.mouse directly, NOT mouseRef.current (stale reference bug)
+            const worldMouseX = inputManager.mouse.x + cameraRef.current.x;
+            player.facing = worldMouseX < player.pos.x ? -1 : 1;
             if (keysRef.current.has('MOUSE_LEFT')) CombatSystem.fireWeapon(combatCtx, now, characterClass);
 
             // Only spawn enemies if NOT on Dragon Platform and NOT in Training Mode

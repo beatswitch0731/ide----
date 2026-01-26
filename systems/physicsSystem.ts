@@ -287,9 +287,12 @@ export const updatePlayerMovement = (
     }
 
     // 4. Facing (Only for character rendering, Boat uses player.rotation)
-    const worldMouseX = (mouseRef.current.x / zoom) + cameraRef.current.x;
-    if (worldMouseX < player.pos.x) player.facing = -1;
-    else player.facing = 1;
+    // GUARD: Do NOT update facing during attack animation (facing was already set by combat system)
+    if (!player.attackAnim || player.attackAnim <= 0) {
+        const worldMouseX = (mouseRef.current.x / zoom) + cameraRef.current.x;
+        if (worldMouseX < player.pos.x) player.facing = -1;
+        else player.facing = 1;
+    }
 
     // 5. Environmental Effects (Ripples)
     const pTileX = Math.floor(player.pos.x / TILE_SIZE);

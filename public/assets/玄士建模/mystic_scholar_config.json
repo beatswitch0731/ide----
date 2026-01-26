@@ -1,0 +1,69 @@
+{
+    "texturePath": "assets/玄士建模/mystic_scholar_spritesheet.png",
+    "spriteWidth": 128,
+    "spriteHeight": 128,
+    "animations": {
+        "idle_down": {
+            "row": 0,
+            "frames": 4,
+            "loop": true,
+            "frameRate": 8
+        },
+        "idle_side": {
+            "row": 1,
+            "frames": 4,
+            "loop": true,
+            "frameRate": 8
+        },
+        "idle_up": {
+            "row": 3,
+            "frames": 4,
+            "loop": true,
+            "frameRate": 8
+        },
+        "run_down": {
+            "row": 4,
+            "frames": 6,
+            "loop": true,
+            "frameRate": 12
+        },
+        "run_side": {
+            "row": 5,
+            "frames": 6,
+            "loop": true,
+            "frameRate": 12
+        },
+        "run_up": {
+            "row": 7,
+            "frames": 6,
+            "loop": true,
+            "frameRate": 12
+        },
+        "attack_down": {
+            "row": 8,
+            "frames": 6,
+            "loop": false,
+            "frameRate": 15
+        },
+        "attack_side": {
+            "row": 9,
+            "frames": 6,
+            "loop": false,
+            "frameRate": 15
+        },
+        "attack_up": {
+            "row": 11,
+            "frames": 6,
+            "loop": false,
+            "frameRate": 15
+        }
+    },
+    "pivot": {
+        "x": 0.5,
+        "y": 0.9
+    },
+    "hitbox": {
+        "width": 40,
+        "height": 80
+    }
+}

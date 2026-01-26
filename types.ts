@@ -679,6 +679,7 @@ export interface Entity {
     // Legacy / Misc
     bladeDance?: boolean;
     rollingInk?: boolean;
+    flyingMode?: boolean; // [NEW] For flying mount logic
 }
 
 export interface SwordsmanState {
