@@ -2013,7 +2013,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                                 }
 
                                 // Absorb projectile only on hit
-                                if (!p.piercing) {
+                                // FIXED: Do NOT absorb Ultimate Skills (S4) or Piercing Projectiles
+                                if (!p.piercing && p.projectileType !== 'TAOIST_S4_ARRAY') {
                                     p.hp = 0;
                                     projectilesRef.current.splice(i, 1);
                                 }

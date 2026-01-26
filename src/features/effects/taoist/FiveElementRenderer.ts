@@ -168,6 +168,11 @@ export class FiveElementRenderer {
 
     public renderSpectacle(ctx: CanvasRenderingContext2D, entity: any, time: number) {
         this.time = time;
+        // [FIX] Lazy load assets if missing (ensures texture is grabbed after preload completes)
+        if (!this.atlas) {
+            this.loadAssets();
+        }
+
         if (this.particles.length === 0) this.initformation();
 
         const lifeTime = (Date.now() - (entity.creationTime || entity.createdAt || Date.now()));
@@ -604,7 +609,7 @@ export class FiveElementRenderer {
 
         if (birthFlash > 0.05) {
             ctx.shadowBlur = 45 * birthFlash; ctx.shadowColor = '#FFFFFF';
-            if (this.atlas) {
+            if (this.atlas && this.atlas.complete && this.atlas.naturalWidth > 0) {
                 ctx.globalCompositeOperation = 'lighter';
                 ctx.fillStyle = `rgba(255, 255, 255, ${birthFlash * 0.95})`;
                 ctx.fillRect(-destW / 2, -destH / 2, destW, destH);
@@ -612,9 +617,11 @@ export class FiveElementRenderer {
             }
         }
 
-        if (this.atlas) {
+        if (this.atlas && this.atlas.complete && this.atlas.naturalWidth > 0) {
             let uvX = 0, uvY = 1; if (mat.textureId === 1) uvY = 1; else if (mat.textureId === 2) uvY = 2;
-            drawSprite(ctx, this.atlas, uvX * this.frameWidth + (this.frameWidth - 100) / 2, uvY * this.frameHeight + (this.frameHeight - 200) / 2, 100, 200, -destW / 2, -destH / 2, destW, destH);
+            const fw = this.frameWidth;
+            const fh = this.frameHeight;
+            drawSprite(ctx, this.atlas, uvX * fw + (fw - 100) / 2, uvY * fh + (fh - 200) / 2, 100, 200, -destW / 2, -destH / 2, destW, destH);
             if (renderScaleX < 0) { ctx.fillStyle = 'rgba(10,5,20,0.5)'; ctx.fillRect(-destW / 2, -destH / 2, destW, destH); }
         } else {
             ctx.fillStyle = renderScaleX > 0 ? mat.tint : '#C19A6B'; ctx.fillRect(-destW / 2, -destH / 2, destW, destH);
@@ -644,8 +651,8 @@ export class FiveElementRenderer {
         });
     }
 
-    private get frameWidth() { return this.atlas ? this.atlas.naturalWidth / 4 : 256; }
-    private get frameHeight() { return this.atlas ? this.atlas.naturalHeight / 4 : 256; }
+    private get frameWidth() { return (this.atlas && this.atlas.naturalWidth > 0) ? this.atlas.naturalWidth / 4 : 256; }
+    private get frameHeight() { return (this.atlas && this.atlas.naturalHeight > 0) ? this.atlas.naturalHeight / 4 : 256; }
 }
 
 export const fiveElementRenderer = new FiveElementRenderer();

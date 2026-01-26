@@ -50,6 +50,12 @@ const drawMagicCircle = (ctx: CanvasRenderingContext2D, circleImg: HTMLImageElem
     const row = Math.floor(frameIndex / cols);
 
     ctx.scale(1, 0.6);
+    // [USER REQUEST] Self-rotation
+    // Multiply time by a small factor for speed. 
+    // Positive = Clockwise, Negative = Counter
+    const rotation = time * 0.002;
+    ctx.rotate(rotation);
+
     ctx.globalCompositeOperation = 'lighter';
 
     const size = 140;
@@ -141,7 +147,7 @@ export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity,
         // Map skillId to specific CAST sprite
         if (skillState?.skillId === 'x4') {
             sprite = CHAR_ASSETS.CAST_4;
-            customScale = 0.32;
+            // customScale = 0.32; // Overridden below
         } else if (skillState?.skillId === 'x3') {
             sprite = CHAR_ASSETS.CAST_3;
         } else if (skillState?.skillId === 'x2') {
@@ -158,14 +164,22 @@ export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity,
         if (skillState?.skillId === 'x4') {
             // Shake for Ult
             ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
+            // S4 Ult Scale (Larger than normal)
+            // Normal is 0.28 * 0.9 = 0.252
+            // Ult was 0.35, let's keep it relatively larger -> 0.30
+            customScale = 0.30;
         } else {
-            customScale = 0.308;
+            // [USER REQUEST] Attack 0.9x (Base 0.28 * 0.9 = 0.252)
+            customScale = 0.252;
             // Subtle shake for others
             ctx.translate((Math.random() - 0.5) * 1, (Math.random() - 0.5) * 1);
         }
 
     } else {
         // --- MOVEMENT/IDLE STATE ---
+        // [USER REQUEST] Idle 0.9x (Base 0.28 * 0.9 = 0.252)
+        customScale = 0.252;
+
         // Always Floating Front View
         useStrip = true;
         currentFrameIndex = 0;

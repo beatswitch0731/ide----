@@ -889,13 +889,27 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
     const zoom = ctx.zoom || 1.0;
 
     // [FIX] If player is in AIMING state (e.g., S4 targeting), release the skill instead of attacking
+    // [FIX] If player is in AIMING state (e.g., S4 targeting), release the skill instead of attacking
     if (player.skillState && player.skillState.state === 'AIMING') {
         // Determine slot from skillId
         let slot = -1;
         if (player.skillState.skillId === 'x1') slot = 0;
         else if (player.skillState.skillId === 'x2') slot = 1;
         else if (player.skillState.skillId === 'x3') slot = 2;
-        else if (player.skillState.skillId === 'x4') slot = 3;
+
+        // [FIX] Mage S4 Special Logic
+        // 1. Block basic attacks so player can aim.
+        // 2. Allow Left Click to RELEASE the skill, but add a SAFETY DELAY (200ms).
+        //    This prevents the skill from instantly firing if the user was spamming Left Click (e.g. Boss fight).
+        if (player.skillState.skillId === 'x4') {
+            const aimDuration = Date.now() - (player.skillState.chargeStartTime || 0);
+
+            // Only allow release if we've been aiming for at least 200ms
+            if (aimDuration > 200) {
+                releaseXuanmenSkill(ctx, 3, characterClass);
+            }
+            return; // Always block basic attacks while aiming S4
+        }
 
         if (slot >= 0) {
             releaseXuanmenSkill(ctx, slot, characterClass);

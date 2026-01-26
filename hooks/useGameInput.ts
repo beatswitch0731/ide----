@@ -76,6 +76,8 @@ export const useGameInput = (
       if (characterClass === 'MAGE' && releaseSkill) {
         if (e.key === '1') releaseSkill(0);
         if (e.key === '2') releaseSkill(1);
+        if (e.key === '3') releaseSkill(2); // [FIX] Add S3 release
+        if (e.key === '4' || e.key === 'q' || e.key === 'Q') releaseSkill(3); // [FIX] Add S4 release (key 4 and Q)
       }
     };
 

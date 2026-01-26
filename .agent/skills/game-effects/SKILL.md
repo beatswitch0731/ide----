@@ -28,7 +28,20 @@ Animation Sequence (Reading left-to-right, top-to-bottom, 30 frames):
 Must look like 60fps fluid simulation. Consistency is key.
 ```
 
-## 2. Asset Processing (The "Black Box")
+## 2. Smart Grid Alignment (The "Nano-Cut" Step)
+
+Before removing the background, we MUST normalize the raw generation using the **Smart Projection Analysis** (as seen in `scripts/smart_vfx_packer.py`).
+
+### Logic Flow
+
+1. **Projection Analysis**: Calculate row/column sums of pixel brightness.
+2. **Gap Detection**: Identify gaps in brightness to determine the *true* grid lines of the 5x6 layout, causing a "Smart Cut".
+3. **Content Extraction**: Crop each cell based on its content bounding box (BBox), discarding empty black space.
+4. **Re-Packing**: Paste the extracted sprites into a simplified, standardized grid (e.g., 256x256 or 512x512 per frame) to ensure perfect alignment.
+
+> **Why?** Raw AI generations often have drifting grids or unequal cell sizes. This step guarantees that Frame 1 and Frame 30 are perfectly centered, eliminating "jitter" in the final animation.
+
+## 3. Asset Processing (The "Black Box")
 
 Raw AI generations have black backgrounds. We use a **Luma-based Chroma Key** approach in code (or a preprocessing script) to convert Black to Transparent.
 
@@ -49,7 +62,7 @@ Every VFX should be accompanied by a config entry:
 }
 ```
 
-## 3. Implementation Logic (The 60fps Guarantee)
+## 4. Implementation Logic (The 60fps Guarantee)
 
 To achieve true fluidity without "stuttering", follow these rules:
 
@@ -60,7 +73,7 @@ To achieve true fluidity without "stuttering", follow these rules:
     * **Fade In**: `globalAlpha = progress / 0.2` for the first 20%.
     * **Squash & Stretch**: `scaleY = 1 + (p/0.2)*0.3` during impact to simulate force.
 
-## 4. Usage in Code
+## 5. Usage in Code
 
 When implementing a renderer (e.g., in `TitanSkillRenderer.ts` or `UniversalVfx.ts`):
 

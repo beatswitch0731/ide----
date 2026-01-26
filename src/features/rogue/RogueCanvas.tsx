@@ -702,6 +702,17 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
 
             animationFrameId = requestAnimationFrame(gameLoop);
 
+            // [CRITICAL] GOD MODE: Force HP to max BEFORE any game over checks
+            if (infiniteHpRef.current) {
+                const player = playerRef.current;
+                if (player.hp < player.maxHp) {
+                    player.hp = player.maxHp;
+                    statsRef.current.playerHp = player.hp;
+                }
+                // Prevent game over while god mode is on
+                statsRef.current.isGameOver = false;
+            }
+
             if (statsRef.current.isGameOver) return;
             if (isPaused || statsRef.current.isPaused) return;
 
