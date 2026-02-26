@@ -31,13 +31,15 @@ export const drawAtmosphericLight = (ctx: CanvasRenderingContext2D, width: numbe
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // 3. Central Bloom (Very subtle amber glow to warm up characters)
+    // 3. Central Bloom - 移除 (依据用户反馈消除中间曝光感)
+    /*
     ctx.globalCompositeOperation = 'screen';
     const bloomGrad = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 80);
     bloomGrad.addColorStop(0, 'rgba(253, 224, 71, 0.05)');
     bloomGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = bloomGrad;
     ctx.beginPath(); ctx.arc(centerX, centerY, 80, 0, Math.PI * 2); ctx.fill();
+    */
 
     ctx.restore();
 };

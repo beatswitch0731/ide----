@@ -3440,38 +3440,8 @@ function drawEnhancedToxicTitan(ctx: CanvasRenderingContext2D, t: Entity, time: 
 
 // === CINEMATIC POST-FX ===
 export const drawCinematicOverlay = (ctx: CanvasRenderingContext2D, width: number, height: number, bossStats: any) => {
-    // 1. Dynamic Vignette (Oppression)
-    // Darkens edges based on boss existing
-    const grad = ctx.createRadialGradient(width / 2, height / 2, height * 0.3, width / 2, height / 2, height * 0.8);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.6)'); // Strong black edges
-
-    ctx.fillStyle = grad;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillRect(0, 0, width, height);
-
-    // 2. Glitch Effect (Random Radiation Interference)
-    if (Math.random() > 0.98) {
-        const sliceH = Math.random() * 50;
-        const sliceY = Math.random() * height;
-
-        ctx.save();
-        // Shift RGB channels manually by drawing image copies? Too expensive.
-        // Simple shift:
-        const xShift = (Math.random() - 0.5) * 20;
-        ctx.globalCompositeOperation = 'exclusion'; // Invert colors slightly in strip
-        ctx.fillStyle = 'rgba(50, 255, 50, 0.2)';
-        ctx.fillRect(0, sliceY, width, sliceH);
-        ctx.restore();
-
-        // Text glitch
-        ctx.save();
-        ctx.fillStyle = '#fff';
-        ctx.font = '20px monospace';
-        ctx.globalAlpha = 0.5;
-        ctx.fillText("⚠ RADIATION CRITICAL ⚠", 50, sliceY);
-        ctx.restore();
-    }
+    // [Phase 34] 移除 Boss 战暗角和干扰效果
+    // 用户反馈该效果影响视觉体验，已根据要求禁用
 };
 
 

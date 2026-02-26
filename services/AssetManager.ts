@@ -140,10 +140,23 @@ class AssetManagerClass {
         this.onProgressCallback = onProgress || null;
         this.progress = 0;
 
+        // [OPTIMIZATION] Filter out already loaded assets to avoid redundant processing
+        const remainingManifest = ASSET_MANIFEST.filter(entry => !this.cache.has(entry.id));
         const total = ASSET_MANIFEST.length;
-        let loaded = 0;
+        let loaded = total - remainingManifest.length;
+
+        // If everything is already loaded, just fire the progress and return
+        if (remainingManifest.length === 0) {
+            this.progress = 100;
+            this.onProgressCallback?.(100);
+            return;
+        }
 
         const loadAsset = async (entry: AssetEntry): Promise<void> => {
+            // [OPTIMIZATION] Logging for significant assets
+            const isLargeAsset = entry.src.includes('picked.png') || entry.src.includes('picking.mp4') || entry.id.includes('ATLAS');
+            if (isLargeAsset) console.log(`[AssetManager] Processing heavy asset: ${entry.id}...`);
+
             try {
                 const img = await this.loadImage(entry.src);
 
@@ -164,8 +177,8 @@ class AssetManagerClass {
             this.onProgressCallback?.(this.progress);
         };
 
-        // Batch loading with concurrency control (5 parallel)
-        this.loadingPromise = this.batchLoad(ASSET_MANIFEST, loadAsset, 5);
+        // [OPTIMIZATION] Batch loading with increased concurrency control (12 parallel)
+        this.loadingPromise = this.batchLoad(remainingManifest, loadAsset, 12);
         await this.loadingPromise;
 
         console.log('[AssetManager] All assets loaded!');

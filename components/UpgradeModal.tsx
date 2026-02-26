@@ -19,20 +19,11 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({ options, onSelect, title, s
     setIsSelected(false);
   }, [options]);
 
-  // [Phase 34] Blob Preload URL Generation
+  // [Phase 34] 优化：不再使用 fetch + Blob，直接引用原始 URL
+  // 浏览器会通过 HTTP Range Request 自动处理分片加载，实现即开即播
   useEffect(() => {
-    let objectUrl: string | null = null;
-    fetch("/aaapick/picking.mp4")
-      .then(res => res.blob())
-      .then(blob => {
-        objectUrl = URL.createObjectURL(blob);
-        setVideoSrc(objectUrl);
-      })
-      .catch(() => { }); // Fallback to default path
-
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
+    // 保持 videoSrc 为默认路径即可，无需额外操作
+    setVideoSrc("/aaapick/picking.mp4");
   }, []);
 
   const handleSelect = (option: Upgrade) => {
