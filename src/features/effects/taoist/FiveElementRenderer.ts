@@ -142,7 +142,10 @@ export class FiveElementRenderer {
     }
 
     public loadAssets(atlasPath?: string) {
-        this.atlas = AssetManager.get('VFX_TAOIST_ATLAS') as HTMLImageElement;
+        if (!this.atlas) {
+            // [FIX] Runtime dynamically get atlas to handle async loading issues
+            this.atlas = AssetManager.get('VFX_TAOIST_ATLAS') as HTMLImageElement;
+        }
     }
 
     private drawTrigram(ctx: CanvasRenderingContext2D, trigram: number[], size: number, color: string) {
@@ -168,6 +171,9 @@ export class FiveElementRenderer {
 
     public renderSpectacle(ctx: CanvasRenderingContext2D, entity: any, time: number) {
         this.time = time;
+        // [FIX] Ensure atlas is fetched if missed during constructor due to async load
+        this.loadAssets();
+
         if (this.particles.length === 0) this.initformation();
 
         const lifeTime = (Date.now() - (entity.creationTime || entity.createdAt || Date.now()));
@@ -617,7 +623,25 @@ export class FiveElementRenderer {
             drawSprite(ctx, this.atlas, uvX * this.frameWidth + (this.frameWidth - 100) / 2, uvY * this.frameHeight + (this.frameHeight - 200) / 2, 100, 200, -destW / 2, -destH / 2, destW, destH);
             if (renderScaleX < 0) { ctx.fillStyle = 'rgba(10,5,20,0.5)'; ctx.fillRect(-destW / 2, -destH / 2, destW, destH); }
         } else {
-            ctx.fillStyle = renderScaleX > 0 ? mat.tint : '#C19A6B'; ctx.fillRect(-destW / 2, -destH / 2, destW, destH);
+            // [FIX增强 fallback] 如果因为不可控原因图集未加载成功，不再是画纯色块，而是手工绘制带符文的符纸
+            ctx.fillStyle = renderScaleX > 0 ? '#facc15' : '#ca8a04';
+            ctx.fillRect(-destW / 2, -destH / 2, destW, destH);
+
+            // 绘制描边
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = Math.max(1, 2 * scale);
+            ctx.strokeRect(-destW / 2, -destH / 2, destW, destH);
+
+            // 如果是在正面，绘制敕字
+            if (renderScaleX > 0) {
+                ctx.fillStyle = '#ef4444'; // 红色符文
+                ctx.globalAlpha = alpha * 0.8;
+                ctx.font = `bold ${Math.max(10, 24 * scale)}px serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('敕', 0, 0);
+            }
+            if (renderScaleX < 0) { ctx.fillStyle = 'rgba(10,5,20,0.5)'; ctx.fillRect(-destW / 2, -destH / 2, destW, destH); }
         }
         ctx.restore(); ctx.restore();
     }
