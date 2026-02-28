@@ -680,6 +680,7 @@ export interface Entity {
     bladeDance?: boolean;
     rollingInk?: boolean;
     flyingMode?: boolean; // [NEW] For flying mount logic
+    active?: boolean;    // [NEW] For Object Pooling (Particles/Props)
 }
 
 export interface SwordsmanState {

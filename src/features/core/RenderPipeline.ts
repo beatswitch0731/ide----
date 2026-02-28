@@ -193,6 +193,7 @@ export class RenderPipeline {
                         northSeed = mapSeeds[y - 1][x];
                     }
 
+                    // [PERF] Use TileCache for static tiles
                     drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, time, puddles, stats.weather, true, undefined, assets, false, northSeed);
                 }
             }
@@ -413,7 +414,7 @@ export class RenderPipeline {
 
         // Render Smoke Sprites (Texture)
         smokeParticles.forEach(p => {
-            if (assets.smoke1) {
+            if (assets.smoke1 && (assets as any).smoke1.complete) {
                 renderSmokeSprite(ctx, p, assets.smoke1);
             }
         });

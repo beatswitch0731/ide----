@@ -28,6 +28,7 @@ import { getBossForMap } from '@/data/bosses/bossData';
 import { useSandboxControls, GLOBAL_GOD_MODE } from '@/hooks/useSandboxControls';
 import { drawDetailedTree } from '@/src/features/environment/TreeRenderer';
 import { drawTileDetail } from '@/src/features/environment/TileRenderer';
+import { ParticlePool } from '@/src/features/effects/ParticlePool';
 // [REMOVED] import { updateSpiritSwordsActive } from '@/src/features/characters/swordsman/SwordsmanS2Logic'; // File deleted"
 
 interface RogueCanvasProps {
@@ -160,19 +161,25 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
     };
     const triggerShake = (intensity: number, duration: number) => { shakeRef.current = Math.max(shakeRef.current, intensity); };
 
+    // [PERF] Particle Pool Instance
+    const particlePoolRef = useRef<ParticlePool>(new ParticlePool(2000));
+
     const spawnDeathParticles = (pos: Vector2, color: string, radius: number, isBoss: boolean = false) => {
-        particlesRef.current.push({
-            id: Math.random().toString(), type: 'particle', particleType: 'SHOCKWAVE',
-            pos: { ...pos }, velocity: { x: 0, y: 0 }, radius: 1, color: color, hp: 0, maxHp: 0, duration: isBoss ? 40 : 20, maxDuration: isBoss ? 40 : 20
-        });
+        // Use Pool for Shockwave
+        particlePoolRef.current.get(pos, { x: 0, y: 0 }, 1, color, isBoss ? 40 : 20, 'SHOCKWAVE');
+
         const count = isBoss ? 30 : 10; const speed = isBoss ? 12 : 6;
         for (let i = 0; i < count; i++) {
             const angle = Math.random() * Math.PI * 2; const dist = Math.random() * speed;
-            particlesRef.current.push({
-                id: Math.random().toString(), type: 'particle', particleType: 'DEBRIS',
-                pos: { x: pos.x + (Math.random() - 0.5) * radius, y: pos.y + (Math.random() - 0.5) * radius, },
-                velocity: { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist }, radius: Math.random() * (radius * 0.4) + 2, color: color, hp: 0, maxHp: 0, duration: 30 + Math.random() * 20, rotation: Math.random() * Math.PI * 2, rotationSpeed: (Math.random() - 0.5) * 0.5
-            });
+            // Use Pool for Debris
+            particlePoolRef.current.get(
+                { x: pos.x + (Math.random() - 0.5) * radius, y: pos.y + (Math.random() - 0.5) * radius },
+                { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist },
+                Math.random() * (radius * 0.4) + 2,
+                color,
+                30 + Math.random() * 20,
+                'DEBRIS'
+            );
         }
 
         if (isBoss) {
@@ -183,7 +190,18 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
     };
 
     const spawnParticle = (pos: Vector2, color: string, count: number, speed: number, size: number = 3) => {
-        for (let i = 0; i < count; i++) { const angle = Math.random() * Math.PI * 2; const vel = Math.random() * speed; particlesRef.current.push({ id: Math.random().toString(), type: 'particle', pos: { ...pos }, velocity: { x: Math.cos(angle) * vel, y: Math.sin(angle) * vel }, radius: Math.random() * size + 1, color: color, hp: 0, maxHp: 0, duration: 20 + Math.random() * 20, maxDuration: 40 }); }
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const vel = Math.random() * speed;
+            particlePoolRef.current.get(
+                pos,
+                { x: Math.cos(angle) * vel, y: Math.sin(angle) * vel },
+                Math.random() * size + 1,
+                color,
+                20 + Math.random() * 20,
+                'DEBRIS'
+            );
+        }
     };
 
     const initWeatherParticles = () => {
@@ -200,6 +218,11 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
         ripplesRef.current = [];
         propsRef.current = data.props || [];
         initWeatherParticles();
+
+        // [PERF] Initialize or Reset Decoration Spatial Hash
+        const hash = new SpatialHash(200);
+        decorationsRef.current.forEach(d => hash.insert(d));
+        (globalThis as any).decorationHash = hash;
     };
 
     // --- ACTIONS ---
@@ -713,7 +736,13 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
             timeRef.current += timeScale; const currentPalette = MAP_PALETTES[statsRef.current.currentMapType][statsRef.current.weather];
             if (shakeRef.current > 0) shakeRef.current *= Math.pow(0.9, timeScale); const shakeX = (Math.random() - 0.5) * shakeRef.current; const shakeY = (Math.random() - 0.5) * shakeRef.current;
 
-            spatialHashRef.current.clear(); for (const enemy of enemiesRef.current) { spatialHashRef.current.insert(enemy); }
+            // [PERF] Spatial Hash Updates
+            // Reuse spatialHashRef for enemies
+            spatialHashRef.current.clear();
+            for (const enemy of enemiesRef.current) {
+                spatialHashRef.current.insert(enemy);
+            }
+            (globalThis as any).enemyHash = spatialHashRef.current;
 
             const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: mouseRef.current, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef?.current };
             CombatSystem.updateFunnels(combatCtx, now, characterClass);
@@ -1466,6 +1495,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                 ctx.fillStyle = currentPalette.BG; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
                 // --- START WORLD RENDER ---
+                ctx.imageSmoothingEnabled = false; // [PERF] Disable smoothing to prevent seams and keep pixel-perfect look
 
                 // 1. INK DOMAIN OVERLAY (Before World but over BG)
                 if (inkDomain) {
@@ -1764,7 +1794,20 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
 
                 if (weatherParticlesRef.current.length > 0) { ctx.fillStyle = statsRef.current.weather === WeatherType.NEON_NIGHT ? 'rgba(56, 189, 248, 0.6)' : 'rgba(255, 255, 255, 0.4)'; const windX = statsRef.current.weather === WeatherType.NEON_NIGHT ? 0.2 : -1.5; weatherParticlesRef.current.forEach(wp => { wp.y += wp.speed * timeScale * 0.1; wp.x += windX * timeScale; if (wp.y > INTERNAL_HEIGHT) { wp.y = -10; wp.x = Math.random() * INTERNAL_WIDTH; } if (wp.x < -10) wp.x = INTERNAL_WIDTH + 10; if (statsRef.current.weather === WeatherType.NEON_NIGHT) { const alpha = 0.5 + Math.sin(timeRef.current * 0.05 + wp.offset) * 0.5; ctx.globalAlpha = alpha; ctx.fillRect(wp.x, wp.y, 2, 2); } else { ctx.beginPath(); ctx.moveTo(wp.x, wp.y); ctx.lineTo(wp.x + windX * 5, wp.y + wp.len); ctx.stroke(); } ctx.globalAlpha = 1.0; }); }
                 if (player.dashCooldownTimer && player.dashCooldownTimer > 0) { const w = 40; const h = 4; const pct = 1 - (player.dashCooldownTimer / 45); ctx.fillStyle = '#1e293b'; ctx.fillRect(player.pos.x - w / 2, player.pos.y + 35, w, h); ctx.fillStyle = '#bae6fd'; ctx.fillRect(player.pos.x - w / 2, player.pos.y + 35, w * pct, h); }
-                ctx.font = '900 24px "Arial Black", sans-serif'; ctx.textAlign = 'center'; textsRef.current.forEach(t => { ctx.globalAlpha = Math.min(1.0, t.life / 20); ctx.fillStyle = 'black'; ctx.fillText(t.text, t.x + 2, t.y + 2); ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y); ctx.globalAlpha = 1.0; t.life -= timeScale; t.x += t.velocity.x * timeScale; t.y += t.velocity.y * timeScale; }); textsRef.current = textsRef.current.filter(t => t.life > 0);
+                ctx.font = '900 24px "Arial Black", sans-serif';
+                ctx.textAlign = 'center';
+                textsRef.current.forEach(t => {
+                    ctx.globalAlpha = Math.min(1.0, t.life / 20);
+                    ctx.fillStyle = 'black';
+                    ctx.fillText(t.text, t.x + 2, t.y + 2);
+                    ctx.fillStyle = t.color;
+                    ctx.fillText(t.text, t.x, t.y);
+                    ctx.globalAlpha = 1.0;
+                    t.life -= timeScale;
+                    t.x += t.velocity.x * timeScale;
+                    t.y += t.velocity.y * timeScale;
+                });
+                textsRef.current = textsRef.current.filter(t => t.life > 0);
 
                 ctx.restore();
 

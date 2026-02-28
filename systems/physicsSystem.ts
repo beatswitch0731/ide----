@@ -5,6 +5,7 @@ import { Entity, TileType, MapType, Vector2 } from '../types';
 import { canWalk } from '../src/features/story/StoryMapSystem';
 import { resolveDragonPlatformCollision } from './dragonCollision';
 import { FLYING_MODE_CONFIG, isFlyingModeEffective } from '../src/features/player/PlayerModes';
+import { SpatialHash } from './spatialHash';
 
 
 export const updatePlayerMovement = (
@@ -245,26 +246,43 @@ export const updatePlayerMovement = (
             }
         }
 
-        // Decoration/Prop collision (Trees, etc.) - 使用推开机制而不是简单停止
-        // 这可以防止玩家卡在树上
+        // Decoration/Prop collision (Trees, etc.) - 使用空间哈希优化查询
         // [FLYING MODE] Skip decoration collision on combat maps
         if (!collides && !player.onBoat && !isStoryMode && !(player.flyingMode && isFlyingModeEffective(currentMapType))) {
             const playerRad = player.radius * 0.8;
-            for (let i = 0; i < decorations.length; i++) {
-                const t = decorations[i];
-                const dx = nextX - t.pos.x;
-                const dy = nextY - t.pos.y;
-                const dist = Math.sqrt(dx * dx + dy * dy);
-                const minDist = playerRad + t.radius;
+            const minDistBase = playerRad;
 
-                if (dist < minDist && dist > 0.001) {
-                    // 推开机制：将玩家沿着碰撞法线方向推出障碍物
-                    const overlap = minDist - dist;
-                    const pushX = (dx / dist) * (overlap + 1);
-                    const pushY = (dy / dist) * (overlap + 1);
-                    nextX += pushX;
-                    nextY += pushY;
-                    // 不设置 collides = true，让玩家可以滑动
+            // [PERF] Use SpatialHash for constant time lookup
+            // Assumption: Level creates a SpatialHash for decorations once or per frame
+            const spatialHash = (globalThis as any).decorationHash as SpatialHash;
+
+            if (spatialHash) {
+                const candidates = spatialHash.query({ x: nextX, y: nextY }, 60); // 60px radius sufficient for trees
+                for (const t of candidates) {
+                    const dx = nextX - t.pos.x;
+                    const dy = nextY - t.pos.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const minDist = minDistBase + t.radius;
+
+                    if (dist < minDist && dist > 0.001) {
+                        const overlap = minDist - dist;
+                        nextX += (dx / dist) * (overlap + 1);
+                        nextY += (dy / dist) * (overlap + 1);
+                    }
+                }
+            } else {
+                // Fallback to linear for safety if hash not ready
+                for (let i = 0; i < decorations.length; i++) {
+                    const t = decorations[i];
+                    const dx = nextX - t.pos.x;
+                    const dy = nextY - t.pos.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const minDist = minDistBase + t.radius;
+                    if (dist < minDist && dist > 0.001) {
+                        const overlap = minDist - dist;
+                        nextX += (dx / dist) * (overlap + 1);
+                        nextY += (dy / dist) * (overlap + 1);
+                    }
                 }
             }
         }

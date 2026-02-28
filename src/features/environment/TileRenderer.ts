@@ -6,6 +6,7 @@
 
 import { TILE_SIZE } from '@/constants';
 import { TileType, WeatherType, Decoration, DecorationType, MapType } from '@/types';
+import { TileCache } from './TileCache';
 import { drawMountain as _drawMountain, drawCliff as _drawCliff } from './MountainRenderer';
 import { drawBossAltar as _drawBossAltar, renderReceptionAltar as _renderReceptionAltar, renderAscensionAltar as _renderAscensionAltar } from '../props/AltarRenderer';
 import { drawStoneFloor } from '../props/BuildingRenderer';
@@ -177,7 +178,7 @@ export const drawTileDetail = (
                 ctx.globalCompositeOperation = 'screen';
                 const moonColor = weather === WeatherType.BLOOD_MOON ? 'rgba(239, 68, 68, 0.04)' : 'rgba(100, 116, 139, 0.04)';
                 ctx.fillStyle = moonColor;
-                ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                ctx.fillRect(px, py, TILE_SIZE + 1, TILE_SIZE + 1);
                 ctx.globalCompositeOperation = 'source-over';
             }
         } else if (tile === TileType.SWAMP && renderBase) {
@@ -219,22 +220,41 @@ export const drawTileDetail = (
             }
 
         } else if (tile === TileType.MOUNTAIN && renderBase) {
-            // Base ground for mountain (Grass underneath)
-            ctx.fillStyle = palette.GRASS_DARK || '#14532d';
-            ctx.fillRect(px, py, TILE_SIZE + 1, TILE_SIZE + 1); // Fill gaps
-            _drawMountain(ctx, px, py, seed, palette, neighbors);
+            // [PERF] Cache Mountain Base
+            const mountainKey = neighbors ? `n${neighbors.n}s${neighbors.s}e${neighbors.e}w${neighbors.w}` : 'no_neighbors';
+            const cached = TileCache.getTile(tile, seed, palette, mountainKey, (c) => {
+                c.fillStyle = palette.GRASS_DARK || '#14532d';
+                c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+                _drawMountain(c, 0, 0, seed, palette, neighbors);
+            });
+            ctx.drawImage(cached, px, py, TILE_SIZE + 1, TILE_SIZE + 1);
         } else if (tile === TileType.GRASS || tile === TileType.SNOW || tile === TileType.SAND) {
             let baseColor = (tile === TileType.GRASS) ? (palette.GRASS_BASE || '#166534') : (tile === TileType.SNOW ? (palette.SNOW_BASE || '#f1f5f9') : (palette.SAND_BASE || '#d6d3d1'));
 
-            // Simple rectangular fill (no circle blending to avoid fish-scale artifacts)
             if (renderBase) {
-                ctx.fillStyle = baseColor;
-                ctx.fillRect(px, py, TILE_SIZE + 1, TILE_SIZE + 1);
+                // [PERF] Cache Standard Ground - Include cliff state in key
+                const cliffKey = northMountainSeed !== undefined ? `cliff_${northMountainSeed}` : 'no_cliff';
+                const cached = TileCache.getTile(tile, seed, palette, cliffKey, (c) => {
+                    c.fillStyle = baseColor;
+                    c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
 
-                // Draw Cliff from North Mountain if present (Overdraws ground)
-                if (northMountainSeed !== undefined) {
-                    _drawCliff(ctx, px, py, northMountainSeed);
-                }
+                    // Draw Cliff from North Mountain if present
+                    if (northMountainSeed !== undefined) {
+                        _drawCliff(c, 0, 0, northMountainSeed);
+                    }
+
+                    // Pixel Noise
+                    if (tile === TileType.GRASS) {
+                        c.fillStyle = 'rgba(0,0,0,0.05)';
+                        const density = Math.floor((seed * 100) % 3);
+                        for (let i = 0; i < density; i++) {
+                            const lx = ((seed * 13 + i * 7) % 1) * 28 + 10;
+                            const ly = ((seed * 23 + i * 5) % 1) * 28 + 10;
+                            c.fillRect(lx, ly, 2, 2);
+                        }
+                    }
+                });
+                ctx.drawImage(cached, px, py, TILE_SIZE + 1, TILE_SIZE + 1);
             }
 
             // Texture/Details
@@ -247,9 +267,6 @@ export const drawTileDetail = (
                     const ly = ((seed * 23 + i * 5) % 1) * 20 - 10;
                     ctx.fillRect(cx + lx, cy + ly, 2, 2);
                 }
-
-                // Wind Waves removed based on feedback
-
             }
 
             if (puddles && renderBase) {
@@ -425,48 +442,42 @@ export const drawTileDetail = (
             }
             if (weather === WeatherType.RAIN && renderBase) { for (const p of puddles) { if (p.x >= px && p.x < px + TILE_SIZE && p.y >= py && p.y < py + TILE_SIZE) { ctx.fillStyle = palette.WATER; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.w / 2, p.h / 2, 0, 0, Math.PI * 2); ctx.fill(); } } }
         } else if (tile === TileType.ICE && renderBase) {
-            ctx.fillStyle = '#bae6fd';
-            ctx.fillRect(px, py, TILE_SIZE + 1, TILE_SIZE + 1);
-            if (seed > 0.4) {
-                ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1;
-                ctx.beginPath(); ctx.moveTo(px + 5, py + 5); ctx.lineTo(px + 15, py + 15); ctx.stroke();
-            }
+            // [PERF] Cache Static Ice
+            const cached = TileCache.getTile(tile, seed, palette, 'ice', (c) => {
+                c.fillStyle = '#bae6fd';
+                c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+                if (seed > 0.4) {
+                    c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 1;
+                    c.beginPath(); c.moveTo(5, 5); c.lineTo(15, 15); c.stroke();
+                }
+            });
+            ctx.drawImage(cached, px, py, TILE_SIZE + 1, TILE_SIZE + 1);
         }
         else if (tile === TileType.DIRT_PATH && renderBase) {
-            ctx.fillStyle = '#57534e';
-            ctx.fillRect(px, py, TILE_SIZE + 1, TILE_SIZE + 1);
-            if (Math.random() > 0.8) { ctx.fillStyle = '#78716c'; ctx.fillRect(px + Math.random() * 40, py + Math.random() * 40, 4, 4); }
+            // [PERF] Cache Path
+            const cached = TileCache.getTile(tile, seed, palette, 'path', (c) => {
+                c.fillStyle = '#57534e';
+                c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+                if (Math.random() > 0.8) { c.fillStyle = '#78716c'; c.fillRect(Math.random() * 40, Math.random() * 40, 4, 4); }
+            });
+            ctx.drawImage(cached, px, py, TILE_SIZE + 1, TILE_SIZE + 1);
         }
         else if (tile === TileType.STONE_FLOOR && renderBase) {
             drawStoneFloor(ctx, x, y, seed);
         }
         else if (tile === TileType.WOOD_FLOOR && renderBase) {
-            ctx.fillStyle = '#451a03';
-            ctx.fillRect(px, py, TILE_SIZE + 1, TILE_SIZE + 1);
-            ctx.fillStyle = '#78350f';
-            ctx.fillRect(px + 4, py, 10, TILE_SIZE);
-            ctx.fillRect(px + 18, py, 10, TILE_SIZE);
-            ctx.fillRect(px + 32, py, 10, TILE_SIZE);
-            ctx.fillStyle = '#171717';
-            ctx.fillRect(px + 8, py + 4, 2, 2); ctx.fillRect(px + 8, py + 40, 2, 2);
-        }
-    } else if (false) {
-        if (tile === TileType.GRASS || tile === TileType.SNOW || tile === TileType.SAND) {
-            if (decoration && decoration.type) {
-                const dx = px + decoration.x; const dy = py + decoration.y;
-                if (decoration.type === DecorationType.BOSS_ALTAR) {
-                    _drawBossAltar(ctx, dx, dy, time, !!decoration.active, false);
-                }
-                else if (decoration.type === DecorationType.DOCK) {
-                    drawDock(ctx, dx, dy);
-                }
-                else if (decoration.type === DecorationType.GRASS_TUFT) {
-                    ctx.fillStyle = palette.GRASS_SHADOW; ctx.fillRect(dx, dy, 4, 3); ctx.fillStyle = palette.GRASS_LIGHT; ctx.fillRect(dx + 1, dy - 2, 2, 4);
-                }
-                else if (decoration.type === DecorationType.FLOWER_RED || decoration.type === DecorationType.FLOWER_YELLOW) { ctx.fillStyle = palette.GRASS_LIGHT; ctx.fillRect(dx, dy, 2, 4); ctx.fillStyle = decoration.type === DecorationType.FLOWER_RED ? '#ef4444' : '#facc15'; ctx.beginPath(); ctx.arc(dx + 1, dy, 2.5 * decoration.scale, 0, Math.PI * 2); ctx.fill(); }
-                else if (decoration.type === DecorationType.PEBBLE) { ctx.fillStyle = palette.PEBBLE || '#78716c'; ctx.beginPath(); ctx.arc(dx, dy, 3 * decoration.scale, 0, Math.PI * 2); ctx.fill(); }
-                else if (decoration.type === DecorationType.ROCK) { ctx.fillStyle = palette.PEBBLE || '#78716c'; ctx.beginPath(); ctx.arc(dx, dy, 6 * decoration.scale, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = palette.DIRT_LIGHT; ctx.beginPath(); ctx.arc(dx - 2, dy - 2, 3 * decoration.scale, 0, Math.PI * 2); ctx.fill(); }
-            }
+            // [PERF] Cache Wood Floor
+            const cached = TileCache.getTile(tile, seed, palette, 'wood', (c) => {
+                c.fillStyle = '#451a03';
+                c.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+                c.fillStyle = '#78350f';
+                c.fillRect(4, 0, 10, TILE_SIZE);
+                c.fillRect(18, 0, 10, TILE_SIZE);
+                c.fillRect(32, 0, 10, TILE_SIZE);
+                c.fillStyle = '#171717';
+                c.fillRect(8, 4, 2, 2); c.fillRect(8, 40, 2, 2);
+            });
+            ctx.drawImage(cached, px, py, TILE_SIZE + 1, TILE_SIZE + 1);
         }
     }
     ctx.restore();

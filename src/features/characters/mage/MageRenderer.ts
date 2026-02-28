@@ -52,7 +52,7 @@ const drawMagicCircle = (ctx: CanvasRenderingContext2D, circleImg: HTMLImageElem
     ctx.scale(1, 0.6);
     ctx.globalCompositeOperation = 'lighter';
 
-    const size = 140;
+    const size = 114.8; // [V5] 140 * 0.82
     ctx.drawImage(circleImg, col * fw, row * fh, fw, fh, -size / 2, -size / 2, size, size);
 
     ctx.restore();
@@ -141,7 +141,7 @@ export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity,
         // Map skillId to specific CAST sprite
         if (skillState?.skillId === 'x4') {
             sprite = CHAR_ASSETS.CAST_4;
-            customScale = 0.32;
+            customScale = 0.2624; // [V5] 0.32 * 0.82
         } else if (skillState?.skillId === 'x3') {
             sprite = CHAR_ASSETS.CAST_3;
         } else if (skillState?.skillId === 'x2') {
@@ -159,7 +159,7 @@ export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity,
             // Shake for Ult
             ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
         } else {
-            customScale = 0.308;
+            customScale = 0.25256; // [V5] 0.308 * 0.82
             // Subtle shake for others
             ctx.translate((Math.random() - 0.5) * 1, (Math.random() - 0.5) * 1);
         }
