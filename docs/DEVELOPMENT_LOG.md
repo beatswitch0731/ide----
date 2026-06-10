@@ -16,6 +16,8 @@
 | 2026-06-11 | 详细模块化执行方案设计 | Antigravity AI | 在实施计划中完成了 5 大目标的点对点详细解决执行方案。设计了 `GameCommand`、`SandboxConfig` 及 `SoundEventBus` 的具体代码层级方案。 | **无** | 🟢 已完成 |
 | 2026-06-11 | 步骤一：核心数据层隔离 | Antigravity AI | ✅ 已完成核心数据层全部6个文件的创建。详见下方文件清单。 | **TypeScript编译通过，无core模块错误** | 🟢 已完成 |
 | 2026-06-11 | 步骤二：物理系统解耦 | Antigravity AI | ✅ 创建纯逻辑 `physics.ts` + 兼容适配器 `physicsAdapter.ts`。完成4项解耦: keysRef→PhysicsInput, audioManager→EventQueue, globalThis→参数传入, ripples→emitParticle | **修正了2处相对路径错误 (spatialHash/dragonCollision) 后编译通过** | 🟢 已完成 |
+| 2026-06-11 | 步骤三：战斗系统事件桥接 | Antigravity AI | ✅ 创建 `CombatEventBridge.ts` (Proxy注入模式, 零修改原1300行combatSystem) + `TickScheduler.ts` (替代setTimeout/setInterval)。AudioProxy拦截30+处音效调用→EventQueue。 | **无 (Proxy模式无需修改原文件)** | 🟢 已完成 |
+| 2026-06-11 | 步骤四：GameWorld集成 | Antigravity AI | ✅ TickScheduler集成到GameWorld.tick()阶段5，受时间缩放影响。destroy()自动清理。 | **编译通过** | 🟢 已完成 |
 
 ---
 
