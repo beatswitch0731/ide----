@@ -1,4 +1,16 @@
 
+/**
+ * ⚠️ V2.0 过渡期 - 事件桥接模式
+ * 
+ * 此文件保持不变，通过 src/core/CombatEventBridge.ts 提供的
+ * AudioProxy / FloatingTextProxy / ShakeProxy 注入 CombatContext，
+ * 使得所有 audioManager.playXxx() 调用自动转换为 EventQueue 事件。
+ * 
+ * setTimeout/setInterval 将在后续步骤中逐步替换为 TickScheduler。
+ * 
+ * @see src/core/CombatEventBridge.ts
+ * @see src/core/TickScheduler.ts
+ */
 import React from 'react';
 import { CLASS_STATS, INTERNAL_WIDTH, INTERNAL_HEIGHT, MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '../constants';
 import { Entity, CharacterClass, GameState, Vector2, ElementalType, PropType } from '../types';

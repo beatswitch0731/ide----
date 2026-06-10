@@ -24,5 +24,17 @@ export type { PhysicsInput, PhysicsContext } from './physics';
 // 物理系统兼容适配器 (过渡期使用)
 export { updatePlayerMovementAdapted } from './physicsAdapter';
 
+// 战斗系统事件桥接 (Proxy注入模式)
+export {
+  createAudioProxy,
+  createFloatingTextProxy,
+  createShakeProxy,
+  bridgeCombatContext,
+  consumeEvents
+} from './CombatEventBridge';
+
+// Tick 调度器 (替代 setTimeout/setInterval)
+export { TickScheduler } from './TickScheduler';
+
 // 游戏世界 (GameWorld)
 export { GameWorld } from './GameWorld';
