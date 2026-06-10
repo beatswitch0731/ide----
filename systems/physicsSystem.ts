@@ -1,4 +1,16 @@
 
+/**
+ * ⚠️ LEGACY COMPATIBILITY LAYER - V2.0 过渡期保留
+ * 
+ * 此文件的纯逻辑版本已迁移至 src/core/physics.ts
+ * 兼容适配器在 src/core/physicsAdapter.ts
+ * 
+ * 当前文件保留用于 GameCanvas.tsx / RogueCanvas.tsx / StoryCanvas.tsx / StoryMode.tsx 
+ * 的4个调用点正常运行。
+ * 
+ * 步骤五完成后将切换到适配器调用，届时此文件将被移除。
+ * @deprecated 使用 src/core/physics.ts 的 updatePlayerMovementPure 代替
+ */
 import React from 'react';
 import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from '../constants';
 import { Entity, TileType, MapType, Vector2 } from '../types';

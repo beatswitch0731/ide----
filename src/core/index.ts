@@ -17,5 +17,12 @@ export { EventQueue } from './EventQueue';
 // 命令系统 (EngineCommand, InputSnapshot, CommandQueue)
 export * from './commands';
 
+// 纯逻辑物理系统 (updatePlayerMovementPure, PhysicsInput, PhysicsContext)
+export { updatePlayerMovementPure } from './physics';
+export type { PhysicsInput, PhysicsContext } from './physics';
+
+// 物理系统兼容适配器 (过渡期使用)
+export { updatePlayerMovementAdapted } from './physicsAdapter';
+
 // 游戏世界 (GameWorld)
 export { GameWorld } from './GameWorld';
