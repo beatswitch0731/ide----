@@ -1,5 +1,5 @@
 /**
- * GameWorld - 游戏世界引擎核心 (V2.0 骨架)
+ * GameWorld - 游戏世界引擎核心 (V2.0)
  * 
  * 这是整个 2.0 架构的心脏。它:
  * 1. 持有所有游戏实体 (entities) 的纯数据状态
@@ -7,11 +7,12 @@
  * 3. 产生事件 (EventQueue) 通知渲染层
  * 4. 消费命令 (CommandQueue) 接收 UI 指令
  * 5. 对外暴露只读快照 (GameStateSnapshot)
+ * 6. 通过 TickScheduler 管理基于帧的延迟任务 (替代 setTimeout/setInterval)
  * 
- * ⚠️ 当前阶段 (Phase 1) 这是骨架实现:
- *    - tick() 只有基本框架
- *    - 后续阶段会逐步将 physicsSystem / combatSystem 迁入
- *    - 现有的 GameCanvas.tsx 继续运行,两者暂时共存
+ * 当前状态 (Phase 3+):
+ *   - 核心骨架 + 命令系统 + 快照系统已完成
+ *   - 物理/战斗系统通过 Adapter/Bridge 模式桥接中
+ *   - TickScheduler 已集成
  * 
  * 数据流:
  *   InputSnapshot → GameWorld.tick() → EventQueue → 渲染循环 (消费)
@@ -22,6 +23,7 @@ import { Vector2, WeatherType, MapType, CharacterClass, GameMode } from '../../t
 import { EventQueue } from './EventQueue';
 import { CommandQueue, EngineCommand, InputSnapshot } from './commands';
 import { GameStateSnapshot, PureEntity } from './types';
+import { TickScheduler } from './TickScheduler';
 
 // =====================================================================
 // 游戏世界配置
@@ -68,6 +70,7 @@ export class GameWorld {
   // --- 通信管道 ---
   readonly events: EventQueue;
   readonly commands: CommandQueue;
+  readonly scheduler: TickScheduler;
 
   // --- 实体存储 ---
   private _entities: PureEntity[] = [];
@@ -122,6 +125,7 @@ export class GameWorld {
     this._gameMode = this._config.gameMode;
     this.events = new EventQueue();
     this.commands = new CommandQueue();
+    this.scheduler = new TickScheduler();
   }
 
   // =====================================================================
@@ -177,10 +181,13 @@ export class GameWorld {
     // --- 阶段 4: AI 系统 (TODO: 敌人行为/Boss AI) ---
     // this._updateAI(scaledDt);
 
-    // --- 阶段 5: 清理死亡实体 ---
+    // --- 阶段 5: 推进 TickScheduler ---
+    this.scheduler.tick(this._timeScale);
+
+    // --- 阶段 6: 清理死亡实体 ---
     this._cleanupDeadEntities();
 
-    // --- 阶段 6: 更新计时器 ---
+    // --- 阶段 7: 更新计时器 ---
     this._timeElapsed += scaledDt;
   }
 
@@ -189,6 +196,7 @@ export class GameWorld {
     this._entities = [];
     this._player = null;
     this._isPlaying = false;
+    this.scheduler.clear();
     console.log('[GameWorld] 已销毁');
   }
 
