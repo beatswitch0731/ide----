@@ -108,9 +108,46 @@ export interface ScreenFlashEvent {
 }
 
 /** 统一游戏事件联合类型 */
+/** 统一游戏事件联合类型 */
+export interface SpawnEnemyEvent {
+  type: 'SPAWN_ENEMY';
+  enemyType: string;
+  isElite: boolean;
+  affix?: string;
+  count: number;
+}
+
+export interface TriggerBossEvent {
+  type: 'TRIGGER_BOSS';
+  bossType: string;
+}
+
+export interface UnlockSkillEvent {
+  type: 'UNLOCK_SKILL';
+  skillId: string;
+  level?: number;
+}
+
+export interface GiveItemEvent {
+  type: 'GIVE_ITEM';
+  itemType: string;
+  count: number;
+}
+
+export interface KillAllEnemiesEvent {
+  type: 'KILL_ALL_ENEMIES';
+}
+
 export type GameEvent =
   | SoundEvent
   | ParticleEvent
   | FloatingTextEvent
   | ScreenShakeEvent
-  | ScreenFlashEvent;
+  | ScreenFlashEvent
+  | SpawnEnemyEvent
+  | TriggerBossEvent
+  | UnlockSkillEvent
+  | GiveItemEvent
+  | KillAllEnemiesEvent;
+
+

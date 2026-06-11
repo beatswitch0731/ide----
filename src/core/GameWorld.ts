@@ -24,6 +24,8 @@ import { EventQueue } from './EventQueue';
 import { CommandQueue, EngineCommand, InputSnapshot } from './commands';
 import { GameStateSnapshot, PureEntity } from './types';
 import { TickScheduler } from './TickScheduler';
+import { PhysicsContext, updatePlayerMovementPure } from './physics';
+
 
 // =====================================================================
 // 游戏世界配置
@@ -145,13 +147,22 @@ export class GameWorld {
     });
   }
 
+  /** 设置玩家实体对象 (桥接 React 数据与逻辑核) */
+  setPlayer(player: PureEntity): void {
+    this._player = player;
+    if (!this._entities.includes(player)) {
+      this._entities.push(player);
+    }
+  }
+
+
   /**
    * 核心 Tick - 每帧调用一次
    * 
    * @param dt - deltaTime (秒)
    * @param input - 当前帧的输入快照
    */
-  tick(dt: number, input: InputSnapshot): void {
+  tick(dt: number, input: InputSnapshot, physicsCtx?: PhysicsContext | null): void {
     if (!this._isPlaying || this._isGameOver) return;
 
     // --- 帧率统计 ---
@@ -172,11 +183,14 @@ export class GameWorld {
     // --- 应用时间缩放 ---
     const scaledDt = dt * this._timeScale;
 
-    // --- 阶段 2: 物理系统 (TODO: 从 physicsSystem.ts 迁入) ---
-    // this._updatePhysics(scaledDt, input);
+    // --- 阶段 2: 物理系统 (V2.0) ---
+    if (physicsCtx) {
+      this._updatePhysics(scaledDt, input, physicsCtx);
+    }
 
     // --- 阶段 3: 战斗系统 (TODO: 从 combatSystem.ts 迁入) ---
     // this._updateCombat(scaledDt);
+
 
     // --- 阶段 4: AI 系统 (TODO: 敌人行为/Boss AI) ---
     // this._updateAI(scaledDt);
@@ -331,15 +345,74 @@ export class GameWorld {
         this._resetState(cmd.keepMap);
         break;
 
-      // TODO: SPAWN_ENEMY, TRIGGER_BOSS, UNLOCK_SKILL, GIVE_ITEM
+      case 'SPAWN_ENEMY':
+        this.events.enqueue({
+          type: 'SPAWN_ENEMY',
+          enemyType: cmd.enemyType,
+          isElite: false,
+          count: cmd.count,
+        });
+        console.log(`[GameWorld] 发送生成敌人事件: ${cmd.enemyType} x${cmd.count}`);
+        break;
+
+      case 'TRIGGER_BOSS':
+        this.events.enqueue({
+          type: 'TRIGGER_BOSS',
+          bossType: cmd.bossType,
+        });
+        console.log(`[GameWorld] 发送触发 Boss 事件: ${cmd.bossType}`);
+        break;
+
+      case 'UNLOCK_SKILL':
+        this.events.enqueue({
+          type: 'UNLOCK_SKILL',
+          skillId: cmd.skillId,
+          level: cmd.level,
+        });
+        console.log(`[GameWorld] 发送解锁技能事件: ${cmd.skillId}`);
+        break;
+
+      case 'GIVE_ITEM':
+        this.events.enqueue({
+          type: 'GIVE_ITEM',
+          itemType: cmd.itemType,
+          count: cmd.count,
+        });
+        console.log(`[GameWorld] 发送给予物品事件: ${cmd.itemType} x${cmd.count}`);
+        break;
+
       default:
         console.warn(`[GameWorld] 未处理的命令类型:`, (cmd as any).type);
+    }
+  }
+
+  private _updatePhysics(dt: number, input: InputSnapshot, ctx: PhysicsContext): void {
+    if (this._player) {
+      // 物理上下文的时间缩放使用当前世界的时间缩放进行结合
+      const currentCtx: PhysicsContext = {
+        ...ctx,
+        timeScale: this._timeScale * (ctx.timeScale || 1),
+      };
+
+      // 临时映射：将 InputSnapshot 转换成 PhysicsInput
+      updatePlayerMovementPure(
+        this._player,
+        {
+          keysDown: input.keysDown,
+          mouseScreenPos: input.mouseWorldPos, // 已在外部经过 Camera 反变换的世界鼠标坐标
+          cameraPos: ctx.cameraPos || { x: 0, y: 0 },
+          zoom: ctx.zoom || 1,
+        },
+        currentCtx,
+        this.events
+      );
     }
   }
 
   // =====================================================================
   // 内部辅助
   // =====================================================================
+
 
   private _createPlayer(characterClass: CharacterClass): PureEntity {
     return {

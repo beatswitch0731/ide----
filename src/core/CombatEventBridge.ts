@@ -118,12 +118,20 @@ export function consumeEvents(
   newAudioManager: any,
   addFloatingText: (text: string, x: number, y: number, color: string, scale?: number) => void,
   triggerShake: (intensity: number, duration: number) => void,
-  ripples?: any[]
+  ripples?: any[],
+  customHandlers?: {
+    onSpawnEnemy?: (type: string, isElite: boolean, count: number) => void;
+    onTriggerBoss?: (bossType: string) => void;
+    onUnlockSkill?: (skillId: string, level?: number) => void;
+    onGiveItem?: (itemType: string, count: number) => void;
+    onKillAll?: () => void;
+  }
 ): void {
   const events = eventQueue.drain();
   
   for (const event of events) {
     switch (event.type) {
+
       case 'PLAY_SOUND': {
         const { soundName, args = [] } = event;
         
@@ -172,6 +180,37 @@ export function consumeEvents(
         }
         // TODO: 其他粒子类型
         break;
+
+      case 'SPAWN_ENEMY':
+        if (customHandlers?.onSpawnEnemy) {
+          customHandlers.onSpawnEnemy(event.enemyType, event.isElite, event.count);
+        }
+        break;
+
+      case 'TRIGGER_BOSS':
+        if (customHandlers?.onTriggerBoss) {
+          customHandlers.onTriggerBoss(event.bossType);
+        }
+        break;
+
+      case 'UNLOCK_SKILL':
+        if (customHandlers?.onUnlockSkill) {
+          customHandlers.onUnlockSkill(event.skillId, event.level);
+        }
+        break;
+
+      case 'GIVE_ITEM':
+        if (customHandlers?.onGiveItem) {
+          customHandlers.onGiveItem(event.itemType, event.count);
+        }
+        break;
+
+      case 'KILL_ALL_ENEMIES':
+        if (customHandlers?.onKillAll) {
+          customHandlers.onKillAll();
+        }
+        break;
     }
   }
+
 }

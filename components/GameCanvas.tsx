@@ -29,7 +29,8 @@ import * as PhysicsSystem from '@/systems/physicsSystem';
 import * as EnemySystem from '@/systems/enemySystem';
 
 // [V2.0] Core Engine Modules
-import { EventQueue, bridgeCombatContext, consumeEvents } from '@/src/core';
+import { EventQueue, bridgeCombatContext, consumeEvents, GameWorld, InputSnapshot, PhysicsContext } from '@/src/core';
+
 import { EnemyRegistry } from '@/src/features/enemies/EnemyRegistry'; // [NEW] Used for SandBox Spawner
 import * as LootSystem from '@/systems/lootSystem';
 import * as BossSystem from '@/src/features/bosses/core/BossSystem';
@@ -144,6 +145,14 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
     // Sync flyingMode to playerRef for physics system
     useEffect(() => { playerRef.current.flyingMode = flyingMode; }, [flyingMode]);
+
+    // Sync player reference to V2.0 GameWorld core
+    useEffect(() => {
+        if (playerRef.current) {
+            gameWorldRef.current.setPlayer(playerRef.current as any);
+        }
+    }, []);
+
 
     // [NEW] 性能优化：强制 10Hz 更新 React 状态
     const lastReactUpdateTimeRef = useRef<number>(0);
@@ -413,8 +422,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const spatialHashRef = useRef<SpatialHash>(new SpatialHash(200));
     const bossManagerStateRef = useRef<BossManagerState>(createBossManagerState());
 
-    // [V2.0] 核心引擎事件队列 (音效/视觉/粒子事件的统一管道)
-    const coreEventQueueRef = useRef<EventQueue>(new EventQueue());
+    // [V2.0] 核心无头游戏世界与引擎事件队列
+    const gameWorldRef = useRef<GameWorld>(new GameWorld());
+    const coreEventQueueRef = useRef<EventQueue>(gameWorldRef.current.events);
+
 
     // Loop State
     const cameraRef = useRef<Vector2>({ x: 0, y: 0 });
@@ -1823,7 +1834,33 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
             if (player.chargeTimer && player.chargeTimer > 0) { player.chargeTimer -= timeScale; if (player.chargeTimer <= 0) { const damageMult = 1 + (statsRef.current.level * 0.1); const angle = Math.atan2(mouseRef.current.y + cameraRef.current.y - player.pos.y, mouseRef.current.x + cameraRef.current.x - player.pos.x); projectilesRef.current.push({ id: nextId(), type: 'projectile', projectileType: 'DRAGON', owner: 'player', pos: { ...player.pos }, velocity: { x: Math.cos(angle) * 3, y: Math.sin(angle) * 3 }, radius: 200, color: '#10b981', hp: 999, maxHp: 999, damage: 300 * damageMult * 2.0, duration: 600 }); triggerShake(60, 60); } }
 
-            PhysicsSystem.updatePlayerMovement(player, keysRef, mouseRef, cameraRef, mapRef.current, statsRef.current.currentMapType, decorationsRef.current, null, puddlesRef.current, ripplesRef.current, timeRef.current, playerTimeScale, projectilesRef.current, audioManager, CLASS_STATS[characterClass]);
+            // [V2.0] 构建输入快照和物理上下文，交给 GameWorld 物理 Tick 执行
+            const inputSnapshot: InputSnapshot = {
+                keysDown: keysRef.current,
+                mouseWorldPos: {
+                    x: (mouseRef.current.x / (zoomRef?.current || 1.0)) + cameraRef.current.x,
+                    y: (mouseRef.current.y / (zoomRef?.current || 1.0)) + cameraRef.current.y
+                },
+                mouseDown: false, // 临时非攻击检测输入
+                mouseRightDown: false
+            };
+            const physicsCtx: PhysicsContext = {
+                map: mapRef.current,
+                currentMapType: statsRef.current.currentMapType,
+                decorations: decorationsRef.current,
+                puddles: puddlesRef.current,
+                time: timeRef.current,
+                timeScale: playerTimeScale,
+                projectiles: projectilesRef.current,
+                stats: { speed: CLASS_STATS[characterClass].speed },
+                isStoryMode: false,
+                spatialHash: spatialHashRef.current,
+                cameraPos: cameraRef.current,
+                zoom: zoomRef?.current || 1.0
+            };
+            // 独立逻辑 Tick。以帧为单位的时差转为秒数(60fps)传入
+            gameWorldRef.current.tick(playerTimeScale / 60, inputSnapshot, physicsCtx);
+
 
             if (player.attackAnim && player.attackAnim > 0) player.attackAnim -= timeScale;
 
@@ -4354,8 +4391,71 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             };
             RenderPipeline.renderFrame(ctx, renderState);
 
-            // [V2.0] 消费本帧产生的所有引擎事件 (音效/浮动文字/屏幕震动)
-            consumeEvents(coreEventQueueRef.current, audioManager, NewAudioManager, addFloatingText, triggerShake, ripplesRef.current);
+            // [V2.0] 消费本帧产生的所有引擎事件 (音效/浮动文字/屏幕震动/控制台事件)
+            consumeEvents(
+                coreEventQueueRef.current,
+                audioManager,
+                NewAudioManager,
+                addFloatingText,
+                triggerShake,
+                ripplesRef.current,
+                {
+                    onSpawnEnemy: (type, isElite, count) => {
+                        const spawnPos = {
+                            x: cameraRef.current.x + INTERNAL_WIDTH / 2 + (Math.random() - 0.5) * 100,
+                            y: cameraRef.current.y + INTERNAL_HEIGHT / 2 - 100 + (Math.random() - 0.5) * 100
+                        };
+                        for (let i = 0; i < count; i++) {
+                            const enemy = EnemyRegistry.createEnemy(type, spawnPos, statsRef.current);
+                            if (isElite) {
+                                enemy.isElite = true;
+                            }
+                            enemiesRef.current.push(enemy);
+                            spatialHashRef.current.insert(enemy);
+                        }
+                        addFloatingText(`召唤: ${type} x${count}`, spawnPos.x, spawnPos.y - 40, '#818cf8', 1.5);
+                    },
+                    onTriggerBoss: (bossType) => {
+                        const spawnPos = {
+                            x: playerRef.current.pos.x + 200,
+                            y: playerRef.current.pos.y - 200
+                        };
+                        BossSystem.spawnBoss(
+                            bossType as any,
+                            spawnPos,
+                            enemiesRef.current,
+                            statsRef.current,
+                            triggerShake,
+                            addFloatingText,
+                            audioManager
+                        );
+                    },
+                    onUnlockSkill: (skillId, level) => {
+                        const p = playerRef.current;
+                        if (!p.upgradeCounts) p.upgradeCounts = {};
+                        p.upgradeCounts[skillId] = (p.upgradeCounts[skillId] || 0) + 1;
+                        addFloatingText(`技能升级: ${skillId} (Lv.${p.upgradeCounts[skillId]})`, p.pos.x, p.pos.y - 80, '#facc15', 2.0);
+                    },
+                    onGiveItem: (itemType, count) => {
+                        if (itemType === 'GOLD' || itemType === 'gold') {
+                            statsRef.current.gold = (statsRef.current.gold || 0) + count;
+                            addFloatingText(`获得金币: +${count}`, playerRef.current.pos.x, playerRef.current.pos.y - 60, '#facc15', 2.0);
+                        }
+                    },
+                    onKillAll: () => {
+                        enemiesRef.current.forEach(enemy => {
+                            if (!enemy.deathTimer) {
+                                enemy.hp = 0; // EnemySystem.updateEnemies handles the rest
+                            }
+                        });
+                        addFloatingText("全图秒杀!", playerRef.current.pos.x, playerRef.current.pos.y - 120, '#ef4444', 3.0);
+                        triggerShake(30, 20);
+                        spatialHashRef.current.clear();
+                    }
+                }
+            );
+
+
 
             // [PERF] Strict Time-based throttle (100ms / 10Hz) to prevent React render spikes
             const currentTime = Date.now();
@@ -4426,66 +4526,59 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             {gameMode === GameMode.TRAINING && (
                 <DebugPanel
                     infiniteHp={infiniteHp}
-                    setInfiniteHp={setInfiniteHp}
+                    setInfiniteHp={(val) => {
+                        setInfiniteHp(val);
+                        gameWorldRef.current.commands.enqueue({ type: 'TOGGLE_CHEAT', cheatId: 'GOD_MODE', enabled: val });
+                    }}
                     noCooldown={noCooldown}
-                    setNoCooldown={setNoCooldown}
+                    setNoCooldown={(val) => {
+                        setNoCooldown(val);
+                        gameWorldRef.current.commands.enqueue({ type: 'TOGGLE_CHEAT', cheatId: 'NO_COOLDOWN', enabled: val });
+                    }}
                     onLevelUp={() => {
-                        statsRef.current.xp += statsRef.current.xpToNextLevel;
+                        gameWorldRef.current.commands.enqueue({ type: 'UNLOCK_SKILL', skillId: 'LEVEL_UP' });
                     }}
                     onKillAll={() => {
-                        // Safe cleanup: Trigger death logic for all enemies
-                        enemiesRef.current.forEach(enemy => {
-                            if (!enemy.deathTimer) {
-                                enemy.hp = 0; // EnemySystem.updateEnemies handles the rest
-                            }
-                        });
-                        addFloatingText("全图秒杀!", playerRef.current.pos.x, playerRef.current.pos.y - 120, '#ef4444', 3.0);
-                        triggerShake(30, 20);
-                        spatialHashRef.current.clear();
+                        gameWorldRef.current.commands.enqueue({ type: 'KILL_ALL_ENEMIES' });
                     }}
                     onHealFull={() => {
-                        statsRef.current.playerHp = statsRef.current.playerMaxHp;
+                        gameWorldRef.current.commands.enqueue({
+                            type: 'MODIFY_PLAYER',
+                            overrides: { hp: statsRef.current.playerMaxHp }
+                        });
                     }}
                     onSpawnBoss={(type) => {
-                        if (disableSpawningRef.current) return; // [NEW] Disable Spawning Check (Ref)
-                        const spawnPos = { x: cameraRef.current.x + INTERNAL_WIDTH / 2, y: cameraRef.current.y + INTERNAL_HEIGHT / 2 - 200 };
-                        bossManagerSpawnBoss(bossManagerStateRef.current, type, spawnPos, enemiesRef.current, statsRef.current, triggerShake, addFloatingText, audioManager);
+                        if (disableSpawningRef.current) return;
+                        gameWorldRef.current.commands.enqueue({ type: 'TRIGGER_BOSS', bossType: type as any });
                     }}
                     onSpawnDummy={() => {
-                        // [NOTE] Dummies IGNORE disableSpawning rule
-                        const spawnPos = { x: playerRef.current.pos.x + (playerRef.current.facing || 1) * 100, y: playerRef.current.pos.y };
-                        EnemySystem.spawnDummy(enemiesRef.current, spawnPos);
-                        addFloatingText("投放演武人偶", spawnPos.x, spawnPos.y - 40, '#818cf8', 1.5);
+                        gameWorldRef.current.commands.enqueue({ type: 'SPAWN_ENEMY', enemyType: 'DUMMY', count: 1 });
                     }}
                     fps={Math.round(1000 / 16)} // Mock FPS
                     entityCount={enemiesRef.current.length}
                     characterClass={characterClass}
                     onSwitchClass={(cls) => {
+                        gameWorldRef.current.commands.enqueue({ type: 'SET_CLASS', characterClass: cls });
                         if (onClassChange) {
                             onClassChange(cls);
                             addFloatingText("切换角色...", playerRef.current.pos.x, playerRef.current.pos.y - 40, '#ffffff', 1.5);
                         }
                     }}
                     onSpawnBoar={() => {
-                        if (disableSpawningRef.current) return; // [NEW] Disable Spawning Check (Ref)
-                        const spawnPos = { x: playerRef.current.pos.x + 300 * (playerRef.current.facing || 1), y: playerRef.current.pos.y };
-                        EnemySystem.spawnSpecificEnemy(enemiesRef.current, 'TANK', spawnPos, statsRef.current);
-                        addFloatingText("召唤暴怒野猪", spawnPos.x, spawnPos.y - 40, '#fbbf24', 1.5);
+                        if (disableSpawningRef.current) return;
+                        gameWorldRef.current.commands.enqueue({ type: 'SPAWN_ENEMY', enemyType: 'TANK', count: 1 });
                     }}
                     onSpawnEnemy={(type, isElite, affix) => {
                         if (disableSpawningRef.current) return;
-                        const spawnPos = {
-                            x: cameraRef.current.x + INTERNAL_WIDTH / 2 + (Math.random() - 0.5) * 100,
-                            y: cameraRef.current.y + INTERNAL_HEIGHT / 2 - 100 + (Math.random() - 0.5) * 100
-                        };
-                        const enemy = EnemyRegistry.createEnemy(type, spawnPos, statsRef.current);
+                        gameWorldRef.current.commands.enqueue({
+                            type: 'SPAWN_ENEMY',
+                            enemyType: type,
+                            count: 1
+                        });
+                        // 额外如果有精英/词缀，通过临时的浮动文字展示
                         if (isElite) {
-                            enemy.isElite = true;
-                            if (affix) enemy.eliteAffix = affix as any;
+                            addFloatingText(`Elite ${type} requested`, playerRef.current.pos.x, playerRef.current.pos.y - 60, '#f87171', 1.5);
                         }
-                        enemiesRef.current.push(enemy);
-                        spatialHashRef.current.insert(enemy);
-                        addFloatingText(`召唤: ${type}`, spawnPos.x, spawnPos.y - 40, '#818cf8', 1.5);
                     }}
                     disableSpawning={disableSpawning}
                     setDisableSpawning={setDisableSpawning}
