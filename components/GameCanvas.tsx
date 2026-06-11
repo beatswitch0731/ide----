@@ -1,4 +1,4 @@
-﻿import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { TILE_SIZE, CLASS_STATS, MAP_WIDTH, MAP_HEIGHT, INTERNAL_WIDTH, INTERNAL_HEIGHT, CAMERA_ZOOM, MAP_PALETTES, SPRITE_PALETTES, IAIDO_CHARGE_FRAMES } from '@/constants';
 import { ALL_UPGRADES, GUNNER_EVOLUTIONS, SAMURAI_EVOLUTIONS, MAGE_EVOLUTIONS } from '@/configs/upgrades';
 import { Vector2, TileType, Entity, CharacterClass, GameState, WeatherType, FloatingText, ItemType, MapType, Upgrade, Decoration, DecorationType, ShrineType, BossType, PropType, BuildingType, ElementalType, BossTriggerState, GameMode } from '@/types';
@@ -27,6 +27,10 @@ import { useSandboxControls } from '@/hooks/useSandboxControls';
 import { useAssetLoader } from '@/hooks/useAssetLoader';
 import * as PhysicsSystem from '@/systems/physicsSystem';
 import * as EnemySystem from '@/systems/enemySystem';
+
+// [V2.0] Core Engine Modules
+import { EventQueue, bridgeCombatContext, consumeEvents } from '@/src/core';
+import { EnemyRegistry } from '@/src/features/enemies/EnemyRegistry'; // [NEW] Used for SandBox Spawner
 import * as LootSystem from '@/systems/lootSystem';
 import * as BossSystem from '@/src/features/bosses/core/BossSystem';
 
@@ -375,7 +379,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const ascensionTimerRef = useRef<number>(0); // Timer for standing on Dragon Platform
 
     const playerRef = useRef<Entity>({
-        id: 'player', type: 'player', characterClass, pos: { x: 2016, y: 2016 }, velocity: { x: 0, y: 0 }, radius: 20, color: CLASS_STATS[characterClass].color, hp: CLASS_STATS[characterClass].maxHp, maxHp: CLASS_STATS[characterClass].maxHp, animFrame: 0, hitFlash: 0, attackAnim: 0, maxAttackAnim: 0, chargeTimer: 0, cooldowns: {}, buffs: {}, vampiricCharges: 0, facing: 1, onBoat: false, onRealmBoat: false, dashTimer: 0, dashCooldownTimer: 0, maxDashTimer: 10, dashDir: { x: 0, y: 0 }, stationaryTimer: 0, isIaidoCharged: false, footstepTimer: 0, funnelCooldowns: [],
+        id: 'player', type: 'player', characterClass, pos: { x: 2016, y: 2016 }, velocity: { x: 0, y: 0 }, radius: characterClass === CharacterClass.SAMURAI ? 16 : 20, color: CLASS_STATS[characterClass].color, hp: CLASS_STATS[characterClass].maxHp, maxHp: CLASS_STATS[characterClass].maxHp, animFrame: 0, hitFlash: 0, attackAnim: 0, maxAttackAnim: 0, chargeTimer: 0, cooldowns: {}, buffs: {}, vampiricCharges: 0, facing: 1, onBoat: false, onRealmBoat: false, dashTimer: 0, dashCooldownTimer: 0, maxDashTimer: 10, dashDir: { x: 0, y: 0 }, stationaryTimer: 0, isIaidoCharged: false, footstepTimer: 0, funnelCooldowns: [],
         modifiers: {
             damageMult: 1.0, fireRateMult: 1.0, speedMult: 1.0, rangeMult: 1.0, maxHpMult: 1.0, extraProjectiles: 0, blockChance: 0, executionThreshold: 0, funnelCount: 0, funnelFireRateMult: 1.0, funnelElectricChance: 0, funnelBurnChance: 0, knockbackMult: 1.0, ricochetCount: 0,
             iaidoMultiplier: 0
@@ -408,6 +412,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
     const spatialHashRef = useRef<SpatialHash>(new SpatialHash(200));
     const bossManagerStateRef = useRef<BossManagerState>(createBossManagerState());
+
+    // [V2.0] 核心引擎事件队列 (音效/视觉/粒子事件的统一管道)
+    const coreEventQueueRef = useRef<EventQueue>(new EventQueue());
 
     // Loop State
     const cameraRef = useRef<Vector2>({ x: 0, y: 0 });
@@ -575,14 +582,18 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
     // --- ACTIONS ---
     const handleTriggerSkill = (slot: number) => {
-        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+        const rawCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+        const ctx = bridgeCombatContext(rawCtx, coreEventQueueRef.current) as CombatSystem.CombatContext;
         CombatSystem.triggerSkill(ctx, slot, characterClass);
+        consumeEvents(coreEventQueueRef.current, audioManager, NewAudioManager, addFloatingText, triggerShake, ripplesRef.current);
     };
 
     // NEW: Release skill callback for Xuanmen (MAGE) Charge/Release skills
     const handleReleaseSkill = (slot: number) => {
-        const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+        const rawCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+        const ctx = bridgeCombatContext(rawCtx, coreEventQueueRef.current) as CombatSystem.CombatContext;
         CombatSystem.releaseXuanmenSkill(ctx, slot, characterClass);
+        consumeEvents(coreEventQueueRef.current, audioManager, NewAudioManager, addFloatingText, triggerShake, ripplesRef.current);
     };
 
     const handleTriggerDash = () => {
@@ -629,8 +640,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         // [FIX] If player is already AIMING this skill, RELEASE it instead of re-triggering
         if (player.skillState && player.skillState.state === 'AIMING') {
             // Call release logic
-            const ctx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+            const rawCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, noCooldown: noCooldownRef.current };
+            const ctx = bridgeCombatContext(rawCtx, coreEventQueueRef.current) as CombatSystem.CombatContext;
             CombatSystem.releaseXuanmenSkill(ctx, aimingSkillSlot, characterClass);
+            consumeEvents(coreEventQueueRef.current, audioManager, NewAudioManager, addFloatingText, triggerShake, ripplesRef.current);
         } else {
             // Otherwise, trigger the skill normally
             handleTriggerSkill(aimingSkillSlot);
@@ -1462,22 +1475,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             // [V3.3] Ascension Departure Update
-            // [V3.3] Ascension Departure Update (Modular)
-            if (departureRef.current.active) {
-                updateDeparture({
-                    player: playerRef.current,
-                    landingState: landingRef.current, // Not used by departure but satisfies context if unified, or we split context
-                    departureState: departureRef.current,
-                    props: propsRef.current,
-                    particles: particlesRef.current,
-                    triggerShake,
-                    audioManager,
-                    setTransition,
-                    performMapTransition,
-                    scoreManager,
-                    stats: statsRef.current
-                });
-            }
+            // [V3.3] Ascension Departure Update (Removed duplicate - now handled at line ~4121)
+
 
             // [V3.3] Cinematic Landing Update (Modular)
             if (landingRef.current.active) {
@@ -1600,7 +1599,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             // PERFORMANCE: Cache SPIRIT_SWORD filter result for this frame (avoids 3x O(n) iterations)
             const activeSwordsCache = projectilesRef.current.filter(p => p.projectileType === 'SPIRIT_SWORD');
 
-            const combatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+            // [V2.0] 每帧清空事件队列，通过 bridgeCombatContext 桥接音效/视觉事件
+            const frameEventQueue = coreEventQueueRef.current;
+            const rawCombatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+            const combatCtx = bridgeCombatContext(rawCombatCtx, frameEventQueue) as CombatSystem.CombatContext;
 
             // [PERF] Skip Camp & Event systems in Training Mode (no camps/events exist)
             // [FIX] Use Ref to avoid stale closure
@@ -1757,9 +1759,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 if (!isMoving) {
                     player.stationaryTimer = (player.stationaryTimer || 0) + timeScale;
 
-                    // Visual Channeling Effect
+                    // Visual Channeling Effect (Removed per user request for a cleaner look)
                     if (Math.floor(timeRef.current) % 10 === 0) {
-                        spawnParticle({ x: player.pos.x, y: player.pos.y }, '#fbbf24', 2, 2);
+                        // spawnParticle({ x: player.pos.x, y: player.pos.y }, '#fbbf24', 2, 2);
                     }
 
                     // Apply Buff every 1s stationary (60 frames)
@@ -1800,7 +1802,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     const pColor = colors[player.fiveElementsPhase];
 
                     // addFloatingText(pName, player.pos.x, player.pos.y - 80, pColor, 1.5);
-                    spawnParticle(player.pos, pColor, 15, 4);
+                    // spawnParticle(player.pos, pColor, 15, 4); // Removed to keep character visuals clean
                     // Sound?
                 }
 
@@ -1965,7 +1967,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
 
                 // Skip prop collision for area-effect skills
-                const isAreaSkill = p.projectileType === 'VOID_RIFT' || p.projectileType === 'CHIBAKU_CORE' || p.projectileType === 'NEBULA_FIELD' || p.projectileType === 'GRAVITY_WELL' || p.projectileType === 'GRAVITY_VORTEX';
+                const isAreaSkill = p.projectileType === 'VOID_RIFT' || p.projectileType === 'CHIBAKU_CORE' || p.projectileType === 'TAIJI_DOMAIN' || p.projectileType === 'TIANGANG_ARRAY_SPAWNER' || p.projectileType === 'TIANGANG_SWORD' || p.projectileType === 'GRAVITY_WELL' || p.projectileType === 'GRAVITY_VORTEX';
                 if (p.damage && p.damage > 0 && p.owner !== 'enemy' && !isAreaSkill) {
                     for (let k = propsRef.current.length - 1; k >= 0; k--) {
                         const prop = propsRef.current[k];
@@ -3187,102 +3189,105 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }
                     continue;
                 }
-                // NEW: NEBULA_FIELD (Xuanmen S4 Evo)
-                else if (p.projectileType === 'NEBULA_FIELD') {
-                    p.duration! -= timeScale;
-                    if (p.duration <= 0) { projectilesRef.current.splice(i, 1); continue; }
-
-                    // Visuals
-                    if (Math.random() > 0.8) {
-                        spawnParticle({ x: p.pos.x + (Math.random() - 0.5) * p.radius * 1.8, y: p.pos.y + (Math.random() - 0.5) * p.radius * 1.8 }, '#818cf8', 2, 2);
-                    }
-
-                    // Effect: Buff Player, Damage Enemies
-                    const distToPlayer = Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y);
-                    if (distToPlayer < p.radius) {
-                        // Buff Player Speed
-                        player.velocity.x *= 1.1;
-                        player.velocity.y *= 1.1;
-                    }
-
-                    if (Math.floor(timeRef.current) % 10 === 0) {
-                        const nearby = spatialHashRef.current.query(p.pos, p.radius);
-                        nearby.forEach(e => {
-                            if (!e.deathTimer && Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < p.radius) {
-                                e.hp -= (p.damage || 5);
-                                e.hitFlash = 5;
-                                spawnParticle(e.pos, '#4c1d95', 2, 2);
-                            }
-                        });
-                    }
-                    continue;
-                }
-                // NEW: METEOR_STORM (Celestial Wrath Evolution)
-                else if (p.projectileType === 'METEOR_STORM') {
+                // === TAIJI DOMAIN (两仪微尘阵) - S4 Evo Branch 1 ===
+                else if (p.projectileType === 'TAIJI_DOMAIN') {
                     p.duration! -= timeScale;
                     if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); continue; }
 
-                    // Spawn meteors periodically
-                    if (Math.random() < 0.15) { // About 9 meteors/sec
-                        const angle = Math.random() * Math.PI * 2;
-                        const dist = Math.random() * p.radius;
-                        const meteorX = p.pos.x + Math.cos(angle) * dist;
-                        const meteorY = p.pos.y + Math.sin(angle) * dist;
+                    // Gold/amber dust rising from ground (REMOVED to keep texture clean)
 
-                        // Spawn falling meteor
-                        projectilesRef.current.push({
-                            id: `METEOR_${nextId()}`, type: 'projectile', projectileType: 'FALLING_METEOR',
-                            pos: { x: meteorX, y: meteorY - 300 }, // Start high
-                            velocity: { x: (Math.random() - 0.5) * 2, y: 15 + Math.random() * 5 }, // Fall down
-                            targetPos: { x: meteorX, y: meteorY },
-                            radius: 25 + Math.random() * 15, color: '#ef4444',
-                            hp: 1, maxHp: 1, damage: p.damage!,
-                            duration: 30 // Short lived
+                    // --- Player Buff: Speed + Block Chance ---
+                    const distToPlayer = Math.hypot(player.pos.x - p.pos.x, player.pos.y - p.pos.y);
+                    if (distToPlayer < p.radius) {
+                        player.velocity.x *= 1.08;
+                        player.velocity.y *= 1.08;
+                        // Temporary block chance is applied in DamageLogic via modifier
+                    }
+
+                    // --- Enemy Slow + DoT (every ~0.5s = 30 frames) ---
+                    if (Math.floor(timeRef.current) % 30 === 0) {
+                        const nearby = spatialHashRef.current.query(p.pos, p.radius);
+                        nearby.forEach(e => {
+                            if (!e.deathTimer && Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < p.radius) {
+                                // Slow: reduce velocity by 40%
+                                e.velocity.x *= 0.6;
+                                e.velocity.y *= 0.6;
+                                // DoT damage
+                                const dotDmg = p.damage || 10;
+                                e.hp -= dotDmg;
+                                e.hitFlash = 5;
+                                addFloatingText(dotDmg.toFixed(0), e.pos.x, e.pos.y - 30, '#fbbf24', 1.0);
+                                // Removed spawnParticle(e.pos, '#fbbf24', 2, 2);
+                            }
                         });
                     }
                     continue;
                 }
-                // NEW: FALLING_METEOR (Individual meteor from storm)
-                else if (p.projectileType === 'FALLING_METEOR') {
+                // === TIANGANG ARRAY SPAWNER (神雷·天罡阵全屏生成器) ===
+                else if (p.projectileType === 'TIANGANG_ARRAY_SPAWNER') {
+                    p.duration! -= timeScale;
+                    if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); continue; }
+
+                    // 全屏高频洒落实体巨剑 (约 15% 概率每帧 -> 1秒 9 把剑)
+                    if (Math.random() < 0.15) {
+                        // 在玩家全屏幕范围内随机抽取掉落点
+                        const screenRangeX = 1600;
+                        const screenRangeY = 1000;
+                        const dropTargetX = player.pos.x + (Math.random() - 0.5) * screenRangeX;
+                        const dropTargetY = player.pos.y + (Math.random() - 0.5) * screenRangeY;
+
+                        // 高空坠落 (-800 ~ -1000 px)
+                        const swordSpawnY = dropTargetY - 800 - Math.random() * 200;
+
+                        projectilesRef.current.push({
+                            id: `TGSWORD_${nextId()}`, type: 'projectile', projectileType: 'TIANGANG_SWORD',
+                            pos: { x: dropTargetX, y: swordSpawnY },
+                            // 初始给予极高向下速度，模拟流星坠落物理
+                            velocity: { x: (Math.random() - 0.5) * 2, y: 22 + Math.random() * 8 },
+                            targetPos: { x: dropTargetX, y: dropTargetY },
+                            radius: 35 + Math.random() * 15, color: '#38bdf8',
+                            hp: 1, maxHp: 1, damage: p.damage!,
+                            duration: 100 // 用做备用清理
+                        });
+                    }
+                    continue;
+                }
+                // === TIANGANG_SWORD (Individual sword dropping) ===
+                else if (p.projectileType === 'TIANGANG_SWORD') {
                     p.duration! -= timeScale;
 
-                    // Accelerate downward
-                    p.velocity.y += 0.5 * timeScale;
-                    p.pos.x += p.velocity.x * timeScale;
-                    p.pos.y += p.velocity.y * timeScale;
+                    if (!(p as any).isStuck) {
+                        // Accelerate downward (gravity)
+                        p.velocity.y += 0.8 * timeScale;
+                        p.pos.x += p.velocity.x * timeScale;
+                        p.pos.y += p.velocity.y * timeScale;
 
-                    // Trail particles (Fire)
-                    if (Math.random() > 0.3) {
-                        spawnParticle({ x: p.pos.x, y: p.pos.y }, '#f97316', 2, 3);
-                        spawnParticle({ x: p.pos.x, y: p.pos.y }, '#fbbf24', 1, 2);
-                    }
+                        // Check if reached ground target
+                        if (p.targetPos && p.pos.y >= p.targetPos.y) {
+                            p.rotation = Math.atan2(p.velocity.y, p.velocity.x); // Record impact angle
+                            (p as any).isStuck = true;
+                            p.pos.y = p.targetPos.y; // Snap to ground
+                            p.velocity.y = 0;
+                            p.velocity.x = 0;
+                            p.duration = 45; // 0.75s Linger
 
-                    // Check if reached target Y (ground)
-                    if (p.targetPos && p.pos.y >= p.targetPos.y) {
-                        // Impact!
-                        const impactRadius = p.radius * 2;
-                        const nearby = spatialHashRef.current.query(p.pos, impactRadius);
-                        nearby.forEach(e => {
-                            if (!e.deathTimer && Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < impactRadius) {
-                                e.hp -= p.damage!;
-                                e.hitFlash = 10;
-                                addFloatingText(p.damage!.toFixed(0), e.pos.x, e.pos.y, '#ef4444', 1.0);
-                            }
-                        });
+                            const impactRadius = p.radius * 2.5;
+                            const nearby = spatialHashRef.current.query(p.pos, impactRadius);
+                            nearby.forEach(e => {
+                                if (!e.deathTimer && Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y) < impactRadius) {
+                                    e.hp -= p.damage!;
+                                    e.hitFlash = 10;
+                                    // Apply Vulnerability debuff: stunTimer reused as 'vulnerable' marker for 3s
+                                    e.stunTimer = Math.max(e.stunTimer || 0, 180); // 3 seconds
+                                    e.stunType = 'VULNERABLE';
+                                    addFloatingText(p.damage!.toFixed(0), e.pos.x, e.pos.y, '#38bdf8', 1.2);
+                                }
+                            });
 
-                        // Impact Visual
-                        spawnParticle(p.pos, '#ef4444', 15, 8);
-                        spawnParticle(p.pos, '#fbbf24', 10, 6);
-                        projectilesRef.current.push({
-                            id: `IMPACT_${nextId()}`, type: 'projectile', projectileType: 'METEOR_IMPACT',
-                            pos: { ...p.pos }, velocity: { x: 0, y: 0 },
-                            radius: 10, color: '#ef4444', hp: 1, maxHp: 1, damage: 0,
-                            duration: 15, maxDuration: 15
-                        });
-
-                        triggerShake(5, 5);
-                        projectilesRef.current.splice(i, 1);
-                        continue;
+                            triggerShake(5, 5); // HEAVY physical shake
+                        }
+                    } else {
+                        // It is stuck. Wait for duration to hit 0 and slowly fade out in renderer
                     }
 
                     if (p.duration! <= 0) { projectilesRef.current.splice(i, 1); }
@@ -4010,7 +4015,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             // ========================================
             // [NEW] DRAGON PLATFORM ASCENSION (Hold F)
             // ========================================
-            if (isDragonStage) {
+            const currentIsDragon = statsRef.current.currentMapType === MapType.DRAGON_PLATFORM;
+            if (currentIsDragon) {
                 const CENTER_X_WORLD = 2016; // Same as in dragonRenderSystem.ts
                 const CENTER_Y_WORLD = 2016;
                 const ASCENSION_RADIUS = 80; // How close to center
@@ -4063,7 +4069,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
 
             // [NEW] Dragon Platform Collision (Boundary + Pillars)
-            if (isDragonStage) {
+            if (currentIsDragon && !departureRef.current.active) {
                 const CENTER_X_WORLD = 2016;
                 const CENTER_Y_WORLD = 2016;
                 const distToCenter = Math.hypot(player.pos.x - CENTER_X_WORLD, player.pos.y - CENTER_Y_WORLD);
@@ -4072,7 +4078,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                 const PILLAR_R = 30;
 
                 // 1. Boundary Constraint (Simple Circle for now, smooth enough for octagon feel)
-                if (distToCenter > LIMIT_R) {
+                // [FIX] Disable boundary clamp during ascension to allow vertical movement!
+                if (!departureRef.current.active && distToCenter > LIMIT_R) {
                     const angle = Math.atan2(player.pos.y - CENTER_Y_WORLD, player.pos.x - CENTER_X_WORLD);
                     player.pos.x = CENTER_X_WORLD + Math.cos(angle) * LIMIT_R;
                     player.pos.y = CENTER_Y_WORLD + Math.sin(angle) * LIMIT_R;
@@ -4096,22 +4103,104 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             }
 
             // Camera Zoom: Same as Grassland (User requested consistent proportions)
-            const dynamicZoom = isDragonStage ? CAMERA_ZOOM : CAMERA_ZOOM;
+            const dynamicZoom = currentIsDragon ? CAMERA_ZOOM : CAMERA_ZOOM;
 
             const zoomViewW = INTERNAL_WIDTH / dynamicZoom;
             const zoomViewH = INTERNAL_HEIGHT / dynamicZoom;
             const targetCamX = player.pos.x - zoomViewW / 2;
             const targetCamY = player.pos.y - zoomViewH / 2;
             // Camera Logic
-            if (!departureRef.current.active) {
+            if (!departureRef.current.active && !landingRef.current.active) {
                 // Smooth follow for all modes
                 cameraRef.current.x += (targetCamX - cameraRef.current.x) * 0.1 * timeScale;
                 cameraRef.current.y += (targetCamY - cameraRef.current.y) * 0.1 * timeScale;
             } else {
-                // LOCK CAMERA during Ascension (Only update X if needed, or lock both)
-                // User request: Screen shouldn't follow player flying up.
-                // We kept x update in case player moves laterally, but usually ascension is vertical.
-                // Let's lock BOTH to be cinematic.
+                // LOCK CAMERA during Ascension & Landing (Cinematic)
+                // We lock both X and Y to keep the reception altar in focus
+                if (departureRef.current.active) {
+                    try {
+                        updateDeparture({
+                            player,
+                            landingState: landingRef.current,
+                            departureState: departureRef.current,
+                            props: propsRef.current,
+                            particles: particlesRef.current,
+                            triggerShake,
+                            audioManager,
+                            setTransition,
+                            performMapTransition: () => { }, // unused fallback
+                            scoreManager: null, // [FIX] Prevent ReferenceError crash
+                            stats: statsRef.current,
+                            onAscensionComplete: () => {
+                                // [FIX] Ascension sequence complete -> Reset map to endless grassland!
+                                statsRef.current.currentMapType = MapType.GRASSLAND;
+                                generateMap(MapType.GRASSLAND);
+
+                                // Clean up visuals for fresh start
+                                enemiesRef.current = [];
+                                projectilesRef.current = [];
+                                particlesRef.current = [];
+                                itemsRef.current = [];
+                                textsRef.current = [];
+
+                                // Locate the newly spawned altar to ensure we drop precisely on it
+                                const altar = propsRef.current.find(p => p.subtype === DecorationType.RECEPTION_ALTAR);
+                                const destX = altar ? altar.pos.x : (MAP_WIDTH * TILE_SIZE / 2);
+                                const destY = altar ? altar.pos.y : (MAP_HEIGHT * TILE_SIZE / 2);
+
+                                player.pos.x = destX;
+                                player.pos.y = destY;
+
+                                // [CRITICAL] Snap Camera to destination Altar immediately!
+                                cameraRef.current.x = destX - zoomViewW / 2;
+                                cameraRef.current.y = destY - zoomViewH / 2;
+
+                                // Re-activate Cinematic Landing Sequence
+                                landingRef.current.active = true;
+                                landingRef.current.timer = 0;
+                                landingRef.current.duration = 40; // ~0.7s descent (snappier)
+                                landingRef.current.startY = destY - 1200;
+                                landingRef.current.targetY = destY;
+                                landingRef.current.dustSpawned = false;
+                                landingRef.current.windParticles = Array.from({ length: 20 }, () => ({
+                                    x: (Math.random() - 0.5) * 100,
+                                    y: Math.random() * 600,
+                                    speed: Math.random() * 10 + 10,
+                                    len: Math.random() * 60 + 20
+                                }));
+
+                                departureRef.current.active = false;
+
+                                // [FIX] Immediate transition: Mask the teleport, then clear quickly.
+                                setTransition({ active: true, opacity: 1, text: '', variant: 'CELESTIAL' });
+                                setTimeout(() => {
+                                    setTransition(prev => ({ ...prev, opacity: 0 }));
+                                    setTimeout(() => {
+                                        setTransition(prev => ({ ...prev, active: false, variant: 'DEFAULT' }));
+                                    }, 300); // Shorter fade
+                                }, 50); // Instant mask
+                            }
+                        }, timeScale);
+                    } catch (e: any) {
+                        console.error("ASCENSION ERRORED:", e);
+                        addFloatingText("飞升错误: " + e.message, player.pos.x, player.pos.y, '#ef4444', 10.0);
+                        departureRef.current.active = false;
+                    }
+                } else if (landingRef.current.active) {
+                    updateLanding({
+                        player,
+                        landingState: landingRef.current,
+                        departureState: departureRef.current,
+                        props: propsRef.current,
+                        particles: particlesRef.current,
+                        triggerShake,
+                        audioManager,
+                        setTransition,
+                        performMapTransition: () => { },
+                        scoreManager: null,
+                        stats: statsRef.current
+                    }, timeScale);
+                }
             }
             if (gameMode !== GameMode.TRAINING) {
                 cameraRef.current.x = Math.max(0, Math.min(cameraRef.current.x, MAP_WIDTH * TILE_SIZE - zoomViewW));
@@ -4265,6 +4354,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             };
             RenderPipeline.renderFrame(ctx, renderState);
 
+            // [V2.0] 消费本帧产生的所有引擎事件 (音效/浮动文字/屏幕震动)
+            consumeEvents(coreEventQueueRef.current, audioManager, NewAudioManager, addFloatingText, triggerShake, ripplesRef.current);
+
             // [PERF] Strict Time-based throttle (100ms / 10Hz) to prevent React render spikes
             const currentTime = Date.now();
             if (currentTime - lastReactUpdateTimeRef.current >= 100) {
@@ -4379,6 +4471,21 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                         const spawnPos = { x: playerRef.current.pos.x + 300 * (playerRef.current.facing || 1), y: playerRef.current.pos.y };
                         EnemySystem.spawnSpecificEnemy(enemiesRef.current, 'TANK', spawnPos, statsRef.current);
                         addFloatingText("召唤暴怒野猪", spawnPos.x, spawnPos.y - 40, '#fbbf24', 1.5);
+                    }}
+                    onSpawnEnemy={(type, isElite, affix) => {
+                        if (disableSpawningRef.current) return;
+                        const spawnPos = {
+                            x: cameraRef.current.x + INTERNAL_WIDTH / 2 + (Math.random() - 0.5) * 100,
+                            y: cameraRef.current.y + INTERNAL_HEIGHT / 2 - 100 + (Math.random() - 0.5) * 100
+                        };
+                        const enemy = EnemyRegistry.createEnemy(type, spawnPos, statsRef.current);
+                        if (isElite) {
+                            enemy.isElite = true;
+                            if (affix) enemy.eliteAffix = affix as any;
+                        }
+                        enemiesRef.current.push(enemy);
+                        spatialHashRef.current.insert(enemy);
+                        addFloatingText(`召唤: ${type}`, spawnPos.x, spawnPos.y - 40, '#818cf8', 1.5);
                     }}
                     disableSpawning={disableSpawning}
                     setDisableSpawning={setDisableSpawning}
