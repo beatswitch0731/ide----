@@ -17,14 +17,29 @@ import { renderNewEnemy } from '@/src/features/enemies/EnemyRenderer';
 import { drawTileDetail } from '@/src/features/environment/TileRenderer';
 import { drawDragonPlatform } from '@/src/features/environment/DragonRenderer';
 import { renderCampfire } from '@/src/features/props/CampfireRenderer';
+import { drawDock } from '@/src/features/props/DockRenderer';
 import { renderBossIntro } from '@/src/features/bosses/core/BossManager';
+
+
 import { renderLanding } from '@/src/features/ascension/AscensionRenderer';
+import { renderMageWanfuUltimate } from '@/src/features/characters/mage/MageVfxRenderer';
+import { renderMageElementFormation } from '@/src/features/characters/mage/MageElementFormationRenderer';
+import { renderMageTaijiDomainPhysical } from '@/src/features/characters/mage/MageS4BranchVfxRenderer';
+import { renderMageUpgradeEntities } from '@/src/features/characters/mage/MageUpgradeVfxRenderer';
 import { renderLevelAltar, renderBossAltar } from '@/src/features/props/AltarRenderer';
 import { drawEastSea } from '@/src/features/environment/WaterRenderer';
 import { drawGridBackground } from '@/src/features/debug/GridRenderer';
 import { renderHeavenlySword, renderSpiritBlades, renderInkLandscape } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { renderSmokeSprite } from '@/src/features/projectiles/ProjectilesRenderer';
-import { fiveElementRenderer } from '@/src/features/effects/taoist/FiveElementRenderer';
+import {
+    renderStarfallGroundLandmarks,
+    tryRenderStarfallObjectLandmark,
+} from '@/src/features/maps/starfall-valley/StarfallLandmarkRenderer';
+import { renderStarfallFoundation } from '@/src/features/maps/starfall-valley/StarfallFoundationRenderer';
+import { tryRenderStarfallTree } from '@/src/features/maps/starfall-valley/StarfallTreeRenderer';
+import { shouldSkipStarfallProceduralTile } from '@/src/features/maps/starfall-valley/chunks';
+import { renderStarfallCliffEdges } from '@/src/features/maps/starfall-valley/StarfallCliffRenderer';
+import { MapSceneId } from '@/src/features/maps/types';
 
 // Local Type Definitions
 export type Player = Entity;
@@ -74,6 +89,7 @@ export interface RenderState {
 
     // Config/Context
     gameMode: GameMode;
+    sceneId?: MapSceneId;
     characterClass: CharacterClass;
     currentPalette: Palette;
     assets: AssetMap;
@@ -97,7 +113,7 @@ export class RenderPipeline {
             time, camera, stats, map, mapSeeds, groundDecorations, player, enemies,
             projectiles, particles, items, shrines, props, boats, decorations,
             ripples, puddles, waterRegions, weatherParticles, floatingTexts,
-            assets, characterClass, gameMode, currentPalette, inkDomain, isDragonStage,
+            assets, characterClass, gameMode, sceneId, currentPalette, inkDomain, isDragonStage,
             ascensionTimer, departureState, landingState, bossState, shatterProgress,
             flashIntensity, shakeX, shakeY, portal
         } = state;
@@ -106,6 +122,16 @@ export class RenderPipeline {
         const dynamicZoom = isDragonStage ? CAMERA_ZOOM : CAMERA_ZOOM;
         const zoomViewW = INTERNAL_WIDTH / dynamicZoom;
         const zoomViewH = INTERNAL_HEIGHT / dynamicZoom;
+        // Scene id is authoritative. The guarded fallback prevents a transient
+        // scene-ref miss from exposing legacy brown GRASSLAND mountain fills
+        // during Rogue rendering.
+        const isStarfallValley =
+            sceneId === MapSceneId.STARFALL_VALLEY ||
+            (
+                sceneId === undefined &&
+                gameMode === GameMode.ROGUE &&
+                stats.currentMapType === MapType.GRASSLAND
+            );
 
         ctx.fillStyle = currentPalette.BG;
         ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -169,6 +195,10 @@ export class RenderPipeline {
             const camMinY = camera.y - 100;
             const camMaxY = camera.y + INTERNAL_HEIGHT + 100;
 
+            if (isStarfallValley) {
+                renderStarfallFoundation(ctx, camera, zoomViewW, zoomViewH);
+            }
+
             for (let i = 0; i < waterRegions.length; i++) {
                 const region = waterRegions[i];
                 if (region.maxX < camMinX || region.minX > camMaxX || region.maxY < camMinY || region.minY > camMaxY) continue;
@@ -185,6 +215,7 @@ export class RenderPipeline {
                 for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
                     const tile = map[y][x];
                     if (tile === TileType.WATER) continue;
+                    if (isStarfallValley && shouldSkipStarfallProceduralTile(x, y, tile)) continue;
                     const seed = mapSeeds[y][x];
                     const decoration = groundDecorations[y][x];
 
@@ -205,6 +236,7 @@ export class RenderPipeline {
                 for (let x = Math.max(0, startCol); x <= Math.min(MAP_WIDTH - 1, endCol); x++) {
                     const tile = map[y][x];
                     if (tile === TileType.WATER) continue;
+                    if (isStarfallValley && shouldSkipStarfallProceduralTile(x, y, tile)) continue;
                     const seed = mapSeeds[y][x];
                     const decoration = groundDecorations[y][x];
                     RenderSystem.drawTileDetail(ctx, x, y, tile, seed, decoration, currentPalette, time, puddles, stats.weather, false, undefined, assets, true);
@@ -212,8 +244,13 @@ export class RenderPipeline {
             }
         }
 
+        if (isStarfallValley) {
+            renderStarfallCliffEdges(ctx, map, startCol, endCol, startRow, endRow);
+        }
+
         ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1;
         ripples.forEach(r => { ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); });
+        renderStarfallGroundLandmarks(ctx, props);
 
         // [FIX] Background Projectiles (e.g. S1 Gathering to avoid occlusion)
         const bgProjectiles = projectiles.filter(p => p.projectileType === 'S1_GATHERING');
@@ -267,11 +304,34 @@ export class RenderPipeline {
             RenderSystem.batchRenderParticles(ctx, groundParticles, time);
         }
 
+        if (characterClass === CharacterClass.MAGE) {
+            RenderSystem.renderMageLiangyiTargetPreview(ctx, player, time);
+            RenderSystem.renderMageWanfuTargetPreview(ctx, player, time);
+        }
+
+        // S4 is a layered world object: the altar and rear bodies belong under
+        // actors, while the near talismans/incense are composited afterward.
+        const s4Arrays = projectiles.filter(p => p.projectileType === 'TAOIST_S4_ARRAY');
+        const s4RenderNowMs = Date.now();
+        s4Arrays.forEach(p => renderMageWanfuUltimate(ctx, p, s4RenderNowMs, 'ground'));
+
+        // Persistent formation floors belong below actors. Rendering S3/P4 in
+        // the generic projectile pass put tall elemental pixels and the branch
+        // rotor over the caster, which broke the 2.5D layer order around the
+        // restored orbiting upgrade objects.
+        projectiles.forEach((projectile) => {
+            if (projectile.projectileType === 'MAGE_ELEMENT_FORMATION') {
+                renderMageElementFormation(ctx, projectile, time);
+            } else if (projectile.projectileType === 'TAIJI_DOMAIN') {
+                renderMageTaijiDomainPhysical(ctx, projectile);
+            }
+        });
+
         renderList.sort((a, b) => {
             // [FIX] Z-Fighting Stability
             // If Y is very close (within 5px), use deterministic ID sorting to prevent flickering.
             // Also prioritize Player slightly to prevent Boss masking player in combat.
-            const diff = a.pos.y - b.pos.y;
+            const diff = (a.sortY ?? a.pos.y) - (b.sortY ?? b.pos.y);
             if (Math.abs(diff) < 5.0) {
                 // Secondary: Player Priority? No, ID is safer.
                 // Actually, let's keep Player ON TOP if tied, for gameplay clarity.
@@ -283,6 +343,12 @@ export class RenderPipeline {
         });
 
         renderList.forEach(e => {
+            const visualElevation = e.visualElevation ?? 0;
+            if (visualElevation !== 0) {
+                ctx.save();
+                ctx.translate(0, -visualElevation);
+            }
+
             if (e.type === 'player' && isDragonStage) {
                 ctx.save();
                 ctx.translate(e.pos.x, e.pos.y);
@@ -290,7 +356,17 @@ export class RenderPipeline {
                 ctx.translate(-e.pos.x, -e.pos.y);
             }
 
-            if (e.type === 'tree') drawDetailedTree(ctx, e, currentPalette, time, stats.currentMapType, assets);
+            if (e.type === 'enemy' && (e.talismanStacks || 0) > 0) {
+                RenderSystem.renderMageTalismanStackMarks(ctx, e, time, 'behind');
+            }
+
+            if (tryRenderStarfallObjectLandmark(ctx, e, time, player)) {
+                // Scene-specific layered landmark already rendered.
+            }
+            else if (e.type === 'tree' && isStarfallValley && tryRenderStarfallTree(ctx, e, time)) {
+                // Scene-specific tree art uses a rooted anchor and authored scale.
+            }
+            else if (e.type === 'tree') drawDetailedTree(ctx, e, currentPalette, time, stats.currentMapType, assets);
             else if (e.type === 'shrine') RenderSystem.drawShrine(ctx, e, time);
             else if (e.type === 'player') {
                 // [V5] Global Skill Renders (e.g. Heavenly Sword)
@@ -309,7 +385,10 @@ export class RenderPipeline {
                         RenderSystem.drawVoidPresence(ctx, p, time);
                     }
                 }
-                else if ((e as Player).modifiers?.hasFiveElements) {
+                else if (
+                    (e as Player).modifiers?.hasFiveElements
+                    && !(e as Player).mageS4Casting
+                ) {
                     const p = e as Player;
                     RenderSystem.drawFiveElementsSpirit(ctx, e, time, p.fiveElementsPhase || 0);
                     // [V5] Ink Rider Visuals
@@ -333,6 +412,9 @@ export class RenderPipeline {
             else if (e.type === 'prop' && (e.subtype === DecorationType.LANTERN_POLE || e.subtype === DecorationType.CAMPFIRE_SAFE)) {
                 renderCampfire({ ctx, time, camera: { x: 0, y: 0 }, zoom: 1 }, e as any);
             }
+            else if (e.type === 'prop' && e.subtype === DecorationType.DOCK) {
+                drawDock(ctx, e.pos.x, e.pos.y);
+            }
             else if (e.type === 'prop' && e.subtype === DecorationType.LEVEL_ALTAR) {
                 RenderSystem.drawLevelAltar(ctx, e.pos.x, e.pos.y, time);
             }
@@ -350,7 +432,7 @@ export class RenderPipeline {
                 // Active = Vulnerable
                 const isVulnerable = bossState.propActivated && !bossState.bossSpawned && !bossState.introActive;
                 const isBroken = bossState.bossSpawned || e.hp <= 0;
-                RenderSystem.drawBossAltar(ctx, e.pos.x, e.pos.y, time, isVulnerable, isBroken);
+                renderBossAltar({ ctx, time, camera, zoom: 1 } as any, e as any, isVulnerable, isBroken);
             }
             else if (e.type === 'enemy' && (
                 e.enemyType === 'MIST_STALKER' ||
@@ -367,7 +449,19 @@ export class RenderPipeline {
                 RenderSystem.drawPixelSprite(ctx, e, currentPalette, time, characterClass);
             }
 
+            // S4 天罡易伤是附着在敌人身上的纸符实体。放在统一实体渲染
+            // 之后，保证自定义敌人、Boss 与普通敌人都使用同一计时标记。
+            if (e.type === 'enemy' && (e.mageVulnerableTimer || 0) > 0) {
+                RenderSystem.renderMageVulnerabilityDebuff(ctx, e, time);
+            }
+            if (e.type === 'enemy' && (e.talismanStacks || 0) > 0) {
+                RenderSystem.renderMageTalismanStackMarks(ctx, e, time, 'front');
+            }
+
             if (e.type === 'player' && isDragonStage) {
+                ctx.restore();
+            }
+            if (visualElevation !== 0) {
                 ctx.restore();
             }
         });
@@ -381,6 +475,8 @@ export class RenderPipeline {
             const p = projectiles[i];
             if (p.projectileType === 'S1_GATHERING') continue; // Rendered in background
             if (p.projectileType === 'TAOIST_S4_ARRAY') continue; // Custom Renderer bellow
+            if (p.projectileType === 'MAGE_ELEMENT_FORMATION') continue; // Ground pass above
+            if (p.projectileType === 'TAIJI_DOMAIN') continue; // Ground pass above
 
             if ((p.projectileType !== 'INK_DOMAIN' && p.projectileType !== 'FINALE_TRIGGER') && (p.projectileType === 'BEAM' || (p.pos.x > minX && p.pos.x < maxX && p.pos.y > minY && p.pos.y < maxY))) {
                 visibleProjectiles.push(p);
@@ -388,17 +484,9 @@ export class RenderPipeline {
         }
         RenderSystem.batchRenderProjectiles(ctx, visibleProjectiles, time, camera, assets);
 
-        // S4 Spectacle Render (Top Layer for impact)
-        const s4Arrays = projectiles.filter(p => p.projectileType === 'TAOIST_S4_ARRAY');
-        s4Arrays.forEach(p => fiveElementRenderer.renderSpectacle(ctx, p, time));
-
-        // [NEW] S4 Preview Render (Targeting Phase)
-        const s4Previews = projectiles.filter(p => p.projectileType === 'TAOIST_S4_PREVIEW');
-        s4Previews.forEach(p => {
-            // Use player position for origin if needed, or just target
-            // visual is centered at p.pos (mouse target)
-            fiveElementRenderer.drawPreview(ctx, p.pos.x, p.pos.y);
-        });
+        // S4 near-side bodies and finale sit above actors without covering the
+        // caster with the altar base itself.
+        s4Arrays.forEach(p => renderMageWanfuUltimate(ctx, p, s4RenderNowMs, 'foreground'));
 
         // Particles
         const visibleParticles = particles.filter(p =>
@@ -414,8 +502,9 @@ export class RenderPipeline {
 
         // Render Smoke Sprites (Texture)
         smokeParticles.forEach(p => {
-            if (assets.smoke1 && (assets as any).smoke1.complete) {
-                renderSmokeSprite(ctx, p, assets.smoke1);
+            const anyAssets = assets as any;
+            if (anyAssets.smoke1 && anyAssets.smoke1.complete) {
+                renderSmokeSprite(ctx, p, anyAssets.smoke1);
             }
         });
 
@@ -472,6 +561,16 @@ export class RenderPipeline {
             }
         }
 
+        // The near half of the Xuanshi companion orbit is composited after
+        // spell foregrounds and particles; its rear half was already drawn in
+        // the actor pass. This preserves a true around-the-body depth cycle.
+        if (characterClass === CharacterClass.MAGE) {
+            ctx.save();
+            ctx.translate(Math.round(player.pos.x), Math.round(player.pos.y));
+            renderMageUpgradeEntities(ctx, player, time, 'front');
+            ctx.restore();
+        }
+
         // Floating Text
         ctx.font = '900 24px "Arial Black", sans-serif';
         ctx.textAlign = 'center';
@@ -512,5 +611,6 @@ export class RenderPipeline {
 
         ctx.fillStyle = currentPalette.TINT;
         ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+
     }
 }

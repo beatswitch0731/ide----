@@ -796,12 +796,7 @@ export const renderVoidRift = (
         ctx.fill();
     }
 
-    // Impact Frame Flash
-    if (progress > 0.15 && progress < 0.2) {
-        ctx.fillStyle = `rgba(168, 85, 247, ${0.2})`;
-        ctx.globalCompositeOperation = 'overlay';
-        ctx.fillRect(-radius * 2, -radius * 2, radius * 4, radius * 4);
-    }
+    // Impact Frame Flash removed to prevent rectangular shadow bugs.
 
     ctx.restore();
     ctx.restore();

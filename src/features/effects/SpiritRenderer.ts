@@ -8,6 +8,7 @@
  */
 
 import { Entity } from '@/types';
+import { renderMageFiveElementsToken } from '../characters/mage/MageUpgradeVfxRenderer';
 
 // ============================================================
 // 五行守护灵渲染
@@ -23,6 +24,11 @@ export const drawFiveElementsSpirit = (
     time: number,
     phase: number
 ): void => {
+    // The authored token is a rigid body whose orbit and view are controlled by
+    // code. If the optional atlas is unavailable, preserve the complete legacy
+    // guardian rather than mixing procedural and authored layers.
+    if (renderMageFiveElementsToken(ctx, entity, time, phase)) return;
+
     ctx.save();
 
     // 在玩家后方渲染：向上偏移并应用幽灵效果

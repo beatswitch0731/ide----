@@ -1,4 +1,4 @@
-﻿/**
+/**
  * =====================================================================
  * 🚨 LEGACY DISPATCHER - DO NOT ADD NEW LOGIC HERE 🚨
  * =====================================================================
@@ -20,6 +20,7 @@
 // Force Recompile 1
 // ... existing imports ...
 import { AssetManager } from '@/services/AssetManager';
+import { drawSpineVfx } from '../utils/SpineRuntimeLoader';
 import { TILE_SIZE, INTERNAL_WIDTH, INTERNAL_HEIGHT, SPRITE_PALETTES, MAP_WIDTH, MAP_HEIGHT, IAIDO_CHARGE_FRAMES } from '@/constants';
 import { Entity, TileType, WeatherType, FloatingText, Decoration, DecorationType, MapType, CharacterClass, ShrineType, BossType, PropType, Vector2, TreeType, BossTriggerState } from '@/types';
 import { drawElderSprite, drawBlacksmithSprite, drawMerchantSprite, drawGuardSprite, drawDrunkardSprite, drawHealerSprite, drawAssassinSprite, drawScoutEnemySprite, drawCultPriestSprite, drawSwordSaintSprite } from '@/src/features/npcs/NpcRenderer';
@@ -32,6 +33,8 @@ import { drawDock } from '@/src/features/props/DockRenderer';
 import { drawProp } from '@/src/features/props/PropRenderer';
 import { drawTileDetail } from '@/src/features/environment/TileRenderer';
 import { drawAtmosphericLight, drawInkDomain, drawScreenShatter, drawDeathLine, drawVoidPresence, drawVoidDash } from '@/src/features/environment/AtmosphereRenderer';
+
+import { tryRenderVfxOverride } from './render/effects/vfxOverridesRenderer';
 
 // [NEW] 从新模块导入已迁移的函数（用于内部调用）
 import { drawBossAltar as _drawBossAltar, drawLevelAltar as _drawLevelAltar, renderReceptionAltar as _renderReceptionAltar, renderAscensionAltar as _renderAscensionAltar } from '@/src/features/props/AltarRenderer';
@@ -49,14 +52,33 @@ import { drawShrine as _drawShrine } from '@/src/features/props/ShrineRenderer';
 import { drawTornado as _drawWeatherTornado, drawMagneticField as _drawMagneticField, drawBlizzard as _drawBlizzard } from '@/src/features/effects/WeatherEffectRenderer';
 import { drawVoidSlash as _drawVoidSlash, renderS1Gathering as _renderS1Gathering, renderS1Impact as _renderS1Impact, drawInkSlash as _drawInkSlash, drawInkCyclone as _drawInkCyclone, drawWindDragon as _drawWindDragon, renderTornado as _drawSwordsmanTornado, drawVoidFlash as _drawVoidFlash, drawChaosTide as _drawChaosTide, renderHeavenExecution as _drawHeavenExecution, renderSpiritBladeProjectile as _renderSpiritBladeProjectile, renderJiuQi, renderS2RetractHit } from '@/src/features/characters/swordsman/SwordsmanSkillRenderer';
 import { drawSoulHarvestAura as _drawSoulHarvestAura, drawChaosBarrier as _drawChaosBarrier } from '@/src/features/effects/AuraEffectRenderer';
-import { drawChainLightning as _drawChainLightning, drawFallingMeteor as _drawFallingMeteor, drawCataclysmNova as _drawCataclysmNova, drawMeteorImpact as _drawMeteorImpact } from '@/src/features/effects/ProjectileEffectRenderer';
+import { drawChainLightning as _drawChainLightning, renderTaijiDomain, renderTiangangSword, drawCataclysmNova as _drawCataclysmNova, renderSwordImpact } from '@/src/features/effects/ProjectileEffectRenderer';
 import { drawBioMissile as _drawBioMissile, drawVenomBomb as _drawVenomBomb, drawVolumetricSpore, drawShockwave, drawTitanSmashWave } from '@/src/features/bosses/titan/TitanSkillRenderer';
 import { renderSludgeTelegraph, renderSludgeGeyser } from '@/src/features/bosses/toxic-titan/TitanSkillRenderer';
 import { drawDetailedBullet as _drawDetailedBullet, drawMuzzleFlash as _drawMuzzleFlash, drawHighNoonTarget as _drawHighNoonTarget, drawHighNoonImpact as _drawHighNoonImpact, drawTNTBarrel as _drawTNTBarrel, drawElectroBlast as _drawElectroBlast, drawTeslaDetonation as _drawTeslaDetonation, drawElectroLasso as _drawElectroLasso } from '@/src/features/characters/gunner/GunnerSkillRenderer';
 export { renderNewEnemy } from '@/src/features/enemies/EnemyRenderer'; // New Enemy Renderer Export
 import { renderLightningStrike, renderMushroomSpore } from '@/src/features/projectiles/ProjectilesRenderer';
 import { drawXuanmenSprite as _drawXuanmenSprite } from '@/src/features/characters/mage/MageRenderer';
-import { drawRepulsionVortex as _drawRepulsionVortex, drawVoidRift as _drawVoidRift, renderVoidSpiritSword as _renderVoidSpiritSword, renderNebulaField as _renderNebulaField, drawMageDimensionSlash as _drawMageDimensionSlash } from '@/src/features/characters/mage/MageSkillRenderer';
+import { drawRepulsionVortex as _drawRepulsionVortex, drawVoidRift as _drawVoidRift, renderVoidSpiritSword as _renderVoidSpiritSword, drawMageDimensionSlash as _drawMageDimensionSlash } from '@/src/features/characters/mage/MageSkillRenderer';
+import {
+    renderMageBeidouSealArray,
+    renderMageLiangyiField,
+    renderMageQimenTrace,
+    renderMageSpiritTalisman,
+    renderMageTalismanImpact,
+} from '@/src/features/characters/mage/MageVfxRenderer';
+import {
+    renderMageSoulEdictImpact,
+    renderMageTalismanStackMarks,
+} from '@/src/features/characters/mage/MageSoulEdictVfxRenderer';
+export { renderMageTalismanStackMarks };
+export {
+    renderMageVulnerabilityDebuff,
+    renderMageWanfuTargetPreview,
+} from '@/src/features/characters/mage/MageS4BranchVfxRenderer';
+export { renderMageLiangyiTargetPreview } from '@/src/features/characters/mage/MageLiangyiVfxRenderer';
+import { renderMageUpgradeEntities } from '@/src/features/characters/mage/MageUpgradeVfxRenderer';
+import { renderMageElementFormation } from '@/src/features/characters/mage/MageElementFormationRenderer';
 export { drawShadowClone } from '@/src/features/effects/ShadowCloneRenderer';
 export { drawInkRider } from '@/src/features/effects/InkRiderRenderer';
 import { renderThunderBurst as _renderThunderBurst } from '@/src/features/effects/ThunderEffectRenderer';
@@ -383,13 +405,25 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
         return;
     }
 
-    const isMoving = Math.abs(entity.velocity.x) > 0.1 || Math.abs(entity.velocity.y) > 0.1; const bob = isMoving ? Math.sin(time * 0.3) * 2 : 0; if (entity.onBoat) ctx.translate(0, Math.sin(time * 0.1) * 2);
+    const isMoving = Math.abs(entity.velocity.x) > 0.1 || Math.abs(entity.velocity.y) > 0.1;
+    const usesAuthoredPlayerLocomotion =
+        type === 'player' && (
+            characterClass === CharacterClass.MAGE ||
+            characterClass === CharacterClass.SAMURAI
+        );
+    const bob = isMoving && !usesAuthoredPlayerLocomotion
+        ? Math.sin(time * 0.3) * 2
+        : 0;
+    if (entity.onBoat) ctx.translate(0, Math.sin(time * 0.1) * 2);
 
     if (entity.hitFlash && entity.hitFlash > 0) {
         ctx.filter = 'brightness(2.0)';
     }
 
-    ctx.translate(0, bob); ctx.scale(facing || 1, 1);
+    ctx.translate(0, bob);
+    if (!usesAuthoredPlayerLocomotion) {
+        ctx.scale(facing || 1, 1);
+    }
 
     if (type === 'enemy') {
         if (entity.pullTimer && entity.pullTimer > 0) {
@@ -407,7 +441,27 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
         if (entity.burnTimer && entity.burnTimer > 0) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(239, 68, 68, 0.4)'; ctx.beginPath(); ctx.arc(0, -15, entity.radius, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; if (Math.random() > 0.7) { ctx.fillStyle = '#f97316'; ctx.fillRect((Math.random() - 0.5) * 20, -10 - Math.random() * 20, 3, 3); } }
         if (entity.particleType === 'TARGETED') { _drawHighNoonTarget(ctx, entity, time); }
 
-        // NEW BOSS RENDERER
+        // NEW BOSS RENDERER & CHARACTER MOD INTERCEPTOR (V5.3)
+        const charOverrides = (globalThis as any).tempCharacterOverrides;
+        let targetModKey: string | null = null;
+        if (entity.bossType) {
+            const bt = String(entity.bossType).toUpperCase();
+            if (bt === 'DEVIL_BOY') targetModKey = 'devil-boy';
+            else if (bt === 'SHOGUN' || bt === 'ROTTING_SHOGUN') targetModKey = 'rotting-shogun';
+            else if (bt === 'TOXIC_TITAN') targetModKey = 'toxic-titan';
+            else if (bt === 'CONSTRUCT' || bt === 'FROST_HETEROMORPH') targetModKey = 'frost-heteromorph';
+            else targetModKey = bt.toLowerCase();
+        } else if (entity.enemyType) {
+            targetModKey = String(entity.enemyType).toLowerCase();
+        }
+
+        if (charOverrides && targetModKey && charOverrides.has(targetModKey)) {
+            const override = charOverrides.get(targetModKey);
+            drawOverrideCharacterSprite(ctx, entity, override, time);
+            ctx.restore();
+            return;
+        }
+
         if (entity.bossType === BossType.SHOGUN) {
             drawRottingShogun(ctx, entity, time);
             ctx.restore();
@@ -506,23 +560,43 @@ export const drawPixelSprite = (ctx: CanvasRenderingContext2D, entity: Entity, p
         }
 
         if (characterClass === CharacterClass.MAGE) {
-            drawXuanmenSprite(ctx, entity, time);
-        } else if (characterClass === CharacterClass.SAMURAI) {
-            _drawHanLiSprite(ctx, entity, SPRITE_PALETTES.SAMURAI, time);
+            renderMageUpgradeEntities(ctx, entity, time, 'behind');
+        }
+
+        const charOverrides = (globalThis as any).tempCharacterOverrides;
+        const mappedClassKey = characterClass === CharacterClass.MAGE ? 'mage' : characterClass === CharacterClass.SAMURAI ? 'swordsman' : 'gunner';
+        if (charOverrides && charOverrides.has(mappedClassKey)) {
+            const override = charOverrides.get(mappedClassKey);
+            drawOverrideCharacterSprite(ctx, entity, override, time);
         } else {
-            // [MIGRATED] 枪手渲染已迁移到 GunnerRenderer.ts
-            _drawGunnerSprite(ctx, entity, time);
+            if (characterClass === CharacterClass.MAGE) {
+                drawXuanmenSprite(ctx, entity, time);
+            } else if (characterClass === CharacterClass.SAMURAI) {
+                _drawHanLiSprite(ctx, entity, SPRITE_PALETTES.SAMURAI, time);
+            } else {
+                // [MIGRATED] 枪手渲染已迁移到 GunnerRenderer.ts
+                _drawGunnerSprite(ctx, entity, time);
+            }
+        }
+
+        if (characterClass === CharacterClass.MAGE && entity.type !== 'player') {
+            renderMageUpgradeEntities(ctx, entity, time, 'front');
         }
 
 
         // NEW: MAGE Passive Evolutions Visuals (Soul Harvest & Chaos Barrier)
-        if (characterClass === CharacterClass.MAGE && entity.modifiers) {
+        if (
+            characterClass === CharacterClass.MAGE
+            && entity.modifiers
+            && !entity.mageS4Casting
+        ) {
             if (entity.modifiers.hasSoulHarvest) {
                 _drawSoulHarvestAura(ctx, entity, time, entity.modifiers.soulCount || 0);
             }
             if (entity.modifiers.hasChaosBarrier) {
-                const isBarrierActive = !entity.modifiers.chaosBarrierCooldown || entity.modifiers.chaosBarrierCooldown <= 0;
-                _drawChaosBarrier(ctx, entity, time, isBarrierActive);
+                const isBarrierReady = !entity.modifiers.chaosBarrierCooldown || entity.modifiers.chaosBarrierCooldown <= 0;
+                const isBarrierBreaking = Boolean(entity.chaosBarrierGuardTimer && entity.chaosBarrierGuardTimer > 0);
+                _drawChaosBarrier(ctx, entity, time, isBarrierReady || isBarrierBreaking);
             }
         }
     }
@@ -2163,6 +2237,12 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
     projectiles.forEach(p => {
         if (p.projectileType === 'INK_DOMAIN') return; // Do not render controller
 
+        // [V2.1] 解耦后的内存态序列帧/Spine特效拦截重写渲染
+        if (tryRenderVfxOverride(ctx, p)) {
+            return; // 拦截成功，不再运行后面的原生硬编码渲染
+        }
+
+
         if (p.projectileType === 'BULLET') _drawDetailedBullet(ctx, p);
         else if (p.projectileType === 'VOID_FLASH') _drawVoidFlash(ctx, p, time);
         else if (p.projectileType === 'CHAOS_TIDE') _drawChaosTide(ctx, p, time);
@@ -2199,8 +2279,10 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         else if (p.projectileType === 'TORNADO') _drawSwordsmanTornado(ctx, p, time); // Use high-quality Swordsman renderer
         else if (p.projectileType === 'THUNDER_BURST') _renderThunderBurst(ctx, p, time); // [NEW] Thunder God Burst
         // --- XUANMEN PROJECTILE RENDERING ---
-        else if (p.projectileType === 'SPIRIT_TALISMAN') drawSpiritTalisman(ctx, p, time);
-        else if (p.projectileType === 'SOUL_FIX_TALISMAN') drawSoulFixTalisman(ctx, p, time); // NEW: S1 Marking Talisman
+        else if (p.projectileType === 'SPIRIT_TALISMAN') renderMageSpiritTalisman(ctx, p, time);
+        else if (p.projectileType === 'MAGE_TALISMAN_IMPACT') renderMageTalismanImpact(ctx, p);
+        else if (p.projectileType === 'MAGE_SOUL_EDICT_IMPACT') renderMageSoulEdictImpact(ctx, p);
+        else if (p.projectileType === 'SOUL_FIX_TALISMAN') renderMageSpiritTalisman(ctx, p, time);
         else if (p.projectileType === 'GODLY_REPULSION') drawGodlyRepulsion(ctx, p, time);
         else if (p.projectileType === 'TALISMAN_BURST') drawTalismanBurst(ctx, p);
         // --- DEVIL BOY PROJECTILES ---
@@ -2222,16 +2304,17 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
         }
         else if (p.projectileType === 'S1_IMPACT') _renderS1Impact(ctx, p);
         else if (p.projectileType === 'S2_RETRACT_HIT') renderS2RetractHit(ctx, p);
-        else if (p.projectileType === 'VOID_RIFT') _drawVoidRift(ctx, p, time); // NEW: S3 Cosmic Rift
+        else if (p.projectileType === 'MAGE_ELEMENT_FORMATION') renderMageElementFormation(ctx, p, time);
+        else if (p.projectileType === 'VOID_RIFT') renderMageBeidouSealArray(ctx, p);
 
         else if (p.projectileType === 'LIGHTNING_STRIKE') renderLightningStrike(ctx, p.pos, time, p.duration || 60); // NEW: S1 Render
-        else if (p.projectileType === 'VOID_SPIRIT_SWORD') _renderVoidSpiritSword(ctx, p, time); // NEW: S3 Evolution Gate Variant
-        else if (p.projectileType === 'NEBULA_FIELD') _renderNebulaField(ctx, p, time); // NEW: S4 Evolution
-        else if (p.projectileType === 'MAGE_DIMENSION_SLASH') _drawMageDimensionSlash(ctx, p, time); // NEW: S3-1 Evolution
+        else if (p.projectileType === 'VOID_SPIRIT_SWORD') renderMageSpiritTalisman(ctx, p, time);
+        else if (p.projectileType === 'TAIJI_DOMAIN') renderTaijiDomain(ctx, p, time); // Taiji Domain (uses renamed renderTaijiDomain via compat alias)
+        else if (p.projectileType === 'MAGE_DIMENSION_SLASH') renderMageQimenTrace(ctx, p);
         else if (p.projectileType === 'CHAIN_LIGHTNING') _drawChainLightning(ctx, p, time); // NEW: Talisman Storm
-        else if (p.projectileType === 'FALLING_METEOR') _drawFallingMeteor(ctx, p, time); // NEW: Celestial Wrath
-        else if (p.projectileType === 'METEOR_IMPACT') _drawMeteorImpact(ctx, p); // NEW: Meteor Impact
-        else if (p.projectileType === 'METEOR_STORM') { /* Container only, no visual */ }
+        else if (p.projectileType === 'TIANGANG_SWORD') renderTiangangSword(ctx, p, time);
+        else if (p.projectileType === 'METEOR_IMPACT') renderMageSoulEdictImpact(ctx, p);
+        else if (p.projectileType === 'TIANGANG_ARRAY') { /* Container only, no visual */ }
 
 
         else if (p.projectileType === 'CHIBAKU_CORE') drawChibakuTensei(ctx, p, time);
@@ -2634,7 +2717,7 @@ export const batchRenderProjectiles = (ctx: CanvasRenderingContext2D, projectile
             ctx.restore();
         }
         else if (p.projectileType === 'GRAVITY_VORTEX') {
-            _drawRepulsionVortex(ctx, p, time);
+            renderMageLiangyiField(ctx, p, time);
         }
         else if (p.projectileType === 'FUNNEL_SHOT') {
             ctx.save();
@@ -3728,4 +3811,55 @@ export const drawAtmosphere = (ctx: CanvasRenderingContext2D, width: number, hei
 
     ctx.restore();
 };
+
+// ============================================================
+// NEW: AI MOD Character Sprite Interceptor (V5.3)
+// ============================================================
+function drawOverrideCharacterSprite(ctx: CanvasRenderingContext2D, entity: any, override: any, time: number) {
+    const { image, cols, rows, fps, scale, anchorX, anchorY } = override;
+    if (!image || !image.complete) return;
+
+    ctx.save();
+    
+    // 应用自定义缩放和偏置
+    const finalScale = scale || 1.0;
+    ctx.scale(finalScale, finalScale);
+    ctx.translate(anchorX || 0, anchorY || 0);
+
+    // 计算朝向 (水平翻转)
+    const facing = entity.facing || 1;
+    ctx.scale(facing, 1);
+
+    // 判断动作行：如果多行，Idle 播放第 0 行，Walk 播放第 1 行
+    let row = 0;
+    const speed = Math.hypot(entity.velocity?.x || 0, entity.velocity?.y || 0);
+    if (speed > 0.1 && rows > 1) {
+        row = 1;
+    }
+
+    const totalCols = cols || 1;
+    const totalFrames = totalCols;
+    // RenderPipeline passes a 60 Hz game tick here. Treating it as
+    // milliseconds made an 8 fps override advance once every ~2 seconds.
+    const ticksPerFrame = 60 / (fps || 8);
+    const frameIndex = Math.floor(time / ticksPerFrame) % totalFrames;
+
+    const cellW = image.width / totalCols;
+    const cellH = image.height / rows;
+
+    // 居中绘制
+    ctx.drawImage(
+        image,
+        frameIndex * cellW,
+        row * cellH,
+        cellW,
+        cellH,
+        -cellW / 2,
+        -cellH + 8,
+        cellW,
+        cellH
+    );
+
+    ctx.restore();
+}
 

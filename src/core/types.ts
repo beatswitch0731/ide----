@@ -199,6 +199,9 @@ export interface PureEntity {
   maxDuration?: number;
   stunTimer?: number;
   stunType?: string;
+  mageVulnerableTimer?: number;
+  mageVulnerableMultiplier?: number;
+  mageVulnerabilitySourceId?: string;
   burnTimer?: number;
   burnTickTimer?: number;
   pullTimer?: number;
@@ -209,6 +212,25 @@ export interface PureEntity {
   deathTimer?: number;
   deathProcessed?: boolean;
   markedForDeath?: boolean;
+
+  // --- 玄士独立战斗状态 ---
+  mantraStacks?: number;
+  mageBlockVfxTimer?: number;
+  mageBlockVfxSource?: 'void_armor' | 'paper_clone';
+  mageSoulCollectBodies?: Array<{
+    id: string;
+    pos: Vector2;
+    velocity: Vector2;
+    age: number;
+    duration: number;
+  }>;
+  chaosBarrierGuardTimer?: number;
+  mageRewritten?: boolean;
+  mageRewriteState?: 'REWRITTEN_FRIENDLY';
+  mageRewriteTime?: number;
+  mageRewriteSourceId?: string;
+  mageRewriteSourceType?: 'CELESTIAL_REPEL';
+  mageRewriteOriginalProjectileType?: string;
 
   // --- 技能状态 ---
   cooldowns?: Record<string, number>;
@@ -232,4 +254,18 @@ export interface PureEntity {
   eliteAffix?: string;
   isPhase2?: boolean;
   active?: boolean;
+}
+
+/** 内存态序列帧特效重写实例 */
+export interface SpriteVFXInstance {
+  vfxId: string; // 重写绑定的技能/投射物类型 (如 'S1_SLASH_V2')
+  frames: HTMLCanvasElement[]; // 已经去色、切好的 Canvas 切帧数组
+  rows: number;
+  cols: number;
+  totalFrames: number;
+  fps: number;
+  scale: number;
+  anchorX: number; // 重心 X 轴偏移量 (像素)
+  anchorY: number; // 重心 Y 轴偏移量 (像素)
+  blendMode: GlobalCompositeOperation; // 混合渲染模式
 }

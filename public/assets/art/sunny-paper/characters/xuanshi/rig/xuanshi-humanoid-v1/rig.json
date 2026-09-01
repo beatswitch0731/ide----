@@ -1,0 +1,1071 @@
+{
+  "schemaVersion": 2,
+  "kind": "canvas-rig-ir",
+  "rigId": "xuanshi-humanoid-v1",
+  "rigProfile": "xuanshi-rigid-cutout-mvp-v1",
+  "coordinateSpace": {
+    "cellWidth": 256,
+    "cellHeight": 256,
+    "originX": 128,
+    "groundY": 224,
+    "runtimeScale": 0.52
+  },
+  "source": {
+    "format": "skelform-armature",
+    "formatVersion": "0.7.0",
+    "sha256": "d332a721948d3697178ee04fb6978219f3100d138839105576b653d587b247dd",
+    "algorithmReference": "9bf4b6c14df5e3e59370606434161c4914d82e25",
+    "role": "motion-and-rigid-regions"
+  },
+  "bones": [
+    {
+      "id": 0,
+      "name": "root",
+      "parentId": -1,
+      "setup": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "hidden": false
+      }
+    },
+    {
+      "id": 1,
+      "name": "body",
+      "parentId": 0,
+      "setup": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "hidden": false
+      }
+    },
+    {
+      "id": 2,
+      "name": "shin_l",
+      "parentId": 0,
+      "setup": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "hidden": false
+      }
+    },
+    {
+      "id": 3,
+      "name": "foot_l",
+      "parentId": 2,
+      "setup": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "hidden": false
+      }
+    },
+    {
+      "id": 4,
+      "name": "shin_r",
+      "parentId": 0,
+      "setup": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "hidden": false
+      }
+    },
+    {
+      "id": 5,
+      "name": "foot_r",
+      "parentId": 4,
+      "setup": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "hidden": false
+      }
+    }
+  ],
+  "slots": [],
+  "atlases": [],
+  "skins": [],
+  "clips": [
+    {
+      "name": "walk_down",
+      "fps": 60,
+      "durationFrames": 64,
+      "keyframes": [
+        {
+          "frame": 0,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 1,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 1,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "name": "walk_right",
+      "fps": 60,
+      "durationFrames": 64,
+      "keyframes": [
+        {
+          "frame": 0,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 1,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 1,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 6,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "name": "walk_up",
+      "fps": 60,
+      "durationFrames": 64,
+      "keyframes": [
+        {
+          "frame": 0,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 0,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 8,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 1,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 16,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 32,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 40,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 1,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -2,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 56,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": -3,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 1,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 2,
+          "property": "PositionX",
+          "value": -4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 2,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 4,
+          "property": "PositionX",
+          "value": 4,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 64,
+          "boneId": 4,
+          "property": "PositionY",
+          "value": 0,
+          "interpolation": "linear"
+        }
+      ]
+    }
+  ]
+}

@@ -1,215 +1,208 @@
 /**
- * Mage Renderer - 玄门角色渲染模块
+ * Xuanshi renderer for the sunny paper-painted wuxia character set.
+ *
+ * Locomotion is authored in the sprite sheets. The animation controller
+ * advances the gait by travelled world distance so the planted foot does not
+ * skate when movement speed changes.
  */
 
 import { Entity } from '@/types';
+import {
+    CHARACTER_LOCOMOTION_MANIFEST,
+    getCharacterLocomotionClass
+} from '../shared/locomotion/CharacterLocomotionManifest';
+import {
+    CharacterSpriteGridAsset,
+    createCharacterSpriteGridAsset,
+    drawCharacterSpriteGridFrame,
+    loadCharacterSpriteGridAsset
+} from '../shared/locomotion/CharacterSpriteGrid';
+import { getMageAnimationSnapshot } from './MageAnimationController';
+import { MAGE_ART_DIRECTION, MageVisualDirection } from './MageArtDirection';
+import {
+    getMageUltimateRitualIgnitionAtMs,
+    MAGE_COMBAT_TUNING,
+} from './MageCombatTuning';
+import {
+    MAGE_BODY_ACTION_MANIFEST,
+    resolveMageBodyActionFrame,
+} from './MageBodyActionManifest';
+import type { MageUltimateBodyPhase } from './MageBodyActionManifest';
+import { prefersReducedMageVfxMotion } from './MageVfxAccessibility';
 
-// =====================================================================
-// PALETTE
-// =====================================================================
-const XUANMEN_PALETTE = {
-    SKIN: '#fce7cf',
-    HAIR: '#1e1b4b',
-    ROBE_DARK: '#172554',
-    ROBE_MAIN: '#1e40af',
-    ROBE_LIGHT: '#3b82f6',
-    GOLD_DARK: '#b45309',
-    GOLD_MAIN: '#f59e0b',
-    GOLD_LIGHT: '#fcd34d',
-    BELT: '#451a03',
-    ACCENT_GREY: '#334155'
+type MageAction = 'idle' | 'walk';
+type MageAssetKey = `${MageAction}-${MageVisualDirection}`;
+
+const MAGE_LOCOMOTION = getCharacterLocomotionClass('mage');
+const LOCOMOTION_RUNTIME = CHARACTER_LOCOMOTION_MANIFEST.runtime;
+const makeSpriteAsset = (
+    asset: Parameters<typeof createCharacterSpriteGridAsset>[0]
+): CharacterSpriteGridAsset =>
+    createCharacterSpriteGridAsset(asset, LOCOMOTION_RUNTIME.runtimeScale);
+
+const CHAR_ASSETS: Record<MageAssetKey, CharacterSpriteGridAsset> = {
+    'idle-down': makeSpriteAsset(MAGE_LOCOMOTION.idle.down),
+    'idle-side': makeSpriteAsset(MAGE_LOCOMOTION.idle.right),
+    'idle-up': makeSpriteAsset(MAGE_LOCOMOTION.idle.up),
+    'walk-down': makeSpriteAsset(MAGE_LOCOMOTION.walk.down),
+    'walk-side': makeSpriteAsset(MAGE_LOCOMOTION.walk.right),
+    'walk-up': makeSpriteAsset(MAGE_LOCOMOTION.walk.up)
 };
 
-// ... Legacy ...
-const drawXuanmenMountV2 = (ctx: CanvasRenderingContext2D, time: number) => {
-    ctx.save(); ctx.translate(0, 32); ctx.scale(1, 0.45);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 0, 24, 24, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-};
-const drawXuanmenHighFidelityV5 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => { };
-const drawCultivatorAttackV5 = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => { };
-
-// =====================================================================
-// MAGIC CIRCLE RENDERER
-// =====================================================================
-const drawMagicCircle = (ctx: CanvasRenderingContext2D, circleImg: HTMLImageElement, time: number) => {
-    if (!circleImg.complete || circleImg.naturalWidth === 0) return;
-
-    ctx.save();
-    ctx.translate(0, 15);
-
-    const totalFrames = 30;
-    const duration = 300; // Super Fast (30 frames in 0.3s) - Turbo Spin
-    const frameIndex = Math.floor((time % duration) / duration * totalFrames);
-
-    const cols = 5;
-    const fw = circleImg.naturalWidth / cols;
-    const fh = circleImg.naturalHeight / 6;
-
-    const col = frameIndex % cols;
-    const row = Math.floor(frameIndex / cols);
-
-    ctx.scale(1, 0.6);
-    ctx.globalCompositeOperation = 'lighter';
-
-    const size = 114.8; // [V5] 140 * 0.82
-    ctx.drawImage(circleImg, col * fw, row * fh, fw, fh, -size / 2, -size / 2, size, size);
-
-    ctx.restore();
+const ULTIMATE_BODY_ASSETS: Readonly<Record<
+    MageUltimateBodyPhase,
+    CharacterSpriteGridAsset
+>> = {
+    opening: makeSpriteAsset(MAGE_BODY_ACTION_MANIFEST.opening.asset),
+    hold: makeSpriteAsset(MAGE_BODY_ACTION_MANIFEST.hold.asset),
+    closing: makeSpriteAsset(MAGE_BODY_ACTION_MANIFEST.closing.asset),
 };
 
-
-// =====================================================================
-// MAIN DRAW ENTRY
-// =====================================================================
-
-const CHAR_ASSETS = {
-    FRONT: new Image(),
-    BACK: new Image(),
-    RIGHT: new Image(),
-    CAST_1: new Image(),
-    CAST_2: new Image(),
-    CAST_3: new Image(),
-    CAST_4: new Image(),
-    STRIP_FRONT: new Image(),
-    STRIP_BACK: new Image(),
-    STRIP_SIDE: new Image(),
-    SKILLS: [new Image(), new Image(), new Image(), new Image()],
-    MAGIC_CIRCLE: new Image()
-};
+const ULTIMATE_IGNITION_BEATS = Array.from(
+    { length: 12 },
+    (_, sequenceOrdinal) => getMageUltimateRitualIgnitionAtMs(sequenceOrdinal),
+);
 
 let assetsLoaded = false;
+
 const initAssets = () => {
     if (assetsLoaded) return;
 
-    CHAR_ASSETS.FRONT.src = '/assets/玄士建模/processed/mage_front.png';
-    CHAR_ASSETS.BACK.src = '/assets/玄士建模/processed/mage_back.png';
-    CHAR_ASSETS.RIGHT.src = '/assets/玄士建模/processed/mage_right.png';
-
-    CHAR_ASSETS.CAST_1.src = '/assets/玄士建模/processed/mage_cast_1.png';
-    CHAR_ASSETS.CAST_2.src = '/assets/玄士建模/processed/mage_cast_2.png';
-    CHAR_ASSETS.CAST_3.src = '/assets/玄士建模/processed/mage_cast_3.png';
-    CHAR_ASSETS.CAST_4.src = '/assets/玄士建模/processed/mage_cast_4.png';
-
-    CHAR_ASSETS.STRIP_FRONT.src = '/assets/玄士建模/processed/walk_front_strip.png';
-    CHAR_ASSETS.STRIP_BACK.src = '/assets/玄士建模/processed/walk_back_strip.png';
-    CHAR_ASSETS.STRIP_SIDE.src = '/assets/玄士建模/processed/walk_side_strip.png';
-
-    for (let i = 0; i < 4; i++) {
-        CHAR_ASSETS.SKILLS[i].src = `/assets/玄士建模/processed/mage_skill${i + 1}.png`;
+    for (const asset of Object.values(CHAR_ASSETS)) {
+        loadCharacterSpriteGridAsset(asset);
     }
-
-    // Magic Circle (Aligned)
-    CHAR_ASSETS.MAGIC_CIRCLE.src = '/assets/vfx/magic_circle_aligned.png';
-
+    for (const asset of Object.values(ULTIMATE_BODY_ASSETS)) {
+        loadCharacterSpriteGridAsset(asset);
+    }
     assetsLoaded = true;
 };
 
-export const drawXuanmenSprite = (ctx: CanvasRenderingContext2D, entity: Entity, time: number) => {
-    initAssets();
+const drawGroundShadow = (ctx: CanvasRenderingContext2D) => {
     ctx.save();
+    ctx.fillStyle = 'rgba(36, 55, 47, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 17, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+};
 
-    // 1. Draw Magic Circle
-    if (CHAR_ASSETS.MAGIC_CIRCLE.complete) {
-        drawMagicCircle(ctx, CHAR_ASSETS.MAGIC_CIRCLE, time);
+const getUltimateBodySelection = (entity: Entity): Readonly<{
+    asset: CharacterSpriteGridAsset;
+    frame: number;
+}> => {
+    const elapsedMs = Math.max(0, entity.mageS4CastElapsedMs || 0);
+    const durations = MAGE_COMBAT_TUNING.ultimate.phaseDurationsMs;
+    if (entity.mageS4CastPhase === 'RISING') {
+        return {
+            asset: ULTIMATE_BODY_ASSETS.opening,
+            frame: resolveMageBodyActionFrame(
+                MAGE_BODY_ACTION_MANIFEST.opening,
+                elapsedMs,
+            ),
+        };
+    }
+    if (entity.mageS4CastPhase === 'ENDING') {
+        const endingStart = durations.rising + durations.active + durations.burning;
+        return {
+            asset: ULTIMATE_BODY_ASSETS.closing,
+            frame: resolveMageBodyActionFrame(
+                MAGE_BODY_ACTION_MANIFEST.closing,
+                Math.max(0, elapsedMs - endingStart),
+            ),
+        };
+    }
+    return {
+        asset: ULTIMATE_BODY_ASSETS.hold,
+        frame: 0,
+    };
+};
+
+const getUltimateBodyScale = (entity: Entity): Readonly<{
+    x: number;
+    y: number;
+}> => {
+    if (prefersReducedMageVfxMotion()) return { x: 1, y: 1 };
+    const elapsedMs = Math.max(0, entity.mageS4CastElapsedMs || 0);
+    const durations = MAGE_COMBAT_TUNING.ultimate.phaseDurationsMs;
+    const breath = Math.sin(elapsedMs * 0.0046);
+    let response = 0;
+
+    if (entity.mageS4CastPhase === 'RISING') {
+        // A restrained body response on each ordered ignition. The sprite is
+        // scaled around its planted-foot origin, so it never drifts off the
+        // central dais while the upper body visibly answers the altar.
+        response = ULTIMATE_IGNITION_BEATS.reduce((strongest, beatAtMs) => {
+            const beatProgress = (elapsedMs - beatAtMs) / 118;
+            if (beatProgress < 0 || beatProgress > 1) return strongest;
+            return Math.max(
+                strongest,
+                Math.sin(beatProgress * Math.PI) * 0.006,
+            );
+        }, 0);
+    } else if (entity.mageS4CastPhase === 'BURNING') {
+        const burningStart = durations.rising + durations.active;
+        const burstProgress = Math.min(
+            1,
+            Math.max(0, (elapsedMs - burningStart) / 360),
+        );
+        response = Math.sin(burstProgress * Math.PI) * 0.01;
     }
 
-    // 2. Global Hover
-    const t = time * 0.003;
-    const hover = Math.sin(t) * 4 - 8;
-    ctx.translate(0, hover);
+    return {
+        x: 1 + breath * 0.003 + response,
+        y: 1 - breath * 0.002 - response * 0.7,
+    };
+};
 
-    // 3. Direction Logic
-    // entity.facing is set by CombatSystem on every attack (line 1182) to face the mouse.
-    // During attack, we must trust it. During idle/move, we use velocity.
-    let dir = entity.facing || 1;
+export const drawXuanmenSprite = (
+    ctx: CanvasRenderingContext2D,
+    entity: Entity,
+    time: number
+) => {
+    initAssets();
 
-    const isAttacking = entity.attackAnim && entity.attackAnim > 0;
-
-    let sprite = CHAR_ASSETS.FRONT;
-    let customScale = 0.28;
-    let shouldFlip = false;
-    let useStrip = false;
-    let currentFrameIndex = 0;
-
-    // [FIX] Mage uses skillState, NOT swordsmanState (that's for Samurai)
+    const animation = getMageAnimationSnapshot(entity, time);
+    const isAttacking = Boolean(entity.attackAnim && entity.attackAnim > 0);
     const skillState = entity.skillState;
-    const isSkillActive = skillState && (skillState.state === 'CHARGING' || skillState.state === 'AIMING');
+    const isSkillActive = Boolean(
+        skillState &&
+        (skillState.state === 'CHARGING' || skillState.state === 'AIMING')
+    );
+    const isUltimateCasting = Boolean(entity.mageS4Casting);
 
-    if (isSkillActive || isAttacking) {
-        // --- ATTACK STATE ---
-        // Map skillId to specific CAST sprite
-        if (skillState?.skillId === 'x4') {
-            sprite = CHAR_ASSETS.CAST_4;
-            customScale = 0.2624; // [V5] 0.32 * 0.82
-        } else if (skillState?.skillId === 'x3') {
-            sprite = CHAR_ASSETS.CAST_3;
-        } else if (skillState?.skillId === 'x2') {
-            sprite = CHAR_ASSETS.CAST_2;
-        } else if (skillState?.skillId === 'x1') {
-            sprite = CHAR_ASSETS.CAST_1;
-        } else {
-            // Basic Attack (no skillState)
-            sprite = CHAR_ASSETS.CAST_1;
-        }
+    ctx.save();
+    drawGroundShadow(ctx);
 
-        if (dir < 0) shouldFlip = true;
-
-        if (skillState?.skillId === 'x4') {
-            // Shake for Ult
-            ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
-        } else {
-            customScale = 0.25256; // [V5] 0.308 * 0.82
-            // Subtle shake for others
-            ctx.translate((Math.random() - 0.5) * 1, (Math.random() - 0.5) * 1);
-        }
-
-    } else {
-        // --- MOVEMENT/IDLE STATE ---
-        // Always Floating Front View
-        useStrip = true;
-        currentFrameIndex = 0;
-
-        sprite = CHAR_ASSETS.STRIP_FRONT;
-
-        // Horizontal Flip
-        const vx = entity.velocity?.x || 0;
-        if (vx < 0) shouldFlip = true;
-    }
-
-    // 4. Render
-    if (sprite.complete && sprite.naturalWidth > 0) {
-        ctx.save();
-
-        let sw, sh, sx, sy;
-
-        if (useStrip) {
-            const totalFrames = 4;
-            const fullHeight = sprite.naturalHeight;
-            const frameWidth = sprite.naturalWidth / totalFrames;
-
-            sw = frameWidth;
-            sh = fullHeight;
-            sx = currentFrameIndex * frameWidth;
-            sy = 0;
-
-        } else {
-            sw = sprite.naturalWidth;
-            sh = sprite.naturalHeight;
-            sx = 0;
-            sy = 0;
-        }
-
-        const W = sw * customScale;
-        const H = sh * customScale;
-
-
-        // NOTE: renderSystem.ts Line 392 already applies ctx.scale(facing, 1)
-        // So we do NOT need to flip here - just draw normally
-        ctx.drawImage(sprite, sx, sy, sw, sh, -W / 2, -H + 10, W, H);
-
+    if (isUltimateCasting) {
+        const selection = getUltimateBodySelection(entity);
+        const bodyScale = getUltimateBodyScale(entity);
+        ctx.scale(bodyScale.x, bodyScale.y);
+        drawCharacterSpriteGridFrame(
+            ctx,
+            selection.asset,
+            selection.frame,
+        );
         ctx.restore();
+        return;
     }
 
+    const action: MageAction =
+        animation.isMoving && !isSkillActive && !isAttacking ? 'walk' : 'idle';
+    const asset = CHAR_ASSETS[`${action}-${animation.direction}`];
+    const frameIndex = action === 'walk'
+        ? Math.floor(
+            animation.walkFrame *
+            asset.asset.frames /
+            MAGE_ART_DIRECTION.walkFrames
+        )
+        : animation.idleFrame;
+
+    // Only the side view is mirrored. Front and back keep their authored
+    // asymmetry, so talismans and sword placement do not jump between sides.
+    if (animation.direction === 'side') {
+        ctx.scale(animation.horizontalFacing, 1);
+    }
+
+    drawCharacterSpriteGridFrame(ctx, asset, frameIndex);
     ctx.restore();
 };

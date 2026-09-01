@@ -1,12 +1,22 @@
 
 
 import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from '@/constants';
-import { Entity, GameState, MapType, ItemType, TileType } from '@/types';
+import { DecorationType, Entity, GameState, MapType, ItemType, TileType } from '@/types';
 import { AudioSystem } from '@/services/audioSystem';
 import { CampManager } from '@/src/features/camp/CampManager';
 import { scoreManager } from '@/src/features/rogue/systems/ScoreManager';
 import { EnemyRegistry } from '@/src/features/enemies/EnemyRegistry';
 import { GLOBAL_GOD_MODE } from '@/hooks/useSandboxControls'; // [FIX] Import global God Mode state
+import { MapSceneId } from '@/src/features/maps/types';
+import { STARFALL_ANCHORS } from '@/src/features/maps/starfall-valley/config';
+import {
+    applyDamageToEnemy,
+    getMageFiveElementBlockChance,
+    getSoulHarvestKnotCount,
+    MAGE_VULNERABILITY_MULTIPLIER,
+    normalizeSoulHarvestCount,
+    SOUL_HARVEST_MAX_SOULS,
+} from '@/src/features/combat/DamageLogic';
 
 const isTileBlocking = (tile: TileType) => {
     return tile === TileType.WATER || tile === TileType.MOUNTAIN;
@@ -36,21 +46,42 @@ export const spawnEnemy = (
     stats: GameState,
     lastSpawnTime: number,
     now: number,
-    map?: TileType[][]
+    map?: TileType[][],
+    sceneId?: MapSceneId,
 ): number => { // Returns new lastSpawnTime
     // [FAILSAFE] Block spawning completely on Training Grid
     if (stats.currentMapType === MapType.TRAINING_GRID) {
         return lastSpawnTime;
     }
 
+    if (sceneId === MapSceneId.STARFALL_VALLEY) {
+        const arrivalX = STARFALL_ANCHORS.spawn.x * TILE_SIZE + TILE_SIZE / 2;
+        const arrivalY = STARFALL_ANCHORS.spawn.y * TILE_SIZE + TILE_SIZE / 2;
+        const playerInArrivalWard =
+            Math.hypot(player.pos.x - arrivalX, player.pos.y - arrivalY) < 330;
+        if (playerInArrivalWard) {
+            // Keep the arrival ward genuinely calm. Returning `now` also
+            // resets the interval, preventing a backlog spawn the instant the
+            // player steps off the south stairs.
+            return now;
+        }
+    }
+
     // Spawn Rate logic
-    const spawnRate = (1800 - (stats.wave * 20));
+    // Some endless/transition states do not initialise `wave`. Letting
+    // `undefined` flow into this expression produces NaN, which makes the
+    // interval guard fail open and spawns an enemy every animation frame.
+    const wave = Number.isFinite(stats.wave) ? stats.wave : 1;
+    const spawnRate = Math.max(450, 1800 - wave * 20);
     if (now - lastSpawnTime < spawnRate) return lastSpawnTime;
     if (enemies.length >= 60) return lastSpawnTime;
 
     const playerX = player.pos.x;
     const playerY = player.pos.y;
-    const spawnRadius = 800;
+    // Keep Starfall's arrival court readable as a calm landmark. Enemies still
+    // spawn around the roaming player, but begin far enough away that the first
+    // landing shot and stair exit are not immediately buried under a mob pile.
+    const spawnRadius = sceneId === MapSceneId.STARFALL_VALLEY ? 1400 : 800;
 
     let x = 0;
     let y = 0;
@@ -81,6 +112,11 @@ export const spawnEnemy = (
     if (isIce) {
         if (typeRoll > 0.85) { type = 'YETI'; }
         else { type = 'ICE_SLIME'; }
+    } else if (sceneId === MapSceneId.STARFALL_VALLEY) {
+        // Red code-drawn mushrooms do not belong to Starfall's visual grammar.
+        // Keep the established slime/boar ecology until a dedicated ranged
+        // talisman spirit is authored for this realm.
+        type = typeRoll > 0.88 ? 'TANK' : 'CHASER';
     } else {
         if (typeRoll > 0.85) { type = 'TANK'; }
         else if (typeRoll > 0.65) { type = 'SHOOTER'; }
@@ -246,7 +282,14 @@ const getObstacleRepulsion = (
     return { x: repX, y: repY };
 };
 
-const checkCollision = (x: number, y: number, r: number, map: TileType[][], decorations: Entity[]) => {
+const checkCollision = (
+    x: number,
+    y: number,
+    r: number,
+    map: TileType[][],
+    decorations: Entity[],
+    props: Entity[],
+) => {
     // 1. Map Boundaries
     if (x < 0 || x > MAP_WIDTH * TILE_SIZE || y < 0 || y > MAP_HEIGHT * TILE_SIZE) return true;
 
@@ -255,6 +298,20 @@ const checkCollision = (x: number, y: number, r: number, map: TileType[][], deco
     const tileY = Math.floor(y / TILE_SIZE);
     if (tileY >= 0 && tileY < MAP_HEIGHT && tileX >= 0 && tileX < MAP_WIDTH) {
         if (isTileBlocking(map[tileY][tileX])) return true;
+    }
+
+    // The reception altar is a protected arrival court. Player traversal and
+    // stair elevation are handled by the player physics layer, while enemies
+    // treat the dais as a closed sanctuary so the landing shot cannot become
+    // an unreadable mob pile.
+    const receptionAltar = props.find(
+        prop => prop.subtype === DecorationType.RECEPTION_ALTAR,
+    );
+    if (receptionAltar) {
+        const sanctuaryRadius = 138 + r;
+        if (Math.hypot(x - receptionAltar.pos.x, y - receptionAltar.pos.y) < sanctuaryRadius) {
+            return true;
+        }
     }
 
     return false;
@@ -289,9 +346,33 @@ export const updateEnemies = (
             e.burnTickTimer = (e.burnTickTimer || 0) + timeScale;
             if (e.burnTickTimer >= 30) {
                 const burnDmg = stats.currentDamage * 0.1;
-                e.hp -= burnDmg;
+                applyDamageToEnemy(e, burnDmg);
                 addFloatingText(burnDmg.toFixed(0), e.pos.x, e.pos.y - 40, '#f97316');
                 e.burnTickTimer = 0;
+            }
+        }
+
+        // Migrate any in-flight legacy save/state that encoded vulnerability as
+        // a stun. Vulnerability must only affect incoming damage and must never
+        // suppress enemy movement or attacks.
+        if (e.stunType === 'VULNERABLE') {
+            e.mageVulnerableTimer = Math.max(
+                e.mageVulnerableTimer || 0,
+                e.stunTimer || 0,
+            );
+            e.mageVulnerableMultiplier = Math.max(
+                1,
+                e.mageVulnerableMultiplier || MAGE_VULNERABILITY_MULTIPLIER,
+            );
+            e.stunTimer = 0;
+            e.stunType = undefined;
+        }
+
+        if (e.mageVulnerableTimer && e.mageVulnerableTimer > 0) {
+            e.mageVulnerableTimer = Math.max(0, e.mageVulnerableTimer - timeScale);
+            if (e.mageVulnerableTimer === 0) {
+                e.mageVulnerableMultiplier = undefined;
+                e.mageVulnerabilitySourceId = undefined;
             }
         }
 
@@ -626,11 +707,10 @@ export const updateEnemies = (
 
                     if (isAttacking) {
                         goalX = 0; goalY = 0;
-                        // Charge Up Visual (Text)
-                        if (Math.floor(e.specialAttackTimer) % 30 === 0) {
-                            addFloatingText("...", e.pos.x + (Math.random() - 0.5) * 40, e.pos.y - 60, '#facc15', 0.8);
-                        }
+                        // Channeling: silent focus (no floating text spam)
+                        e.customState = 'CHANNELING';
                     } else {
+                        if (e.customState === 'CHANNELING') e.customState = undefined;
                         goalX = (dx / dist) * drummerSpeed;
                         goalY = (dy / dist) * drummerSpeed;
                     }
@@ -646,7 +726,7 @@ export const updateEnemies = (
                             const targetX = player.pos.x;
                             const targetY = player.pos.y;
 
-                            addFloatingText("天雷!", e.pos.x, e.pos.y - 80, '#facc15', 2.0);
+                            addFloatingText("天雷", e.pos.x, e.pos.y - 80, '#93c5fd', 1.2);
 
                             // Visual Indicator (Warning) - Projectile handles render
                             projectiles.push({
@@ -665,7 +745,7 @@ export const updateEnemies = (
 
                         } else {
                             // Skill 2: Thunder Zone (Self AOE)
-                            addFloatingText("雷狱!", e.pos.x, e.pos.y - 60, '#3b82f6', 2.0);
+                            addFloatingText("雷狱", e.pos.x, e.pos.y - 60, '#60a5fa', 1.2);
                             triggerShake(20, 10);
                             audioManager.playExplosion();
 
@@ -760,9 +840,9 @@ export const updateEnemies = (
             if (map) {
                 // X Movement
                 let nextX = e.pos.x + e.velocity.x * timeScale;
-                if (checkCollision(nextX, e.pos.y, e.radius, map, decorations)) {
+                if (checkCollision(nextX, e.pos.y, e.radius, map, decorations, props)) {
                     // If hitting wall in X, check if we are ALREADY stuck inside
-                    if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations)) {
+                    if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations, props)) {
                         // Stuck! Push towards MAP CENTER to avoid sticking to player
                         const centerX = (MAP_WIDTH * TILE_SIZE) / 2;
                         const centerY = (MAP_HEIGHT * TILE_SIZE) / 2;
@@ -778,9 +858,9 @@ export const updateEnemies = (
 
                 // Y Movement
                 let nextY = e.pos.y + e.velocity.y * timeScale;
-                if (checkCollision(e.pos.x, nextY, e.radius, map, decorations)) {
+                if (checkCollision(e.pos.x, nextY, e.radius, map, decorations, props)) {
                     // If hitting wall in Y, check if we are ALREADY stuck inside
-                    if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations)) {
+                    if (checkCollision(e.pos.x, e.pos.y, e.radius, map, decorations, props)) {
                         // Stuck! Push towards player aggressively
                         const escapeAngle = Math.atan2(player.pos.y - e.pos.y, player.pos.x - e.pos.x);
                         e.pos.x += Math.cos(escapeAngle) * 2;
@@ -873,24 +953,48 @@ export const updateEnemies = (
                 }
 
                 // Common Heavy Feedback
-                e.hp -= stats.currentDamage * 0.5;
+                applyDamageToEnemy(e, stats.currentDamage * 0.5);
                 e.hitFlash = 20;
                 triggerShake(20, 20);
                 audioManager.playChargeReady();
                 stats.hitStopTimer = 6;
             }
             // Legacy passive block (fallback)
-            else if (!isInvuln && player.modifiers?.blockChance && Math.random() < player.modifiers.blockChance) {
-                blocked = true;
-                e.hp -= 20;
+            else if (!isInvuln) {
+                const equipmentBlockChance = player.modifiers?.blockChance || 0;
+                const earthBlockChance = getMageFiveElementBlockChance(player);
+                const totalBlockChance = Math.min(
+                    0.85,
+                    equipmentBlockChance + earthBlockChance,
+                );
+                if (totalBlockChance > 0 && Math.random() < totalBlockChance) {
+                    blocked = true;
+                    applyDamageToEnemy(e, 20);
 
-                // THROTTLE TEXT: Only show "Block" once every 500ms
-                const now = Date.now();
-                if (now - (player as any)._lastBlockTextTime > 500 || !(player as any)._lastBlockTextTime) {
-                    (player as any)._lastBlockTextTime = now;
-                    addFloatingText("格挡!", player.pos.x, player.pos.y - 40, '#bae6fd', 1.0);
+                    // Attribute paper/armour-owned blocks to their physical
+                    // orbiting body. Earth keeps the active earth token as its
+                    // readable source instead of impersonating another upgrade.
+                    const voidArmorWeight = player.modifiers?.hasVoidArmor
+                        ? Math.min(2, Math.max(1, player.modifiers.voidArmorStacks || 1)) * 0.12
+                        : 0;
+                    const paperCloneWeight = player.modifiers?.hasPaperClone ? 0.15 : 0;
+                    const physicalBlockWeight = voidArmorWeight + paperCloneWeight;
+                    if (physicalBlockWeight > 0) {
+                        const sourceRoll = Math.random() * physicalBlockWeight;
+                        player.mageBlockVfxSource = sourceRoll < voidArmorWeight
+                            ? 'void_armor'
+                            : 'paper_clone';
+                        player.mageBlockVfxTimer = 18;
+                    }
+
+                    // THROTTLE TEXT: Only show "Block" once every 500ms
+                    const now = Date.now();
+                    if (now - (player as any)._lastBlockTextTime > 500 || !(player as any)._lastBlockTextTime) {
+                        (player as any)._lastBlockTextTime = now;
+                        addFloatingText("格挡!", player.pos.x, player.pos.y - 40, '#bae6fd', 1.0);
+                    }
+                    triggerShake(5, 5);
                 }
-                triggerShake(5, 5);
             }
 
             // [CRITICAL FIX] Use GLOBAL_GOD_MODE instead of function parameter
@@ -924,6 +1028,7 @@ export const updateEnemies = (
                         player.hp = player.maxHp * 0.3; // Restore 30%
                         stats.playerHp = player.hp;
                         player.modifiers.chaosBarrierCooldown = 3600; // 60s cooldown
+                        player.chaosBarrierGuardTimer = 36;
                         // Trigger immunity (briefly)
                         player.dashTimer = 120; // 2 seconds of dash-like invuln
                         addFloatingText("混沌护盾!", player.pos.x, player.pos.y - 80, '#f472b6', 3.0);
@@ -967,11 +1072,32 @@ const handleEnemyDeath = (
 
     // MAGE EVO: Soul Harvest logic
     if (player.modifiers?.hasSoulHarvest) {
-        player.modifiers.soulCount = (player.modifiers.soulCount || 0) + 1;
-        // Every 10 souls add 1% damage bonus (max 50%)
-        const soulBonus = Math.min(0.5, Math.floor(player.modifiers.soulCount / 10) * 0.01);
-        // Note: Actual damage calc in CombatSystem should factor this in, 
-        // but we can also just nudge damageMult if preferred.
+        const currentSouls = normalizeSoulHarvestCount(player.modifiers.soulCount);
+        const collectBodies = player.mageSoulCollectBodies || (player.mageSoulCollectBodies = []);
+        const availableSoulSlots = SOUL_HARVEST_MAX_SOULS - currentSouls - collectBodies.length;
+        if (availableSoulSlots > 0) {
+            const dx = player.pos.x - e.pos.x;
+            const dy = player.pos.y - e.pos.y;
+            const distance = Math.max(1, Math.hypot(dx, dy));
+            const normalX = dx / distance;
+            const normalY = dy / distance;
+            const idCode = e.id.length > 0 ? e.id.charCodeAt(e.id.length - 1) : currentSouls;
+            const curveSide = idCode % 2 === 0 ? 1 : -1;
+            collectBodies.push({
+                id: `soul-collect-${e.id}-${currentSouls}`,
+                pos: { ...e.pos },
+                // Begin with a small sideways release before code-owned homing
+                // acceleration bends the knot back toward the player.
+                velocity: {
+                    x: -normalY * 2.6 * curveSide - normalX * 0.45,
+                    y: normalX * 2.6 * curveSide - normalY * 0.45,
+                },
+                age: 0,
+                duration: 48,
+            });
+        }
+        player.modifiers.soulCount = currentSouls;
+        player.modifiers.soulKnotCount = getSoulHarvestKnotCount(currentSouls);
     }
 
     audioManager.playExplosion();

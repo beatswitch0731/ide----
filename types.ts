@@ -27,6 +27,15 @@ export interface Vector2 {
     y: number;
 }
 
+/** Runtime-only soul body used by the Xuanshi harvest pull simulation. */
+export interface MageSoulCollectBody {
+    id: string;
+    pos: Vector2;
+    velocity: Vector2;
+    age: number;
+    duration: number;
+}
+
 export enum GameMode {
     ROGUE = 'ROGUE',      // Legacy/Default (maps to ENDLESS for backwards compatibility)
     STORY = 'STORY',
@@ -174,6 +183,7 @@ export enum BossType {
     CONSTRUCT = 'CONSTRUCT',
     TOXIC_TITAN = 'TOXIC_TITAN',
     DEVIL_BOY = 'DEVIL_BOY', // [NEW] Elite Boss
+    FROST_HETEROMORPH = 'FROST_HETEROMORPH', // [NEW] Ice Boss
     NONE = 'NONE'
 }
 
@@ -350,16 +360,19 @@ export interface PlayerModifiers {
     hasSealingArray?: boolean;    // S1 Evo: Nine-Character Seal
     hasVoidReflection?: boolean;  // S2 Evo: Celestial Repel
     hasVoidGate?: boolean;        // S3 Evo: Void Gate
-    hasNebulaField?: boolean;     // S4 Evo: Nebula Genesis
+    hasTaijiDomain?: boolean;     // S4 Evo: Taiji Domain Array
     hasMantraChanting?: boolean;  // Passive: Stationary Buff
     hasFiveElements?: boolean;    // Passive: Elemental Cycle
     hasDualCultivation?: boolean; // Passive: Yin Yang Balance (Renamed/Reworked)
+    hasVoidArmor?: boolean;       // Physical orbiting block plate
+    voidArmorStacks?: number;     // One plate per stack, capped at two
+    hasPaperClone?: boolean;      // Physical orbiting paper-clone block body
 
     // NEW Mage Evolutions
     hasTalismanStorm?: boolean;   // S1 Evo: Talisman auto-seek chain
     hasGravityCrush?: boolean;    // S2 Evo: Enemies crushed in center
     hasDimensionRift?: boolean;   // S3 Evo: Rift teleports player
-    hasCelestialWrath?: boolean;  // S4 Evo: Meteor shower after explosion
+    hasTiangangArray?: boolean;   // S4 Evo: Golden Rain Bombardment
     hasSpiritShield?: boolean;    // Passive: Auto-block damage
     hasYinYangHarmony?: boolean;  // Passive: Balance damage/healing
     voidWalker?: boolean;         // Epic: Teleport dash
@@ -377,6 +390,7 @@ export interface PlayerModifiers {
     hasSoulHarvest?: boolean;     // Passive Evo: Soul collection for damage
     hasChaosBarrier?: boolean;    // Passive Evo: Death-save shield
     soulCount?: number;           // Soul counter for Soul Harvest
+    soulKnotCount?: number;       // One visible knot per 10 souls, capped at five
     chaosBarrierCooldown?: number; // Cooldown timer for Chaos Barrier
 
     // [NEW] Camp Buffs (Roulette System)
@@ -445,6 +459,7 @@ export interface GameState {
     dashCooldownPct: number;
     activeEvent?: ActiveGameEvent | null;
     hitStopTimer?: number; // [NEW] Frames to freeze game for impact effect
+    gameWon?: boolean; // [NEW] Set to true when player ascends — triggers VictoryScreen
 }
 
 export type SwordState = 'ORBIT' | 'FLYING' | 'ATTACKING' | 'RETURNING' | 'BARRIER' | 'INTERCEPTOR' | 'HOMING' | 'TURRET';
@@ -468,6 +483,7 @@ export interface Entity {
 
     pos: Vector2;
     velocity: Vector2;
+    visualElevation?: number; // Render-only height above the flat navigation plane
     radius: number;
     color: string;
     hp: number;
@@ -500,6 +516,7 @@ export interface Entity {
     // Interactive Props
     swordArrayActive?: boolean; // Control state for Grand Plaza and Spirit Console
     targetPos?: Vector2; // For projectiles that target a specific position
+    sourcePos?: Vector2; // Explicit origin for code-laid paths such as Qimen traces
 
     owner?: 'player' | 'enemy';
     shrineType?: ShrineType;
@@ -559,8 +576,13 @@ export interface Entity {
     dashDir?: Vector2;
     footstepTimer?: number;
     stationaryTimer?: number;
+    mantraStacks?: number;
     fiveElementsTimer?: number;
     fiveElementsPhase?: number; // 0=Metal, 1=Wood, 2=Water, 3=Fire, 4=Earth
+    mageBlockVfxTimer?: number;
+    mageBlockVfxSource?: 'void_armor' | 'paper_clone';
+    mageSoulCollectBodies?: MageSoulCollectBody[];
+    chaosBarrierGuardTimer?: number;
 
     omnislash?: {
         active: boolean;
@@ -595,7 +617,20 @@ export interface Entity {
     // Taoist Skill Props
     s4TargetPos?: Vector2; // Used for Wan Fu Chao Zong confirmation targeting
     s4State?: string;
+    creationTime?: number;
+    mageBasicVolleyStep?: number;
+    mageEmpoweredTalisman?: boolean;
+    mageAppliesMark?: boolean;
+    mageVolleyIndex?: number;
+    mageVolleyCount?: number;
+    mageResonanceStacks?: number;
+    mageResonanceTargets?: number;
     s4Timer?: number;
+    mageS4ArrayId?: string;
+    mageS4Casting?: boolean;
+    mageS4CastElapsedMs?: number;
+    mageS4CastPhase?: 'RISING' | 'ACTIVE' | 'BURNING' | 'ENDING';
+    mageS4RitualAnchor?: Vector2;
 
     swordState?: SwordState;
     isDefensive?: boolean; // [V5] Buzzsaw mode: deflects enemy projectiles
@@ -616,6 +651,9 @@ export interface Entity {
     pullTimer?: number;
     stunTimer?: number;
     stunType?: string;
+    mageVulnerableTimer?: number;
+    mageVulnerableMultiplier?: number;
+    mageVulnerabilitySourceId?: string;
     burnTimer?: number;
     burnTickTimer?: number;
     specialAttackTimer?: number;
@@ -639,6 +677,17 @@ export interface Entity {
     skillState?: SkillState; // For Charge/Aim skills (S1, S2)
     markedByXuanmen?: boolean; // S1: Soul-Fixing Mark
     talismanStacks?: number; // S1: Stack count for damage scaling
+    talismanPreviousStacks?: number; // S1: Previous count for newest-mark animation
+    talismanStackChangedAt?: number; // S1: Wall-clock timestamp of the last applied mark
+    mageRewritten?: boolean;
+    mageRewriteState?: 'REWRITTEN_FRIENDLY';
+    mageRewriteTime?: number;
+    mageRewriteSourceId?: string;
+    mageRewriteSourceType?: 'CELESTIAL_REPEL';
+    mageRewriteOriginalProjectileType?: string;
+    mageTalismanStormEcho?: boolean;
+    mageLaunchDelayTicks?: number;
+    mageHomingTicksRemaining?: number;
     s2TargetPos?: Vector2; // S2: Aiming reticle position
     s3TargetPos?: Vector2; // S3: Aiming reticle position
 

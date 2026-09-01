@@ -239,6 +239,9 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
 
     const handleTriggerDash = () => {
         const player = playerRef.current;
+        // The ultimate is a rooted ritual. Reject dash before any movement
+        // state, cooldown or trail can be created during the cast.
+        if (player.mageS4Casting) return;
         if (player.dashCooldownTimer && player.dashCooldownTimer > 0) return;
         if (player.dashTimer && player.dashTimer > 0) return;
         if (player.omnislash && player.omnislash.active) return; // Disable dash during omnislash
@@ -817,6 +820,7 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                         if (Math.random() > 0.95) addFloatingText("这艘船无法穿越虚空风暴", player.pos.x, player.pos.y - 50, '#ef4444');
                     }
                 }
+            }
 
                 if (characterClass === CharacterClass.SAMURAI) {
                     // [V2 Cleanup] Spirit Blade Logic handled in SwordsmanLogic.ts
@@ -939,6 +943,18 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
 
                 for (let i = projectilesRef.current.length - 1; i >= 0; i--) {
                     const p = projectilesRef.current[i];
+
+                    // S4 is a stationary ritual controller with its own phase,
+                    // damage and cleanup logic. Never route it through ordinary
+                    // projectile collisions (an enemy touch used to delete the
+                    // whole altar in the middle of the cast).
+                    if (p.projectileType === 'TAOIST_S4_ARRAY') {
+                        if ((p.duration || 0) <= 0) {
+                            projectilesRef.current.splice(i, 1);
+                        }
+                        continue;
+                    }
+
                     p.pos.x += p.velocity.x * timeScale; p.pos.y += p.velocity.y * timeScale;
 
                     // --- INK DOMAIN PROCESSING ---
@@ -1653,7 +1669,19 @@ const RogueCanvas: React.FC<RogueCanvasProps> = ({
                         p.bladeState === 'STUCK'
                     );
                     if (stuckBlades.length >= 2) {
-                        RenderSystem.renderStarArrayWaves(ctx, stuckBlades, timeRef.current, cameraRef.current);
+                        ctx.save();
+                        ctx.strokeStyle = 'rgba(192, 132, 252, 0.4)';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([4, 4]);
+                        ctx.beginPath();
+                        for (let i = 0; i < stuckBlades.length; i++) {
+                            const p1 = stuckBlades[i].pos;
+                            const p2 = stuckBlades[(i + 1) % stuckBlades.length].pos;
+                            ctx.moveTo(p1.x, p1.y);
+                            ctx.lineTo(p2.x, p2.y);
+                        }
+                        ctx.stroke();
+                        ctx.restore();
                     }
                 }
 

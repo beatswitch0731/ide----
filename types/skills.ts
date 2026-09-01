@@ -63,14 +63,14 @@ export interface PlayerModifiers {
     hasSealingArray?: boolean;
     hasVoidReflection?: boolean;
     hasVoidGate?: boolean;
-    hasNebulaField?: boolean;
+    hasTaijiDomain?: boolean;
     hasMantraChanting?: boolean;
     hasFiveElements?: boolean;
     hasDualCultivation?: boolean;
     hasTalismanStorm?: boolean;
     hasGravityCrush?: boolean;
     hasDimensionRift?: boolean;
-    hasCelestialWrath?: boolean;
+    hasTiangangArray?: boolean;
     hasSpiritShield?: boolean;
     hasYinYangHarmony?: boolean;
     voidWalker?: boolean;

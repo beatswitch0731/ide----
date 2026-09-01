@@ -1,3 +1,8 @@
+import {
+    MAGE_VFX_PRELOAD_ENTRIES,
+    type MageVfxAssetId,
+} from '../src/features/characters/mage/MageVfxManifest';
+
 /**
  * AssetManager - 全局资源管理器
  * 
@@ -6,6 +11,7 @@
  */
 
 export type AssetId =
+    | MageVfxAssetId
     // Boss Sprites
     | 'BOSS_DEVIL_BOY_P1'
     | 'BOSS_DEVIL_BOY_P2'
@@ -38,6 +44,10 @@ export type AssetId =
     | 'VFX_VOID_KANJI'
     | 'VFX_MAGE_S3_VOID_GALAXY'
     | 'VFX_MAGE_S3_TILE'
+    | 'VFX_MAGE_S4_TAIJI'
+    | 'ENEMY_THUNDER_DRUMMER'
+    | 'VFX_MAGE_S4_SWORD'
+    | 'VFX_MAGE_S4_SWORD_V2'
     | 'VFX_TAOIST_ATLAS'
     | 'ENV_DRAGON_BG'
     // Toxic Titan Skills
@@ -50,6 +60,8 @@ export type AssetId =
 interface AssetEntry {
     id: AssetId;
     src: string;
+    fallbackSrcs?: readonly string[];
+    optional?: boolean;
     chromaKey?: 'magenta' | 'black' | 'corner' | 'white'; // Type of transparency processing
 }
 
@@ -95,9 +107,14 @@ const ASSET_MANIFEST: AssetEntry[] = [
     { id: 'VFX_VOID_KANJI', src: '/assets/vfx/void_kanji.png' },
     { id: 'VFX_MAGE_S3_VOID_GALAXY', src: '/assets/vfx/mage_s3_void_galaxy.png' },
     { id: 'VFX_MAGE_S3_TILE', src: '/assets/vfx/mage_s3_void_moon_tile.png' },
+    { id: 'VFX_MAGE_S4_TAIJI', src: '/assets/vfx/mage_s4_taiji.png' },
+    { id: 'ENEMY_THUNDER_DRUMMER', src: '/assets/enemies/thunder_drummer_final.png?v=3' },
+    { id: 'VFX_MAGE_S4_SWORD', src: '/assets/vfx/mage_s4_sword.png' },
+    { id: 'VFX_MAGE_S4_SWORD_V2', src: '/assets/vfx/tiangang_sword_v2.png' }, // 抠图脚本已除底色
 
     // Taoist VFX
     { id: 'VFX_TAOIST_ATLAS', src: '/assets/vfx/taoist/talisman_atlas.png' },
+    ...MAGE_VFX_PRELOAD_ENTRIES,
 
     // Environment
     { id: 'ENV_DRAGON_BG', src: '/assets/dragon_platform/bg.png' },
@@ -115,7 +132,12 @@ const ASSET_MANIFEST: AssetEntry[] = [
 class AssetManagerClass {
     private static instance: AssetManagerClass;
     private cache: Map<AssetId, HTMLCanvasElement | HTMLImageElement> = new Map();
+    private resolvedSources: Map<AssetId, string> = new Map();
     private loadingPromise: Promise<void> | null = null;
+    private targetedLoadingPromises: Map<
+        AssetId,
+        Promise<HTMLCanvasElement | HTMLImageElement | null>
+    > = new Map();
     private progress: number = 0;
     private onProgressCallback: ((progress: number) => void) | null = null;
 
@@ -158,7 +180,23 @@ class AssetManagerClass {
             if (isLargeAsset) console.log(`[AssetManager] Processing heavy asset: ${entry.id}...`);
 
             try {
-                const img = await this.loadImage(entry.src);
+                const sourceCandidates = [entry.src, ...(entry.fallbackSrcs || [])];
+                let img: HTMLImageElement | null = null;
+                let resolvedSource: string | null = null;
+                let lastError: unknown = null;
+                for (const source of sourceCandidates) {
+                    try {
+                        img = await this.loadImage(source);
+                        resolvedSource = source;
+                        break;
+                    } catch (error) {
+                        lastError = error;
+                    }
+                }
+                if (!img) {
+                    throw lastError || new Error('No source candidates for ' + entry.id);
+                }
+                if (resolvedSource) this.resolvedSources.set(entry.id, resolvedSource);
 
                 // Process transparency if needed
                 if (entry.chromaKey) {
@@ -168,7 +206,9 @@ class AssetManagerClass {
                     this.cache.set(entry.id, img);
                 }
             } catch (e) {
-                console.warn(`[AssetManager] Failed to load ${entry.id}:`, e);
+                if (!entry.optional) {
+                    console.warn('[AssetManager] Failed to load ' + entry.id + ':', e);
+                }
                 // Still count as loaded (failed), don't block others
             }
 
@@ -210,10 +250,76 @@ class AssetManagerClass {
     private loadImage(src: string): Promise<HTMLImageElement> {
         return new Promise((resolve, reject) => {
             const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = (e) => reject(e);
+            const timeout = window.setTimeout(() => {
+                reject(new Error(`Asset load timed out: ${src}`));
+            }, 8000);
+            img.onload = () => {
+                window.clearTimeout(timeout);
+                resolve(img);
+            };
+            img.onerror = (e) => {
+                window.clearTimeout(timeout);
+                reject(e);
+            };
             img.src = src;
         });
+    }
+
+    /**
+     * Recover one manifest asset after a transient preload miss (for example a
+     * cold dev-server timeout or an HMR session whose original loadAll() has
+     * already completed). Concurrent callers share one request; renderers can
+     * therefore ask for recovery without starting a request every frame.
+     */
+    public ensureLoaded(
+        id: AssetId,
+    ): Promise<HTMLCanvasElement | HTMLImageElement | null> {
+        const cached = this.cache.get(id);
+        if (cached) return Promise.resolve(cached);
+
+        const pending = this.targetedLoadingPromises.get(id);
+        if (pending) return pending;
+
+        const entry = ASSET_MANIFEST.find(candidate => candidate.id === id);
+        if (!entry) {
+            console.warn('[AssetManager] Unknown targeted asset: ' + id);
+            return Promise.resolve(null);
+        }
+
+        const request = (async (): Promise<HTMLCanvasElement | HTMLImageElement | null> => {
+            const sourceCandidates = [entry.src, ...(entry.fallbackSrcs || [])];
+            let lastError: unknown = null;
+
+            for (const source of sourceCandidates) {
+                // One immediate retry covers a single cold-server timeout while
+                // keeping the recovery bounded and idempotent.
+                for (let attempt = 0; attempt < 2; attempt += 1) {
+                    try {
+                        const image = await this.loadImage(source);
+                        const resolved = entry.chromaKey
+                            ? this.processTransparency(image, entry.chromaKey)
+                            : image;
+                        this.cache.set(entry.id, resolved);
+                        this.resolvedSources.set(entry.id, source);
+                        return resolved;
+                    } catch (error) {
+                        lastError = error;
+                    }
+                }
+            }
+
+            console.warn('[AssetManager] Failed to recover ' + entry.id + ':', lastError);
+            return null;
+        })();
+
+        this.targetedLoadingPromises.set(id, request);
+        const clearTargetedRequest = (): void => {
+            if (this.targetedLoadingPromises.get(id) === request) {
+                this.targetedLoadingPromises.delete(id);
+            }
+        };
+        void request.then(clearTargetedRequest, clearTargetedRequest);
+        return request;
     }
 
     /**
@@ -288,6 +394,10 @@ class AssetManagerClass {
      */
     public get(id: AssetId): HTMLCanvasElement | HTMLImageElement | null {
         return this.cache.get(id) || null;
+    }
+
+    public getResolvedSource(id: AssetId): string | null {
+        return this.resolvedSources.get(id) || null;
     }
 
     /**

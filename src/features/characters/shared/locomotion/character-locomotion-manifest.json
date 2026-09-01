@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "releaseId": "character-locomotion-anatomy-v2-s6-xuanshi-side-v2-restore-2026-08-30",
+  "activeBackend": "sprite8f",
+  "runtime": {
+    "runtimeScale": 0.52,
+    "walkFrames": 8,
+    "walkTicksPerFrame": 8,
+    "walkCycleDistance": 220,
+    "movementThreshold": 0.08,
+    "cellSize": 256,
+    "walkAnchorY": 16,
+    "idleAnchorY": 15,
+    "authoringFootLine": 224
+  },
+  "classes": {
+    "mage": {
+      "classId": "mage",
+      "assetVersion": "xuanshi-anatomy-v2-x4-side-v2-restored",
+      "mirrorLeftFromRight": true,
+      "idle": {
+        "down": {
+          "source": "/assets/art/sunny-paper/characters/xuanshi/idle-front/sheet-transparent.png",
+          "sha256": "d2e784deca38a829dfd50d526a14940097221cd0895b62f161066eb29ae988f1",
+          "frames": 4,
+          "rows": 2,
+          "cols": 2,
+          "frameOrder": [0, 1, 2, 3],
+          "anchorY": 15,
+          "integrityMode": "legacy-sheet-only"
+        },
+        "right": {
+          "source": "/assets/art/sunny-paper/characters/xuanshi/idle-side/sheet-transparent.png",
+          "sha256": "2f208d7ff25a4f21d1e9ea372b80e31a4dec32d888a433147d0006ac3725faf2",
+          "frames": 4,
+          "rows": 2,
+          "cols": 2,
+          "frameOrder": [0, 1, 2, 3],
+          "anchorY": 15,
+          "integrityMode": "legacy-sheet-only"
+        },
+        "up": {
+          "source": "/assets/art/sunny-paper/characters/xuanshi/idle-back/sheet-transparent.png",
+          "sha256": "d1d824fd968c89018ccb3088b967cb880aef776e2c8dac589b62c8ebfb3d4dac",
+          "frames": 4,
+          "rows": 2,
+          "cols": 2,
+          "frameOrder": [0, 1, 2, 3],
+          "anchorY": 15,
+          "integrityMode": "legacy-sheet-only"
+        }
+      },
+      "walk": {
+        "down": {
+          "source": "/assets/art/sunny-paper/characters/xuanshi/walk-front-8f-anatomy-v2-v5-canonical/sheet-transparent.png",
+          "sha256": "4f9f4db21a9ec90d6f2d17889d4dc87748064505115c07c7fd95e3b3878d9fc7",
+          "frames": 8,
+          "rows": 2,
+          "cols": 4,
+          "frameOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+          "anchorY": 16,
+          "integrityMode": "sheet-frames-metadata",
+          "artStatus": "gate-x4-approved"
+        },
+        "right": {
+          "source": "/assets/art/sunny-paper/characters/xuanshi/walk-side-8f-v2/sheet-transparent.png",
+          "sha256": "805e007404d161037e6a00e4323648c8ae4a84791abcf4bf5e06f73f1ccaeaa8",
+          "frames": 8,
+          "rows": 2,
+          "cols": 4,
+          "frameOrder": [1, 2, 3, 2, 4, 5, 6, 7],
+          "anchorY": 16,
+          "integrityMode": "legacy-sheet-only",
+          "artStatus": "user-restored-side-baseline-2026-08-30"
+        },
+        "up": {
+          "source": "/assets/art/sunny-paper/characters/xuanshi/walk-back-8f/sheet-transparent.png",
+          "sha256": "764e8b9b3450a3ec46466df67f52df6e800af56b035f9bf48c67bb98c4e28b7f",
+          "frames": 8,
+          "rows": 2,
+          "cols": 4,
+          "frameOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+          "anchorY": 16,
+          "integrityMode": "legacy-sheet-only",
+          "artStatus": "legacy-accepted-reference"
+        }
+      }
+    },
+    "swordsman": {
+      "classId": "swordsman",
+      "assetVersion": "swordsman-anatomy-v2-s6",
+      "mirrorLeftFromRight": true,
+      "rigSkinManifest": "/assets/art/sunny-paper/characters/swordsman/rig/xuanshi-humanoid-v1/skin-manifest.json",
+      "idle": {
+        "down": {
+          "source": "/assets/art/sunny-paper/characters/swordsman/anatomy-v2/master-front-v1/master-front-1.png",
+          "sha256": "3a6b4556d567be141d3f109c67fcadd49762f41f4256b65ef59fe914f865fff7",
+          "frames": 1,
+          "rows": 1,
+          "cols": 1,
+          "frameOrder": [0],
+          "anchorY": 16,
+          "integrityMode": "legacy-sheet-only"
+        },
+        "right": {
+          "source": "/assets/art/sunny-paper/characters/swordsman/anatomy-v2/master-side-v1/master-side-1.png",
+          "sha256": "35b9b34d7ff0fad05b00849b040cb0c914ad11c6abfd1d9ad8d4963d21f95ce2",
+          "frames": 1,
+          "rows": 1,
+          "cols": 1,
+          "frameOrder": [0],
+          "anchorY": 16,
+          "integrityMode": "legacy-sheet-only"
+        },
+        "up": {
+          "source": "/assets/art/sunny-paper/characters/swordsman/anatomy-v2/master-back-v1/master-back-1.png",
+          "sha256": "74c77ca98a8797c12a9c68479f0fcc35e7c142a221b4d755c1d6bf8f144b6471",
+          "frames": 1,
+          "rows": 1,
+          "cols": 1,
+          "frameOrder": [0],
+          "anchorY": 16,
+          "integrityMode": "legacy-sheet-only"
+        }
+      },
+      "walk": {
+        "down": {
+          "source": "/assets/art/sunny-paper/characters/swordsman/walk-front-8f-anatomy-v2-v11-canonical/sheet-transparent.png",
+          "sha256": "8490ba0654d2992ba7097951b933785027820c04e0575cecd3c457cbd7467b27",
+          "frames": 8,
+          "rows": 2,
+          "cols": 4,
+          "frameOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+          "anchorY": 16,
+          "integrityMode": "atomic-package-v1",
+          "artStatus": "gate-s6-approved"
+        },
+        "right": {
+          "source": "/assets/art/sunny-paper/characters/swordsman/walk-side-8f-anatomy-v2-v19-canonical/sheet-transparent.png",
+          "sha256": "e3b474c85f1585c3acfc7782e7b816ce5b1fcb0752a2b75028d93ef2e7b39383",
+          "frames": 8,
+          "rows": 2,
+          "cols": 4,
+          "frameOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+          "anchorY": 16,
+          "integrityMode": "atomic-package-v1",
+          "artStatus": "gate-s6-approved"
+        },
+        "up": {
+          "source": "/assets/art/sunny-paper/characters/swordsman/walk-back-8f-anatomy-v2-v5-canonical/sheet-transparent.png",
+          "sha256": "897d2712ecc4f7962c1e2e8bcb350ded93b65ae2965893f1e64fb7b37504fa2c",
+          "frames": 8,
+          "rows": 2,
+          "cols": 4,
+          "frameOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+          "anchorY": 16,
+          "integrityMode": "atomic-package-v1",
+          "artStatus": "gate-s6-approved"
+        }
+      }
+    }
+  }
+}

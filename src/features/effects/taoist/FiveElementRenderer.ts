@@ -177,13 +177,17 @@ export class FiveElementRenderer {
         if (this.particles.length === 0) this.initformation();
 
         const lifeTime = (Date.now() - (entity.creationTime || entity.createdAt || Date.now()));
-        const DURATION_RISING = 2400;
-        const DURATION_ACTIVE = 4300; // [UPGRADE] Extended +1s (3300 -> 4300)
+        const DURATION_RISING = 1000;
+        const DURATION_ACTIVE = 3000;
+        const DURATION_BURNING = 500;
+        const DURATION_ENDING = 800;
+
         let state = 'RISING'; let progress = 0;
 
         if (lifeTime < DURATION_RISING) { state = 'RISING'; progress = lifeTime / DURATION_RISING; }
         else if (lifeTime < DURATION_RISING + DURATION_ACTIVE) { state = 'ACTIVE'; progress = (lifeTime - DURATION_RISING) / DURATION_ACTIVE; }
-        else { state = 'BURNING'; progress = (lifeTime - (DURATION_RISING + DURATION_ACTIVE)) / 800; }
+        else if (lifeTime < DURATION_RISING + DURATION_ACTIVE + DURATION_BURNING) { state = 'BURNING'; progress = (lifeTime - (DURATION_RISING + DURATION_ACTIVE)) / DURATION_BURNING; }
+        else { state = 'ENDING'; progress = Math.min(1, (lifeTime - (DURATION_RISING + DURATION_ACTIVE + DURATION_BURNING)) / DURATION_ENDING); }
 
         const centerX = entity.pos.x; const centerY = entity.pos.y;
         const globalTransmutation = state === 'RISING' ? 0 : (state === 'ACTIVE' ? progress : 1.0);
@@ -230,7 +234,14 @@ export class FiveElementRenderer {
             } else if (state === 'BURNING') {
                 r = config.r + progress * 250;
                 yOffset = -progress * 500;
-                alpha = 1 - progress;
+                alpha = 1.0;
+            } else if (state === 'ENDING') {
+                // The Shattering: violent outward scatter and spin out of control
+                const scatterSpeed = 600 + p.swayPhase * 200; // varying escape velocity
+                r = config.r + 250 + Math.pow(progress, 1.5) * scatterSpeed;
+                yOffset = -500 - progress * (400 + p.swayPhase * 100);
+                alpha = 1.0 - progress; // Fade to nothing
+                pScale = 1.0 + progress * 0.5; // Slight expansion before disappearing
             } else {
                 r = config.r;
                 const swayX = Math.sin(time * 0.002 + p.swayPhase) * (config.breathAmp * 0.6);
@@ -242,13 +253,19 @@ export class FiveElementRenderer {
             if (alpha <= 0.01) return;
 
             const worldZ = Math.sin(currentAngle) * r;
+            let finalRotation = rotationAngleBase * 0.5 + p.id;
+            if (state === 'ENDING') {
+                // Add wild tumbling rotation dynamically in ENDING phase
+                finalRotation += progress * p.swayPhase * 15;
+            }
+
             renderList.push({
                 p,
                 screenX: centerX + Math.cos(currentAngle) * r,
                 screenY: centerY + (worldZ * perspective) - yOffset - 50,
                 depth: worldZ,
                 scale: Math.max(0.1, (0.7 + ((worldZ + 400) / 1000)) * pScale),
-                alpha, birthFlash, rotationAngle: (rotationAngleBase * 0.5 + p.id), r, yOffset, currentAngle
+                alpha, birthFlash, rotationAngle: finalRotation, r, yOffset, currentAngle
             });
         });
         renderList.sort((a, b) => a.depth - b.depth);
@@ -261,7 +278,7 @@ export class FiveElementRenderer {
         renderList.forEach(item => { if (item.depth <= 0) this.drawTalisman(ctx, item, rotationAcc); });
 
         // CORE PILLAR
-        if (state === 'ACTIVE' || state === 'BURNING' || (state === 'RISING' && progress > 0.3)) {
+        if (state === 'ACTIVE' || state === 'BURNING' || state === 'ENDING' || Math.max(0, (progress - 0.3) * 1.5) > 0) {
             ctx.save(); ctx.translate(centerX, centerY);
 
             let pillarOpacity = 0;
@@ -269,8 +286,10 @@ export class FiveElementRenderer {
                 pillarOpacity = Math.max(0, (progress - 0.3) * 1.5);
             } else if (state === 'ACTIVE') {
                 pillarOpacity = 1.0;
-            } else {
-                pillarOpacity = 1.0 - progress;
+            } else if (state === 'BURNING') {
+                pillarOpacity = 1.0; // 维持或者可以更亮
+            } else if (state === 'ENDING') {
+                pillarOpacity = 1.0 - progress; // 平滑衰减消失
             }
             pillarOpacity = Math.min(1, Math.max(0, pillarOpacity));
 
@@ -375,14 +394,16 @@ export class FiveElementRenderer {
         ctx.fillStyle = voidGrad; ctx.fill();
 
         if (state !== 'RISING' || progress > 0.25) {
-            const animT = state === 'RISING' ? (progress - 0.25) * 1.5 : (state === 'BURNING' ? 1 - progress : 1.0);
+            const animT = state === 'RISING' ? (progress - 0.25) * 1.5 : (state === 'ENDING' ? 1.0 - progress : 1.0);
             const globalAlpha = Math.max(0, animT);
+            const expandScale = state === 'ENDING' ? 1.0 + Math.pow(progress, 2) * 1.5 : 1.0;
             const trigramColor = transmutation > 0.5 ? '#f59e0b' : '#fbbf24';
 
             const glowIntensity = 10 + (pulseMultiplier - 0.9) * 100;
 
             const drawRingLayer = (yOffset: number, alphaMult: number) => {
                 ctx.save(); ctx.translate(0, yOffset);
+                ctx.scale(expandScale, expandScale); // 溃散时的爆裂放大
                 ctx.globalAlpha = Math.max(0, globalAlpha * alphaMult);
 
                 // A. Outer Bagua (Slow Clockwise)
@@ -467,47 +488,98 @@ export class FiveElementRenderer {
         ctx.globalAlpha = opacity;
         ctx.globalCompositeOperation = 'lighter';
 
-        // 1. Bottom Cap (Base)
+        // --- 0. 准备全局组 ---
+        // 为了使用全局遮罩 (destination-in) 而不影响底下已经画好的内容（地表/符纸），
+        // 最好在一个局部隔离的空间中作画。但当前 context 是连续的。
+        // 用一个聪明的方法：我们可以先画一个带有 Alpha Fade 遮罩的矩形，然后使用 source-in 把光柱内容涂上去；
+        // 为了最完美的性能，Canvas 2D 支持先画所有内容，然后盖一个 destination-in 的渐变。
+        // 但为了防止切断底部更早画的内容，我们需要将整个柱子装在一个离屏层或者单独保存的状态里。
+        // 不过由于我们在使用 lighter 模式，更简单的完美柔和做法是恢复我们之前的 cylinderGrad 并在 Y 轴施加透明度：
+
+        // 1. Bottom Cap (Base) & Radial Glow Pool (消除硬底边)
         ctx.save();
-        ctx.scale(1, 1);
-        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.2)';
+        ctx.translate(0, 0); // Ground zero
+        ctx.scale(1, capPerspective);
+
+        // 渲染与硬边融合的高光晕池 (Radial Glow Decal) - 增加幅度和亮度匹配
+        ctx.save();
+        ctx.globalAlpha = opacity; // 使用传递进来的整体护盘透明度
+        const glowR = rx * 2.5;
+        const groundGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, glowR);
+        groundGlow.addColorStop(0, 'rgba(255, 255, 255, 1.0)');  // 绝对核心爆亮
+        groundGlow.addColorStop(0.15, 'rgba(251, 191, 36, 0.9)'); // 琥珀强光扩展
+        groundGlow.addColorStop(0.4, 'rgba(245, 158, 11, 0.3)'); // 柔和过渡
+        groundGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');          // 完全消散的边缘
+
+        ctx.beginPath();
+        ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+        ctx.fillStyle = groundGlow;
         ctx.fill();
         ctx.restore();
 
-        // 2. Cylinder Body (Organic Wavering)
-        // Adjust gradient for roundness (Highlight in middle)
-        const cylinderGrad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-        cylinderGrad.addColorStop(0, 'rgba(251, 191, 36, 0.1)'); // Soft Edge
-        cylinderGrad.addColorStop(0.1, 'rgba(245, 158, 11, 0.5)'); // Rim
-        cylinderGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.9)'); // Core Highlight
-        cylinderGrad.addColorStop(0.9, 'rgba(245, 158, 11, 0.5)'); // Rim
-        cylinderGrad.addColorStop(1, 'rgba(251, 191, 36, 0.1)'); // Soft Edge
+        ctx.restore(); // [FIX] Restores the ctx.scale(1, capPerspective) from Line 500
 
-        ctx.fillStyle = cylinderGrad;
+        // --- 开启柱体独立层，准备应用完美 Alpha Mask ---
+        // 在新规范下，为了支持高级的 destination-in 遮罩而且不抹黑背景，
+        // 我们利用一个临时的 offscreen canvas（或者现代 context filter，不过兼容性起见使用 offscreen 最稳妥。但这里为了不引入复杂性，我们在绘制所有零件时，使用全局渐变填充而不是单色）
+        // 更好的办法是向整个 ctx group 应用 globalAlpha。但针对特定深度的渐变，我们回到最纯正的 2D 做法：修改 fillStyle 为带有垂直透明衰减的渐变！
 
-        // [Organic Bloom Pass]
+
+        // 2. Cylinder Body (Straight & Structured)
+        const fadeRatio = 180 / h; // 距离底部的羽化比例
+
+        // [Organic Bloom Pass] - 浅浅的外扩发光，增加柔和体积
         ctx.save();
-        ctx.globalAlpha = opacity * 0.4;
-        ctx.filter = 'blur(12px)';
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.6)'; // Gold Bloom
-        ctx.fillRect(-w / 2 - 10, -h, w + 20, h);
+        ctx.globalAlpha = opacity * 0.6; // 稍微提升以保持神秘感
+        ctx.filter = 'blur(16px)';
+        const bloomGrad = ctx.createLinearGradient(0, -h, 0, 0);
+        bloomGrad.addColorStop(0, 'rgba(251, 191, 36, 0.2)');
+        bloomGrad.addColorStop(1 - fadeRatio, 'rgba(251, 191, 36, 0.4)');
+        bloomGrad.addColorStop(1, 'rgba(251, 191, 36, 0)'); // 底部彻底消散
+        ctx.fillStyle = bloomGrad;
+        ctx.fillRect(-w / 2 - 20, -h, w + 40, h);
         ctx.restore();
 
-        // [Wavering Segments]
-        const segments = 32;
-        const segH = h / segments;
+        // [Main Pillar Volume with Pure Vertical Depth Fade]
+        // 让光柱回归直白。不再使用分片重叠，而是使用多层直线矩形和垂直衰减营造中心高亮的三维观感
 
-        for (let i = 0; i < segments; i++) {
-            const y0 = -h + i * segH;
-            // Wave function: Wind effect + Time
-            const wave = Math.sin(time * 0.003 + (i * 0.2)) * 6.0;
-            // Breathing width
-            const breath = Math.sin(time * 0.005 + (i * 0.1)) * 4.0;
+        ctx.save();
+        ctx.globalAlpha = opacity;
 
-            // Overlap slightly to prevent gaps
-            ctx.fillRect(-w / 2 + wave - breath, y0 - 1, w + breath * 2, segH + 2);
-        }
+        // --- Layer A: Ambient outer volume (Amber rim) ---
+        const outerGrad = ctx.createLinearGradient(0, -h, 0, 0);
+        outerGrad.addColorStop(0, 'rgba(251, 191, 36, 0.1)');
+        outerGrad.addColorStop(1 - fadeRatio, 'rgba(251, 191, 36, 0.25)');
+        outerGrad.addColorStop(1, 'rgba(251, 191, 36, 0.0)'); // 强制触底平滑消散
+        ctx.fillStyle = outerGrad;
+        ctx.fillRect(-w / 2, -h, w, h);
+
+        // --- Layer B: Core Highlight (White/Gold mix) ---
+        // 压暗原本的巨无霸白心，改为内敛的通透核心，并且两边加上模糊让它融合进外壳
+        ctx.save();
+        ctx.filter = 'blur(20px)';
+        const coreGrad = ctx.createLinearGradient(0, -h, 0, 0);
+        coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
+        coreGrad.addColorStop(1 - fadeRatio, 'rgba(255, 255, 255, 0.35)');
+        coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0.0)'); // 强制底平滑消散
+        ctx.fillStyle = coreGrad;
+        ctx.fillRect(-w * 0.3, -h, w * 0.6, h);
+        ctx.restore();
+
+        // --- Layer C: Sharp Edge Trim ---
+        // 为了维持“圆柱网格边缘清晰”的质感，特地描边，但同样执行垂直透明消散
+        const edgeGrad = ctx.createLinearGradient(0, -h, 0, 0);
+        edgeGrad.addColorStop(0, 'rgba(251, 191, 36, 0.3)');
+        edgeGrad.addColorStop(1 - fadeRatio, 'rgba(251, 191, 36, 0.6)');
+        edgeGrad.addColorStop(1, 'rgba(251, 191, 36, 0.0)'); // 极底消亡
+        ctx.strokeStyle = edgeGrad;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-w / 2, -h); ctx.lineTo(-w / 2, 0);
+        ctx.moveTo(w / 2, -h); ctx.lineTo(w / 2, 0);
+        ctx.stroke();
+
+        ctx.restore();
 
         // 3. Top Cap (Perspective Top) - Fade out
         ctx.save();
@@ -527,28 +599,55 @@ export class FiveElementRenderer {
         ctx.rect(-w / 2 + 10, -h, w - 20, h);
         ctx.clip();
 
-        // A. Rune Lines
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-        ctx.lineWidth = 2;
-        const flowSpeed = time * 0.4;
-        for (let offset = -90; offset <= 90; offset += 30) {
+        // A. 精巧能量流束 (Energy Streamers)
+        // 使用直线光束取代无规则能量，表现仪式阵法的秩序感
+        ctx.save();
+        ctx.lineWidth = 1.5;
+        const flowSpeed = time * 0.6;
+        for (let offset = -110; offset <= 110; offset += 15) {
             ctx.beginPath();
             ctx.moveTo(offset, 0);
             ctx.lineTo(offset, -h);
-            ctx.setLineDash([40, 30 + Math.random() * 20]);
-            ctx.lineDashOffset = -flowSpeed * (1 + Math.abs(offset) * 0.01);
+
+            // 越靠近中心亮度越高，边缘越透明 
+            const distRatio = Math.abs(offset) / (w / 2);
+            const baseAlpha = (1.0 - distRatio * 0.8) * 0.5; // 控制整体亮度，留出透气感
+
+            const streamGrad = ctx.createLinearGradient(0, -h, 0, 0);
+            const isGlitch = time % (offset * 10 || 1) < 20;
+            const rgb = isGlitch ? '255,255,255' : '251,191,36';
+            streamGrad.addColorStop(0, `rgba(${rgb}, ${baseAlpha * 0.5})`);
+            streamGrad.addColorStop(1 - fadeRatio, `rgba(${rgb}, ${baseAlpha * 1.5})`); // 靠近底面汇集高光
+            streamGrad.addColorStop(1, `rgba(${rgb}, 0)`); // 绝不跨越地表
+
+            // 不同的虚线样式和错落的速度
+            const dashLength = 60 + Math.random() * 80;
+            const spaceLength = 40 + Math.random() * 60;
+            ctx.setLineDash([dashLength, spaceLength]);
+            ctx.lineDashOffset = -flowSpeed * (1 + (offset % 3) * 0.5);
+            ctx.strokeStyle = streamGrad;
             ctx.stroke();
         }
+        ctx.restore();
 
         // B. Ascending Golden Scriptures
+        ctx.save();
         ctx.font = 'bold 24px serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = this.PALETTE.GOLD.LIGHT;
         this.scriptures.forEach(s => {
-            ctx.globalAlpha = opacity * s.opacity;
-            // Parabola distribution for cylinder curvature? Keep simple for now
+            const distFromG = -s.y;
+            let yFade = 1.0;
+            if (distFromG < 180 && distFromG >= 0) {
+                const t = Math.max(0, distFromG / 180);
+                yFade = t * t * (3 - 2 * t);
+            } else if (distFromG < 0) {
+                yFade = 0;
+            }
+            ctx.globalAlpha = opacity * s.opacity * yFade;
             ctx.fillText(s.char, s.x, s.y);
         });
+        ctx.restore();
 
         // C. Qi Motes (Chaotic Energy)
         this.drawQiActiveMotes(ctx, time, opacity);
@@ -578,6 +677,14 @@ export class FiveElementRenderer {
             ctx.save();
             ctx.translate(0, yScroll);
             ctx.scale(1, 0.25);
+
+            // 同样为云雾施加针对底部的消失羽化，避免在边缘突然截断
+            const cloudDist = -yScroll;
+            let cloudAlpha = 1.0;
+            if (cloudDist < 200) {
+                cloudAlpha = Math.max(0, cloudDist / 200);
+            }
+            ctx.globalAlpha = opacity * cloudAlpha;
 
             const cloudGrad = ctx.createRadialGradient(0, 0, spiralW * 0.4, 0, 0, spiralW / 2);
             cloudGrad.addColorStop(0, 'rgba(251, 191, 36, 0)');
