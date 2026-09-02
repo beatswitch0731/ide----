@@ -17,9 +17,26 @@ import { Entity, CharacterClass, GameState, Vector2, ElementalType, PropType } f
 import { AudioSystem } from '../services/audioSystem';
 import { inputManager } from '@/src/features/input/InputManager'; // [NEW] Input Singleton
 import NewAudioManager from '../services/AudioManager'; // [RESTORED]
-import { calculateDamageMultiplier } from '@/src/features/combat/DamageLogic';
+import {
+    applyDamageToEnemy,
+    calculateDamageMultiplier,
+    calculateMageSkillCooldownMultiplier,
+    calculateRangeMultiplier,
+} from '@/src/features/combat/DamageLogic';
 import { triggerSwordsmanSkill, releaseSwordsmanSkill } from '@/src/features/characters/swordsman/SwordsmanLogic';
 import { updateTaoistS4Array } from '@/src/features/combat/logic/TaoistS4Logic';
+import {
+    appendMageElementFormationNode,
+    beginMageCastAction,
+    clampMageCastTarget,
+    createMageElementFormation,
+    fireMageBasicAttack,
+    getMageUltimateReactionPreview,
+    MAGE_ELEMENT_FORMATION_TYPE,
+    MAGE_COMBAT_TUNING,
+    prefersReducedMageVfxMotion,
+    resolveMageFormationPlacement,
+} from '@/src/features/characters/mage';
 
 export interface CombatContext {
     player: Entity;
@@ -37,6 +54,7 @@ export interface CombatContext {
     lastShotTime: number;
     setLastShotTime: (t: number) => void;
     zoom?: number;
+    timeScale?: number;
     noCooldown?: boolean; // [NEW] Support for Sandbox Mode
 }
 
@@ -56,6 +74,55 @@ const spawnParticle = (particles: Entity[], pos: Vector2, color: string, count: 
             color: color, hp: 0, maxHp: 0, duration: 20 + Math.random() * 20, maxDuration: 40
         });
     }
+};
+
+const detonateMageSoulMarks = (
+    ctx: CombatContext,
+    baseDamage: number,
+    damageMultiplier: number,
+): number => {
+    const { enemies, projectiles, addFloatingText } = ctx;
+    const markedEnemies = enemies.filter(enemy => (
+        (enemy.talismanStacks || 0) > 0 && !enemy.deathTimer
+    ));
+    for (const enemy of markedEnemies) {
+        const stacks = enemy.talismanStacks || 1;
+        const soulEdict = MAGE_COMBAT_TUNING.soulEdict;
+        let totalDamage = baseDamage
+            * damageMultiplier
+            * (
+                soulEdict.firstMarkDamageRatio
+                + soulEdict.extraMarkDamageRatio * Math.max(0, stacks - 1)
+            );
+        if (enemy.enemyType?.startsWith('BOSS')) {
+            totalDamage *= soulEdict.bossDamageMultiplier;
+            addFloatingText('克制!', enemy.pos.x, enemy.pos.y - 120, '#ef4444', 2);
+        }
+
+        applyDamageToEnemy(enemy, totalDamage);
+        enemy.hitFlash = 15;
+        enemy.talismanStacks = 0;
+        projectiles.push({
+            id: `MAGE_SOUL_EDICT_${Math.random()}`,
+            type: 'projectile',
+            projectileType: 'MAGE_SOUL_EDICT_IMPACT',
+            pos: { x: enemy.pos.x, y: enemy.pos.y },
+            velocity: { x: 0, y: 0 },
+            radius: 72,
+            color: '#B94B3F',
+            hp: 1,
+            maxHp: 1,
+            damage: 0,
+            duration: MAGE_COMBAT_TUNING.animation.skillImpactDurationTicks,
+            maxDuration: MAGE_COMBAT_TUNING.animation.skillImpactDurationTicks,
+            params: {
+                mageVfxPhase: 'detonate',
+                eventType: 'soul_edict_detonate',
+                targetEntityId: enemy.id,
+            },
+        });
+    }
+    return markedEnemies.length;
 };
 
 // [NEW] Bullet Deflection System for Samurai Buzzsaw
@@ -335,8 +402,18 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
     }
 
     const now = Date.now();
+    const mods = player.modifiers || {} as any;
     const readyAt = player.cooldowns?.[skill.id] || 0;
-    if (now < readyAt && !ctx.noCooldown) return; // [SANDBOX] Check No Cooldown
+    const isMageFormationRecast = (
+        characterClass === CharacterClass.MAGE
+        && slotIndex === 2
+        && projectiles.some(projectile => (
+            projectile.projectileType === MAGE_ELEMENT_FORMATION_TYPE
+            && projectile.ownerId === player.id
+            && (projectile.duration || 0) > 0
+        ))
+    );
+    if (now < readyAt && !ctx.noCooldown && !isMageFormationRecast) return;
 
     // [FIX] Skill 2 (Five Elements) is now a hold-to-charge skill with persistent swords.
     // We MUST allow re-triggering to start the charging phase.
@@ -347,17 +424,25 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
 
     if (!player.cooldowns) player.cooldowns = {};
 
-    // [FIX] Samurai Skill 2 is Hold-to-Charge. Do NOT set CD on press.
-    // CD is set in releaseSwordsmanSkill after release.
-    if (!(characterClass === CharacterClass.SAMURAI && slotIndex === 1) && !ctx.noCooldown) {
-        player.cooldowns[skill.id] = now + skill.cooldown;
+    const mageDefersCooldownToRelease = (
+        characterClass === CharacterClass.MAGE
+        && (slotIndex === 0 || slotIndex === 1 || slotIndex === 3)
+    );
+    const cooldownMultiplier = characterClass === CharacterClass.MAGE
+        ? calculateMageSkillCooldownMultiplier(player)
+        : Math.max(0.45, mods.fireRateMult || 1);
+    if (
+        !(characterClass === CharacterClass.SAMURAI && slotIndex === 1)
+        && !mageDefersCooldownToRelease
+        && !isMageFormationRecast
+        && !ctx.noCooldown
+    ) {
+        player.cooldowns[skill.id] = now + skill.cooldown * cooldownMultiplier;
     }
-
-    const mods = player.modifiers || {} as any;
 
     // [REFACTORED] Use centralized helper
     let damageMult = calculateDamageMultiplier(player, stats);
-    const rangeMult = mods.rangeMult || 1.0;
+    const rangeMult = calculateRangeMultiplier(player);
 
     const worldMouseX = (mouse.x / zoom) + camera.x;
     const worldMouseY = (mouse.y / zoom) + camera.y;
@@ -370,12 +455,6 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
             NewAudioManager.playChargeReady();
         } else if (characterClass === CharacterClass.SAMURAI && slotIndex === 1) {
             NewAudioManager.playSwordUnsheathe();
-        } else if (characterClass === CharacterClass.MAGE && slotIndex === 2) {
-            // S3: Starfall Void Seal - Start Aiming
-            player.skillState = { skillId: 'x3', state: 'AIMING' };
-            player.s3TargetPos = { x: worldMouseX, y: worldMouseY }; // Initialize target
-            // Audio hint
-            NewAudioManager.playChargeReady();
         } else {
             audioManager.playSkill(slotIndex);
         }
@@ -454,8 +533,8 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
 
     } else if (characterClass === CharacterClass.MAGE) {
         // --- XUANMEN (TAOIST) CLASS SKILLS ---
-        const rangeMult = mods.rangeMult || 1.0;
-        const damageMult = (1 + (stats.level * 0.1)) * (mods.damageMult || 1);
+        const rangeMult = calculateRangeMultiplier(player);
+        const damageMult = calculateDamageMultiplier(player, stats);
 
         if (slotIndex === 0) { // X1: Soul-Fixing Curse (玄天·定魂咒) - REDESIGNED
             // On KeyDown: Start Charging State
@@ -463,6 +542,7 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 return; // Already charging, do nothing on repeat press
             }
             player.skillState = { skillId: 'x1', state: 'CHARGING', chargeStartTime: now, lastFireTime: 0 };
+            beginMageCastAction(player, 'x1-channel', 60);
             player.attackAnim = 60; player.maxAttackAnim = 60; // Visual casting pose (refreshed by updateXuanmenCharging)
             // REMOVED: addFloatingText("蓄力...", ...)
             audioManager.playSkill(0);
@@ -474,71 +554,73 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
             if (player.skillState?.skillId === 'x2' && player.skillState.state === 'AIMING') {
                 return; // Already aiming
             }
-            const worldMouseX = (mouse.x / zoom) + camera.x;
-            const worldMouseY = (mouse.y / zoom) + camera.y;
-            player.skillState = { skillId: 'x2', state: 'AIMING', chargeStartTime: now, targetPos: { x: worldMouseX, y: worldMouseY } };
-            player.s2TargetPos = { x: worldMouseX, y: worldMouseY };
-            addFloatingText("锁定目标...", player.pos.x, player.pos.y - 50, '#a855f7', 1.5);
+            const requestedTarget = {
+                x: (mouse.x / zoom) + camera.x,
+                y: (mouse.y / zoom) + camera.y,
+            };
+            const target = clampMageCastTarget(
+                player.pos,
+                requestedTarget,
+                MAGE_COMBAT_TUNING.liangyi.castRangePx * rangeMult,
+            );
+            player.skillState = { skillId: 'x2', state: 'AIMING', chargeStartTime: now, targetPos: target };
+            player.s2TargetPos = target;
+            beginMageCastAction(player, 'x2-aim', 60);
             delete player.cooldowns![skill.id];
 
-        } else if (slotIndex === 2) { // X3: Starfall Void Seal (星落虚空印) - Redesigned
-            // MAGE EVO: Dimension Rift (Teleport Mode)
-            const existingRift = projectiles.find(p => p.projectileType === 'VOID_RIFT');
-            if (mods.hasDimensionRift && existingRift) {
-                const oldPos = { ...player.pos };
-                player.pos = { ...existingRift.pos };
+        } else if (slotIndex === 2) { // X3: Five-element stationed formation
+            const requestedPlacement = { x: worldMouseX, y: worldMouseY };
+            const activeFormation = projectiles.find(projectile => (
+                projectile.projectileType === MAGE_ELEMENT_FORMATION_TYPE
+                && projectile.ownerId === player.id
+                && (projectile.duration || 0) > 0
+            ));
 
-                // Spatial Slice (Line between old and new pos)
-                const dist = Math.hypot(player.pos.x - oldPos.x, player.pos.y - oldPos.y);
-                const angle = Math.atan2(player.pos.y - oldPos.y, player.pos.x - oldPos.x);
-
-                projectiles.push({
-                    id: Math.random().toString(), type: 'projectile', projectileType: 'MAGE_DIMENSION_SLASH',
-                    pos: { x: (oldPos.x + player.pos.x) / 2, y: (oldPos.y + player.pos.y) / 2 },
-                    velocity: { x: 0, y: 0 },
-                    radius: dist / 2, // Covers the length
-                    color: '#c084fc',
-                    hp: 1, maxHp: 1,
-                    damage: baseStats.damage * 5.0 * damageMult,
-                    duration: 15,
-                    rotation: angle,
-                    piercing: true
-                });
-
-                // Performance & Visuals
-                addFloatingText("次元跃迁!", player.pos.x, player.pos.y - 80, '#c084fc', 2.0);
-                triggerShake(30, 15);
-                NewAudioManager.playSwordUnsheathe();
-
-                // Spawn particles at both ends
-                spawnParticle(particles, oldPos, '#c084fc', 10, 5);
-                spawnParticle(particles, player.pos, '#c084fc', 10, 5);
-
-                // Consume Rift
-                existingRift.duration = 0;
-                return;
+            // Hot-reload safety: the retired seven-pillar field must never sit
+            // underneath the new player-authored formation.
+            for (const projectile of projectiles) {
+                if (projectile.projectileType === 'VOID_RIFT') projectile.duration = 0;
             }
 
-            addFloatingText("星落虚空印!", player.pos.x, player.pos.y - 60, '#8b5cf6', 2.5);
-            triggerShake(10, 30);
-            const worldMouseX = (mouse.x / zoom) + camera.x;
-            const worldMouseY = (mouse.y / zoom) + camera.y;
+            if (activeFormation) {
+                const decision = resolveMageFormationPlacement(
+                    activeFormation,
+                    requestedPlacement,
+                    player.pos,
+                    now,
+                );
+                if (!decision.accepted) {
+                    const rejectionText = decision.rejection === 'COMPLETE'
+                        ? '五令已成'
+                        : decision.rejection === 'TOO_CLOSE'
+                            ? '令位过近'
+                            : '令简未就';
+                    addFloatingText(rejectionText, player.pos.x, player.pos.y - 54, '#BDAA7A', 0.92);
+                    return;
+                }
+                appendMageElementFormationNode(activeFormation, decision.position, now);
+            } else {
+                const placement = clampMageCastTarget(
+                    player.pos,
+                    requestedPlacement,
+                    MAGE_COMBAT_TUNING.formation.castRangePx * rangeMult,
+                );
+                projectiles.push(createMageElementFormation({
+                    ownerId: player.id,
+                    position: placement,
+                    baseDamage: baseStats.damage * 0.55 * damageMult,
+                    rangeMultiplier: rangeMult,
+                    nowMs: now,
+                    hasVoidGate: mods.hasVoidGate,
+                    hasDimensionRift: mods.hasDimensionRift,
+                    essenceGrasp: mods.essenceGrasp,
+                }));
+            }
 
-            // Spawn Void Rift entity
-            // console.log('[COMBAT] Creating VOID_RIFT projectile at', worldMouseX, worldMouseY);
-            projectiles.push({
-                id: `VOID_RIFT_${Math.random()}`, type: 'projectile', projectileType: 'VOID_RIFT',
-                pos: { x: worldMouseX, y: worldMouseY },
-                velocity: { x: 0, y: 0 },
-                radius: 180 * rangeMult, color: '#8b5cf6',
-                hp: 999, maxHp: 999,
-                damage: baseStats.damage * 5.0 * damageMult, // Explosion damage
-                duration: 300, // 5 seconds total
-                maxDuration: 300 // For phase calculation
-            });
-            // console.log('[COMBAT] projectiles.length after push:', projectiles.length);
-            player.attackAnim = 40; // Visual Trigger
-            player.attackAnim = 40; // Visual Trigger
+            if (!prefersReducedMageVfxMotion()) triggerShake(3, 6);
+            beginMageCastAction(player, 'x3-place', 24);
+            player.attackAnim = 24;
+            player.maxAttackAnim = 24;
 
         } else if (slotIndex === 3) { // X4: Sovereign Talisman Order (万符朝宗)
             // STAGE 1: Targeting / Aiming
@@ -547,34 +629,27 @@ export const triggerSkill = (ctx: CombatContext, slotIndex: number, characterCla
                 return; // Already aiming
             }
 
-            const worldMouseX = (mouse.x / zoom) + camera.x;
-            const worldMouseY = (mouse.y / zoom) + camera.y;
+            const requestedTarget = {
+                x: (mouse.x / zoom) + camera.x,
+                y: (mouse.y / zoom) + camera.y,
+            };
+            const target = clampMageCastTarget(
+                player.pos,
+                requestedTarget,
+                MAGE_COMBAT_TUNING.ultimate.castRangePx * rangeMult,
+            );
 
-            player.skillState = { skillId: 'x4', state: 'AIMING', chargeStartTime: now, targetPos: { x: worldMouseX, y: worldMouseY } };
+            player.skillState = { skillId: 'x4', state: 'AIMING', chargeStartTime: now, targetPos: target };
             // Note: s4TargetPos ensures we have a dedicated field for the confirm phase
-            player.s4TargetPos = { x: worldMouseX, y: worldMouseY };
-
-            addFloatingText("万符·定位", player.pos.x, player.pos.y - 120, '#facc15', 1.5);
+            player.s4TargetPos = target;
+            const preview = getMageUltimateReactionPreview(target, enemies, rangeMult);
+            player.mageS4PreviewMarks = preview.consumedMarks;
+            player.mageS4PreviewTargets = preview.markedTargets;
 
             // [FIX] S4 is Aim/Release. Do not set CD on press.
             if (player.cooldowns) delete player.cooldowns[skill.id];
 
             NewAudioManager.playChargeReady();
-
-            // Spawn PREVIEW indicator (Visual only)
-            projectiles.push({
-                id: `S4_PREVIEW_${Math.random()}`,
-                type: 'projectile',
-                projectileType: 'TAOIST_S4_PREVIEW',
-                pos: { x: worldMouseX, y: worldMouseY },
-                velocity: { x: 0, y: 0 },
-                radius: 0,
-                color: 'transparent',
-                hp: 1, maxHp: 1,
-                damage: 0,
-                duration: 9999, // Persist until release
-                ownerId: player.id
-            });
         }
     }
 };
@@ -597,60 +672,40 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
 
     // [REFACTORED] Use centralized helper
     const damageMult = calculateDamageMultiplier(player, stats);
-    const rangeMult = mods.rangeMult || 1.0;
+    const rangeMult = calculateRangeMultiplier(player);
     const now = Date.now();
+    const cooldownMultiplier = calculateMageSkillCooldownMultiplier(player);
 
-    // Logic Repair: Check minimum charge time to prevent acccidental taps doing nothing
+    // A short press is an intentional quick cash-out. A hold inscribes new
+    // papers first, then pays the regular cooldown on release.
     const chargeDuration = now - (player.skillState.chargeStartTime || now);
-    const minCharge = 150; // ms
 
     if (slotIndex === 0 && player.skillState.skillId === 'x1') { // Release S1: Detonate Marks
         player.skillState = undefined; // CRITICAL: Clear state immediately before any logic
-        const markedEnemies = enemies.filter(e => (e.talismanStacks || 0) > 0 && !e.deathTimer);
-        if (markedEnemies.length > 0) {
-            addFloatingText("雷光符", player.pos.x, player.pos.y - 80, '#fbbf24', 2.0);
-            triggerShake(15, 15);
-            (audioManager as any).playTalismanActivation?.();
-
-            // Oppressive VFX: Render "Heavenly Pillars" via Particle System
-            // Logic: 100% damage for first stack, 50% for subsequent
-            markedEnemies.forEach(e => {
-                const stacks = e.talismanStacks || 1;
-                const extraStacks = Math.max(0, stacks - 1);
-                let totalDamage = (baseStats.damage * damageMult) + (baseStats.damage * 0.5 * damageMult * extraStacks);
-
-                // BOSS KILLER: 280% Bonus (Total 3.8x)
-                if (e.enemyType?.startsWith('BOSS')) {
-                    totalDamage *= 3.8;
-                    addFloatingText("克制!", e.pos.x, e.pos.y - 120, '#ef4444', 2.0);
-                }
-
-                e.hp -= totalDamage;
-                e.hitFlash = 15;
-                e.talismanStacks = 0; // Clear stacks
-
-                addFloatingText("啪塔", e.pos.x, e.pos.y - 40, '#fbbf24', 2.0);
-
-                // Spawn 'LIGHT_PILLAR' particle (Visuals handled in renderSystem)
-                particles.push({
-                    id: Math.random().toString(), type: 'particle', particleType: 'LIGHT_PILLAR',
-                    pos: { x: e.pos.x, y: e.pos.y },
-                    velocity: { x: 0, y: 0 },
-                    radius: 40, color: '#fbbf24', hp: 0, maxHp: 0, duration: 40
-                });
-
-                // Electric Scorch (Black smoke puff at feet)
-                spawnParticle(particles, e.pos, '#000000', 10, 5);
-            });
-        } else {
-            // Fizzle feedback
-            addFloatingText("...", player.pos.x, player.pos.y - 50, '#9ca3af', 1.0);
-            audioManager.playShoot('GUN'); // Soft click/fail sound
+        const isQuickDetonate = chargeDuration < MAGE_COMBAT_TUNING.soulEdict.minChannelMs;
+        const markedCount = enemies.filter(e => (e.talismanStacks || 0) > 0 && !e.deathTimer).length;
+        if (isQuickDetonate && markedCount === 0) {
+            addFloatingText('敕令未成', player.pos.x, player.pos.y - 50, '#9ca3af', 0.9);
+            beginMageCastAction(player, 'x1-release', 12);
+            return;
         }
-        // Set 6 second cooldown for early release
+
+        if (markedCount > 0) {
+            if (!prefersReducedMageVfxMotion()) triggerShake(6, 7);
+            (audioManager as any).playTalismanActivation?.();
+            detonateMageSoulMarks(ctx, baseStats.damage, damageMult);
+        } else {
+            addFloatingText('无符可敕', player.pos.x, player.pos.y - 50, '#9ca3af', 0.9);
+        }
         const skill = baseStats.skills[slotIndex];
         if (!player.cooldowns) player.cooldowns = {};
-        player.cooldowns[skill.id] = now + 6000; // 6 seconds CD for early release
+        if (!ctx.noCooldown) {
+            const cooldown = isQuickDetonate
+                ? MAGE_COMBAT_TUNING.soulEdict.quickDetonateCooldownMs
+                : MAGE_COMBAT_TUNING.soulEdict.regularCooldownMs;
+            player.cooldowns[skill.id] = now + cooldown * cooldownMultiplier;
+        }
+        beginMageCastAction(player, 'x1-release', 24);
         player.attackAnim = 30; player.maxAttackAnim = 30; // Visual Trigger
 
     } else if (slotIndex === 1 && player.skillState.skillId === 'x2') { // Release S2: Spawn Vortex
@@ -661,12 +716,16 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
             const worldMouseY = (mouse.y / zoom) + camera.y;
             targetPos = { x: worldMouseX, y: worldMouseY };
         }
+        targetPos = clampMageCastTarget(
+            player.pos,
+            targetPos,
+            MAGE_COMBAT_TUNING.liangyi.castRangePx * rangeMult,
+        );
 
         player.skillState = undefined;
 
         if (targetPos) {
-            addFloatingText("神罗天征!", player.pos.x, player.pos.y - 60, '#a855f7', 2.5);
-            triggerShake(20, 20); // Heavy shake
+            if (!prefersReducedMageVfxMotion()) triggerShake(8, 9);
             // audioManager.playShoot('MAGIC'); // Replaced with custom voice line
             NewAudioManager.playShinraTensei();
 
@@ -674,33 +733,42 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
             projectiles.push({
                 id: Math.random().toString(), type: 'projectile', projectileType: 'GRAVITY_VORTEX',
                 pos: { x: targetPos.x, y: targetPos.y }, velocity: { x: 0, y: 0 },
-                radius: 150 * rangeMult, color: '#a855f7',
+                radius: MAGE_COMBAT_TUNING.liangyi.fieldRadiusPx * rangeMult, color: '#263d45',
                 hp: 999, maxHp: 999, damage: baseStats.damage * 2.0 * damageMult,
-                duration: 150, maxDuration: 150 // Extended to 2.5s
+                duration: MAGE_COMBAT_TUNING.liangyi.durationTicks,
+                maxDuration: MAGE_COMBAT_TUNING.liangyi.durationTicks,
+                params: (mods.hasGravityCrush || mods.hasVoidReflection)
+                    ? {
+                        mageBranchEvent: mods.hasGravityCrush
+                            ? 'gravity_crush'
+                            : 'celestial_repel',
+                        gravityCrush: Boolean(mods.hasGravityCrush),
+                        celestialRepel: Boolean(mods.hasVoidReflection),
+                        mageCastOrigin: { x: player.pos.x, y: player.pos.y },
+                    }
+                    : {
+                        mageCastOrigin: { x: player.pos.x, y: player.pos.y },
+                    },
             });
+            beginMageCastAction(player, 'x2-release', 30);
             player.attackAnim = 30; // Visual Trigger
 
             // Anti-Gravity & Knockback Logic
             enemies.forEach(e => {
                 const dist = Math.hypot(e.pos.x - player.pos.x, e.pos.y - player.pos.y);
-                if (dist < 200) { // Large Self-AOE
+                if (dist < MAGE_COMBAT_TUNING.liangyi.selfRepelRadiusPx) {
                     const pushAngle = Math.atan2(e.pos.y - player.pos.y, e.pos.x - player.pos.x);
                     // "Oppressive" Knockback: Massive abrupt force
-                    e.velocity.x += Math.cos(pushAngle) * 35;
-                    e.velocity.y += Math.sin(pushAngle) * 35;
-                    e.stunTimer = 30; // Stun them briefly
+                    e.velocity.x += Math.cos(pushAngle) * MAGE_COMBAT_TUNING.liangyi.selfRepelForce;
+                    e.velocity.y += Math.sin(pushAngle) * MAGE_COMBAT_TUNING.liangyi.selfRepelForce;
+                    e.stunTimer = MAGE_COMBAT_TUNING.liangyi.selfRepelStunTicks;
                 }
             });
 
-            // Spawn multiple dust particles for the "Ground Crack" effect
-            for (let k = 0; k < 12; k++) {
-                const a = (k / 12) * Math.PI * 2;
-                particles.push({
-                    id: Math.random().toString(), type: 'particle', particleType: 'DEBRIS',
-                    pos: { x: player.pos.x + Math.cos(a) * 20, y: player.pos.y + Math.sin(a) * 20 },
-                    velocity: { x: Math.cos(a) * 8, y: Math.sin(a) * 8 },
-                    radius: 4, color: '#525252', hp: 0, maxHp: 0, duration: 30
-                });
+            const skill = baseStats.skills[slotIndex];
+            if (!player.cooldowns) player.cooldowns = {};
+            if (!ctx.noCooldown) {
+                player.cooldowns[skill.id] = now + skill.cooldown * cooldownMultiplier;
             }
         }
 
@@ -712,103 +780,84 @@ export const releaseXuanmenSkill = (ctx: CombatContext, slotIndex: number, chara
         if (!targetPos) {
             targetPos = { x: worldMouseX, y: worldMouseY };
         }
+        targetPos = clampMageCastTarget(
+            player.pos,
+            targetPos,
+            MAGE_COMBAT_TUNING.ultimate.castRangePx * rangeMult,
+        );
 
         player.skillState = undefined;
+        player.mageS4PreviewMarks = undefined;
+        player.mageS4PreviewTargets = undefined;
 
-        // 1. Remove Preview
-        const previewIndex = projectiles.findIndex(p => p.projectileType === 'TAOIST_S4_PREVIEW' && p.ownerId === player.id);
-        if (previewIndex !== -1) projectiles.splice(previewIndex, 1);
-
-        // 2. Teleport
-        spawnParticle(particles, player.pos, '#facc15', 15, 8);
-        const oldX = player.pos.x;
-        const oldY = player.pos.y;
+        // 1. Teleport
+        // The modular altar, authored talismans and textured ritual fragments
+        // own the arrival cue. Do not add generic square particles or a code-
+        // drawn slash between the two positions.
         player.pos.x = targetPos.x;
         player.pos.y = targetPos.y;
-
-        particles.push({
-            id: Math.random().toString(), type: 'particle', particleType: 'SLASH',
-            pos: { x: (oldX + player.pos.x) / 2, y: (oldY + player.pos.y) / 2 },
-            velocity: { x: 0, y: 0 },
-            radius: Math.hypot(player.pos.x - oldX, player.pos.y - oldY),
-            color: '#facc15',
-            rotation: Math.atan2(player.pos.y - oldY, player.pos.x - oldX),
-            hp: 0, maxHp: 0, duration: 15
-        });
-
-        addFloatingText("万符·朝宗!!", player.pos.x, player.pos.y - 120, '#facc15', 3.0);
-        triggerShake(30, 180);
+        if (!prefersReducedMageVfxMotion()) triggerShake(16, 20);
         NewAudioManager.playChibakuTensei();
 
-        // 3. Spawn Real Array
+        // 2. Spawn Real Array and bind the caster to its center for the
+        // authored ritual animation. The array owns this lock until Ending.
+        const arrayId = `S4_ARRAY_${Math.random()}`;
         projectiles.push({
-            id: `S4_ARRAY_${Math.random()}`,
+            id: arrayId,
             type: 'projectile',
             projectileType: 'TAOIST_S4_ARRAY',
             pos: { x: player.pos.x, y: player.pos.y },
             velocity: { x: 0, y: 0 },
-            radius: 800,
+            // Cast-time radius is the shared gameplay/telegraph contract.
+            radius: MAGE_COMBAT_TUNING.ultimate.fieldRadiusPx * rangeMult,
             color: '#facc15',
             hp: 1, maxHp: 1,
-            damage: baseStats.damage * 10.0 * damageMult,
+            damage: baseStats.damage * MAGE_COMBAT_TUNING.ultimate.baseDamageRatio * damageMult,
             duration: 600,
             s4State: 'RISING',
             s4Timer: 0,
-            creationTime: now
+            creationTime: now,
+            mageResonanceStacks: 0,
+            mageResonanceTargets: 0,
         } as any);
+
+        player.mageS4ArrayId = arrayId;
+        player.mageS4Casting = true;
+        player.mageS4CastElapsedMs = 0;
+        player.mageS4CastPhase = 'RISING';
+        player.mageS4RitualAnchor = { x: player.pos.x, y: player.pos.y };
+        player.velocity.x = 0;
+        player.velocity.y = 0;
 
         player.attackAnim = 100;
 
         // Cooldown
         const skill = baseStats.skills[slotIndex];
-        player.cooldowns[skill.id] = now + skill.cooldown;
-
-    } else if (slotIndex === 2 && player.skillState.skillId === 'x3') { // Release S3: Starfall Void Seal
-        const s3Pos = player.skillState.targetPos || player.s3TargetPos;
-        player.skillState = undefined; // Clear state
-
-        if (s3Pos) {
-            addFloatingText("星落虚空印!", player.pos.x, player.pos.y - 80, '#818cf8', 3.0);
-            triggerShake(30, 60);
-            audioManager.playShoot('MAGIC');
-
-            // Spawn VOID_RIFT Projectile
-            const baseMult = player.modifiers?.essenceGrasp ? 5.6 : 5.0;
-            projectiles.push({
-                id: Math.random().toString(), type: 'projectile', projectileType: 'VOID_RIFT',
-                pos: { x: s3Pos.x, y: s3Pos.y }, velocity: { x: 0, y: 0 },
-                radius: 180 * rangeMult, color: '#4c1d95',
-                hp: 999, maxHp: 999, damage: baseStats.damage * baseMult * damageMult,
-                duration: 240, maxDuration: 240 // 4 Seconds
-            });
-            player.attackAnim = 45; // Cast pose
-
-            // Set CD: 15 seconds
-            const skill = baseStats.skills[slotIndex];
-            if (!player.cooldowns) player.cooldowns = {};
-            player.cooldowns[skill.id] = now + 15000;
+        if (!ctx.noCooldown) {
+            player.cooldowns[skill.id] = now + skill.cooldown * cooldownMultiplier;
         }
+
     }
 };
 
 // NEW: Xuanmen Charging Update (Called each frame)
 export const updateXuanmenCharging = (ctx: CombatContext, now: number, characterClass: CharacterClass) => {
-    const { player, enemies, projectiles, particles, stats, mouse, camera, audioManager, addFloatingText } = ctx;
+    const { player, enemies, projectiles, stats, mouse, camera } = ctx;
     const zoom = ctx.zoom || 1.0;
     if (characterClass !== CharacterClass.MAGE) return;
     if (!player.skillState) return;
 
     const baseStats = CLASS_STATS[characterClass];
-    const mods = player.modifiers || {} as any;
     const damageMult = calculateDamageMultiplier(player, stats);
-    const rangeMult = mods.rangeMult || 1.0;
+    const rangeMult = calculateRangeMultiplier(player);
 
     const worldMouseX = (mouse.x / zoom) + camera.x;
     const worldMouseY = (mouse.y / zoom) + camera.y;
 
     if (player.skillState.skillId === 'x1' && player.skillState.state === 'CHARGING') {
-        // S1: Fire talismans every 100ms during charge
-        const fireInterval = 100;
+        // A deliberate 160 ms cadence keeps individual papers readable while
+        // still letting the player build the nine-seal register quickly.
+        const fireInterval = MAGE_COMBAT_TUNING.soulEdict.projectileIntervalMs;
         const lastFire = player.skillState.lastFireTime || 0;
         const chargeDuration = now - (player.skillState.chargeStartTime || now);
 
@@ -816,37 +865,21 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
         player.attackAnim = 60; player.maxAttackAnim = 60;
 
         // Auto-detonate after 5 seconds (5000ms) - Full CD = 8 seconds
-        if (chargeDuration > 5000) {
+        if (chargeDuration > MAGE_COMBAT_TUNING.soulEdict.maxChannelMs) {
             player.skillState = undefined;
+            beginMageCastAction(player, 'x1-release', 24);
             player.attackAnim = 30; player.maxAttackAnim = 30; // Brief attack pose after
 
             // Set 8 second cooldown for max charge
             const skill = baseStats.skills[0];
             if (!player.cooldowns) player.cooldowns = {};
-            player.cooldowns[skill.id] = now + 8000; // 8 seconds CD
-
-            const markedEnemies = enemies.filter(e => (e.talismanStacks || 0) > 0 && !e.deathTimer);
-            if (markedEnemies.length > 0) {
-                markedEnemies.forEach(e => {
-                    const stacks = e.talismanStacks || 1;
-                    const extraStacks = Math.max(0, stacks - 1);
-                    const totalDamage = (baseStats.damage * damageMult) + (baseStats.damage * 0.5 * damageMult * extraStacks);
-
-                    e.hp -= totalDamage;
-                    e.hitFlash = 15;
-                    e.talismanStacks = 0;
-
-
-                    particles.push({
-                        id: Math.random().toString(), type: 'particle', particleType: 'LIGHT_PILLAR',
-                        pos: { x: e.pos.x, y: e.pos.y }, velocity: { x: 0, y: 0 }, radius: 40, color: '#fbbf24', hp: 0, maxHp: 0, duration: 40
-                    });
-                    spawnParticle(particles, e.pos, '#000000', 10, 5);
-                });
-                // Clean visuals: No text here
-            } else {
-                // Clean visuals: No text here
+            if (!ctx.noCooldown) {
+                player.cooldowns[skill.id] = now
+                    + MAGE_COMBAT_TUNING.soulEdict.maximumChannelCooldownMs
+                    * calculateMageSkillCooldownMultiplier(player);
             }
+
+            detonateMageSoulMarks(ctx, baseStats.damage, damageMult);
             return;
         }
 
@@ -865,33 +898,40 @@ export const updateXuanmenCharging = (ctx: CombatContext, now: number, character
                 // [V5 Visual Sync] Validated magic circle pos at (40, -55) in renderSystem
                 pos: firePos,
                 velocity: { x: Math.cos(angle) * 12, y: Math.sin(angle) * 12 },
-                radius: 6, color: '#fbbf24', hp: 1, maxHp: 1,
-                damage: baseStats.damage * 0.4 * damageMult,
+                radius: 6, color: '#7d3029', hp: 1, maxHp: 1,
+                // Stored for the Talisman Storm branch; the main paper is a
+                // mark applicator and intentionally deals no direct damage.
+                damage: baseStats.damage * MAGE_COMBAT_TUNING.soulEdict.echoDamageBasisRatio * damageMult,
                 duration: 60, ownerId: player.id
             });
         }
     } else if (player.skillState.skillId === 'x4' && player.skillState.state === 'AIMING') {
         // [FIX] S4 Tracking & Updates
         // 1. Update Target Position
-        player.skillState.targetPos = { x: worldMouseX, y: worldMouseY };
-        (player as any).s4TargetPos = { x: worldMouseX, y: worldMouseY };
+        const target = clampMageCastTarget(
+            player.pos,
+            { x: worldMouseX, y: worldMouseY },
+            MAGE_COMBAT_TUNING.ultimate.castRangePx * rangeMult,
+        );
+        player.skillState.targetPos = target;
+        player.s4TargetPos = target;
+        const preview = getMageUltimateReactionPreview(
+            target,
+            enemies,
+            rangeMult,
+        );
+        player.mageS4PreviewMarks = preview.consumedMarks;
+        player.mageS4PreviewTargets = preview.markedTargets;
 
-        // 2. Update Preview Projectile
-        const previewProj = projectiles.find(p => p.projectileType === 'TAOIST_S4_PREVIEW' && p.ownerId === player.id);
-        if (previewProj) {
-            previewProj.pos.x = worldMouseX;
-            previewProj.pos.y = worldMouseY;
-        }
     } else if (player.skillState.skillId === 'x2' && player.skillState.state === 'AIMING') {
         // S2: Update aiming reticle position
-        player.s2TargetPos = { x: worldMouseX, y: worldMouseY };
+        player.s2TargetPos = clampMageCastTarget(
+            player.pos,
+            { x: worldMouseX, y: worldMouseY },
+            MAGE_COMBAT_TUNING.liangyi.castRangePx * rangeMult,
+        );
         player.skillState.targetPos = player.s2TargetPos;
         player.attackAnim = 60; player.maxAttackAnim = 60;
-    } else if (player.skillState.skillId === 'x3' && player.skillState.state === 'AIMING') {
-        // S3: Starfall Void Seal Aiming
-        player.s3TargetPos = { x: worldMouseX, y: worldMouseY };
-        player.skillState.targetPos = player.s3TargetPos;
-        player.attackAnim = 60;
     }
 };
 
@@ -906,7 +946,6 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
         let slot = -1;
         if (player.skillState.skillId === 'x1') slot = 0;
         else if (player.skillState.skillId === 'x2') slot = 1;
-        else if (player.skillState.skillId === 'x3') slot = 2;
         else if (player.skillState.skillId === 'x4') slot = 3;
 
         if (slot >= 0) {
@@ -1188,61 +1227,26 @@ export const fireWeapon = (ctx: CombatContext, now: number, characterClass: Char
         // Calculate angle from the fixed muzzle position to mouse
         const angle = Math.atan2(worldMouseY - muzzleY, worldMouseX - muzzleX);
         if (characterClass === CharacterClass.MAGE) {
-            const talismanCount = 1 + mods.extraProjectiles;
-
-            // Set facing based on attack direction (left/right flip)
             player.facing = worldMouseX > player.pos.x ? 1 : -1;
-
-            // Magic Circle position: Offset to the raised hand side (FRONT HAND)
-            // In drawCultivatorAttack (v7+), the magic circle is now on the Front Arm.
-            // Translate is (40, -55) relative to center.
-            // When facing Right (dir=1), Front is +40.
-            // When facing Left (dir=-1), internal drawing is flipped, so Front is +40 local = +40 world relative to flipped center?
-            // Actually: ctx.scale(-1, 1) means:
-            //   Point (40, -55) becomes (-40, -55) in World Space relative to center.
-            //   So if Facing Left, Front Hand is visually on the Left side (-40).
-            //   If Facing Right, Front Hand is visually on the Right side (+40).
-            // So offset is simply player.facing * 40.
-
             const handOffsetX = player.facing * 40;
-            const handOffsetY = -55; // Raised high
+            const handOffsetY = -55;
             const magicCircleX = player.pos.x + handOffsetX;
             const magicCircleY = player.pos.y + handOffsetY;
-
-            // Audio: Try specific paper sound, fallback to magic
             if ((audioManager as any).playPaperThrow) {
                 (audioManager as any).playPaperThrow();
             } else {
                 audioManager.playShoot('MAGIC');
             }
-
-            for (let i = 0; i < talismanCount; i++) {
-                // Tighter spread for precision feel
-                const offset = (talismanCount > 1) ? (i / (talismanCount - 1) - 0.5) * 0.2 : 0;
-                const finalAngle = angle + offset + (Math.random() - 0.5) * 0.05; // Slight jitter
-
-                // Faster, snappier speed
-                const speed = 16 + Math.random() * 3;
-
-                projectiles.push({
-                    id: Math.random().toString(),
-                    type: 'projectile',
-                    projectileType: 'SPIRIT_TALISMAN',
-                    pos: { x: magicCircleX, y: magicCircleY }, // Spawn from magic circle
-                    velocity: { x: Math.cos(finalAngle) * speed, y: Math.sin(finalAngle) * speed },
-                    radius: 12,
-                    color: '#facc15', // Gold
-                    hp: 1, maxHp: 1,
-                    damage: baseStats.damage * damageMult,
-                    duration: 90 * rangeMult, // Longer range
-                    homing: true,
-                    swayPhase: Math.random() * Math.PI * 2,
-                    turnRate: 0.12 // Snappier turning (was 0.08)
-                });
-            }
-            // Add "Flick" particles (Gold/White) from magic circle
-            spawnParticle(particles, { x: magicCircleX, y: magicCircleY }, '#fef3c7', 4, 3);
-            spawnParticle(particles, { x: magicCircleX, y: magicCircleY }, '#fbbf24', 2, 4);
+            fireMageBasicAttack({
+                player,
+                projectiles,
+                origin: { x: magicCircleX, y: magicCircleY },
+                target: { x: worldMouseX, y: worldMouseY },
+                baseDamage: baseStats.damage,
+                damageMultiplier: damageMult,
+                rangeMultiplier: rangeMult,
+                extraProjectiles: mods.extraProjectiles || 0,
+            });
         } else {
             audioManager.playShoot('MAGIC');
             // Default logic for others (if any)

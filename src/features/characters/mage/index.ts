@@ -1,6 +1,7 @@
 export * from './MageBasicAttack';
 export * from './MageBranchVfxRenderer';
 export * from './MageCombatTuning';
+export * from './MageCombatBodyMotion';
 export * from './MageElementFormation';
 export * from './MageElementFormationRenderer';
 export * from './MageBeidouVfxRenderer';

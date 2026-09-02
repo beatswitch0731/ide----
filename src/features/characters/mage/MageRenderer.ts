@@ -18,6 +18,7 @@ import {
     loadCharacterSpriteGridAsset
 } from '../shared/locomotion/CharacterSpriteGrid';
 import { getMageAnimationSnapshot } from './MageAnimationController';
+import { getMageCombatBodyMotion } from './MageCombatBodyMotion';
 import { MAGE_ART_DIRECTION, MageVisualDirection } from './MageArtDirection';
 import {
     getMageUltimateRitualIgnitionAtMs,
@@ -169,6 +170,11 @@ export const drawXuanmenSprite = (
         (skillState.state === 'CHARGING' || skillState.state === 'AIMING')
     );
     const isUltimateCasting = Boolean(entity.mageS4Casting);
+    const combatMotion = getMageCombatBodyMotion(
+        entity,
+        time,
+        prefersReducedMageVfxMotion(),
+    );
 
     ctx.save();
     drawGroundShadow(ctx);
@@ -196,6 +202,13 @@ export const drawXuanmenSprite = (
             MAGE_ART_DIRECTION.walkFrames
         )
         : animation.idleFrame;
+
+    // S1-S3 currently share the accepted locomotion body. Their combat layer
+    // is a planted-foot anticipation/action/recovery transform driven by real
+    // skill state, never by the unrelated legacy blue-armour cast sheets.
+    ctx.translate(combatMotion.offsetX, combatMotion.offsetY);
+    ctx.rotate(combatMotion.rotation);
+    ctx.scale(combatMotion.scaleX, combatMotion.scaleY);
 
     // Only the side view is mirrored. Front and back keep their authored
     // asymmetry, so talismans and sword placement do not jump between sides.

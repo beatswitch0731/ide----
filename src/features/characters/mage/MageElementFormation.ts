@@ -1,7 +1,8 @@
 import type { Entity, Vector2 } from '@/types';
+import { clampMageCastTarget, MAGE_COMBAT_TUNING } from './MageCombatTuning';
 
 export const MAGE_ELEMENT_FORMATION_TYPE = 'MAGE_ELEMENT_FORMATION';
-export const MAGE_FORMATION_MAX_NODES = 5;
+export const MAGE_FORMATION_MAX_NODES = MAGE_COMBAT_TUNING.formation.maxNodes;
 export const MAGE_FORMATION_DURATION_TICKS = 720;
 export const MAGE_FORMATION_DAMAGE_INTERVAL_TICKS = 12;
 export const MAGE_FORMATION_PULSES_PER_ELEMENT = 6;
@@ -37,6 +38,17 @@ export interface MageElementFormationParams {
     hasVoidGate?: boolean;
     hasDimensionRift?: boolean;
     essenceGrasp?: boolean;
+}
+
+export type MageFormationPlacementRejection =
+    | 'COMPLETE'
+    | 'CADENCE'
+    | 'TOO_CLOSE';
+
+export interface MageFormationPlacementDecision {
+    accepted: boolean;
+    position: Vector2;
+    rejection?: MageFormationPlacementRejection;
 }
 
 export interface MageFormationElementStyle {
@@ -90,6 +102,64 @@ export const MAGE_FORMATION_ELEMENT_STYLES: Record<
 
 const clampRangeMultiplier = (rangeMultiplier: number): number =>
     Math.max(0.78, Math.min(1.5, rangeMultiplier));
+
+const getFormationRangeMultiplier = (
+    params: MageElementFormationParams,
+): number => clampRangeMultiplier(params.nodeRadius / 84);
+
+/**
+ * Resolve one S3 placement before mutating the field. The first clamp keeps
+ * every decree within caster reach; the second keeps the authored conduit
+ * between adjacent decrees short enough to stay readable and query-safe.
+ */
+export const resolveMageFormationPlacement = (
+    field: Entity,
+    requestedPosition: Vector2,
+    casterPosition: Vector2,
+    nowMs: number,
+): MageFormationPlacementDecision => {
+    const params = getMageElementFormationParams(field);
+    if (!params || params.nodes.length >= MAGE_FORMATION_MAX_NODES) {
+        return {
+            accepted: false,
+            position: { ...requestedPosition },
+            rejection: 'COMPLETE',
+        };
+    }
+
+    if (nowMs - params.lastPlacementAtMs < MAGE_COMBAT_TUNING.formation.placementCadenceMs) {
+        return {
+            accepted: false,
+            position: { ...requestedPosition },
+            rejection: 'CADENCE',
+        };
+    }
+
+    const rangeMultiplier = getFormationRangeMultiplier(params);
+    const casterClamped = clampMageCastTarget(
+        casterPosition,
+        requestedPosition,
+        MAGE_COMBAT_TUNING.formation.castRangePx * rangeMultiplier,
+    );
+    const previousNode = params.nodes[params.nodes.length - 1];
+    const linkedPosition = clampMageCastTarget(
+        previousNode.position,
+        casterClamped,
+        MAGE_COMBAT_TUNING.formation.maxLinkDistancePx * rangeMultiplier,
+    );
+    if (Math.hypot(
+        linkedPosition.x - previousNode.position.x,
+        linkedPosition.y - previousNode.position.y,
+    ) < MAGE_COMBAT_TUNING.formation.minimumNodeSpacingPx * rangeMultiplier) {
+        return {
+            accepted: false,
+            position: linkedPosition,
+            rejection: 'TOO_CLOSE',
+        };
+    }
+
+    return { accepted: true, position: linkedPosition };
+};
 
 export const getMageFormationCentroid = (
     nodes: readonly MageFormationNode[],
@@ -229,8 +299,6 @@ const refreshFormationBounds = (
     field.pos = center;
     field.radius = outerDistance + params.nodeRadius;
     field.params = params;
-    field.duration = MAGE_FORMATION_DURATION_TICKS;
-    field.maxDuration = MAGE_FORMATION_DURATION_TICKS;
 };
 
 export const createMageElementFormation = (options: {
@@ -285,9 +353,9 @@ export const appendMageElementFormationNode = (
 ): MageElementFormationParams | null => {
     const params = getMageElementFormationParams(field);
     if (!params) return null;
+    if (params.nodes.length >= MAGE_FORMATION_MAX_NODES) return null;
     const nextNode = createNode(position, params.nextSequence, nowMs);
     params.nodes.push(nextNode);
-    if (params.nodes.length > MAGE_FORMATION_MAX_NODES) params.nodes.shift();
     params.nextSequence += 1;
     params.lastPlacementAtMs = nowMs;
     params.damageClockTicks = 0;
@@ -295,6 +363,10 @@ export const appendMageElementFormationNode = (
     params.pulseIndex = Math.max(
         0,
         (params.nodes.length - 1) * MAGE_FORMATION_PULSES_PER_ELEMENT,
+    );
+    field.duration = Math.min(
+        MAGE_FORMATION_DURATION_TICKS,
+        (field.duration || 0) + MAGE_COMBAT_TUNING.formation.placementDurationExtensionTicks,
     );
     refreshFormationBounds(field, params);
     return params;

@@ -102,6 +102,7 @@ import {
     MAGE_ELEMENT_FORMATION_TYPE,
     MAGE_COMBAT_TUNING,
     sampleMageTiangangDropPlan,
+    tickMageCastAction,
     updateMageElementFormationCombat,
 } from '@/src/features/characters/mage';
 import {
@@ -1023,6 +1024,28 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
         audioManager.playDash();
         spawnParticle(player.pos, '#fff', 5, 2);
 
+        // 遁虚行者承诺的是“起点留下一个阵眼”。固定在输入事件上
+        // 生成一次，避免旧逻辑在冲刺拖影循环里随机掉出 1–2 个黑洞。
+        if (characterClass === CharacterClass.MAGE && player.modifiers?.voidWalker) {
+            projectilesRef.current.push({
+                id: `VOID_STEP_${nextId()}`,
+                type: 'projectile',
+                projectileType: 'GRAVITY_VORTEX',
+                pos: { ...player.pos },
+                velocity: { x: 0, y: 0 },
+                radius: 80,
+                color: '#1e293b',
+                hp: 1,
+                maxHp: 1,
+                damage: statsRef.current.currentDamage * 0.5,
+                duration: 60,
+                maxDuration: 60,
+                owner: 'player',
+                ownerId: player.id,
+                params: { mageBranchEvent: 'void_walker' },
+            });
+        }
+
         if (characterClass === CharacterClass.GUNNER) { if (player.upgradeCounts?.['quick_draw_prep']) { player.quickDrawStacks = 3; player.quickReloadBuffTimer = 3000; addFloatingText("速射准备!", player.pos.x, player.pos.y - 60, '#facc15', 1.2); } }
     };
 
@@ -1030,7 +1053,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     const handleSkillClickWithAutoTarget = (slot: number) => {
         // 如果正在瞄准同一技能，取消瞄准
         if (aimingSkillSlot === slot) {
-            setAimingSkillSlot(null);
+            cancelAiming();
             return;
         }
         // 进入瞄准模式
@@ -1059,14 +1082,25 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     // [NEW] 取消瞄准模式
-    const cancelAiming = () => {
+    function cancelAiming() {
+        const player = playerRef.current;
+        if (player.skillState?.state === 'AIMING') {
+            player.skillState = undefined;
+            player.s2TargetPos = undefined;
+            player.s4TargetPos = undefined;
+            player.mageS4PreviewMarks = undefined;
+            player.mageS4PreviewTargets = undefined;
+        }
         setAimingSkillSlot(null);
-    };
+    }
 
     // [NEW] ESC 键取消瞄准模式
     useEffect(() => {
         const handleEscCancel = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && aimingSkillSlot !== null) {
+            if (e.key === 'Escape' && (
+                aimingSkillSlot !== null
+                || playerRef.current.skillState?.state === 'AIMING'
+            )) {
                 e.preventDefault();
                 e.stopPropagation();
                 cancelAiming();
@@ -2123,7 +2157,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
             // [V2.0] 每帧清空事件队列，通过 bridgeCombatContext 桥接音效/视觉事件
             const frameEventQueue = coreEventQueueRef.current;
-            const rawCombatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t };
+            const rawCombatCtx: CombatSystem.CombatContext = { player: playerRef.current, enemies: enemiesRef.current, projectiles: projectilesRef.current, particles: particlesRef.current, props: propsRef.current, stats: statsRef.current, mouse: inputManager.mouse, camera: cameraRef.current, audioManager, addFloatingText, triggerShake, lastShotTime: lastShotTimeRef.current, setLastShotTime: (t) => lastShotTimeRef.current = t, timeScale };
             const combatCtx = bridgeCombatContext(rawCombatCtx, frameEventQueue) as CombatSystem.CombatContext;
 
             // [PERF] Skip Camp & Event systems in Training Mode (no camps/events exist)
@@ -2421,6 +2455,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
 
 
             if (player.attackAnim && player.attackAnim > 0) player.attackAnim -= timeScale;
+            tickMageCastAction(player, timeScale);
 
             // --- DASH DAMAGE ---
             if (player.dashTimer && player.dashTimer > 0 && !player.omnislash?.active) {
@@ -2430,19 +2465,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     else if (characterClass === CharacterClass.MAGE) {
                         particlesRef.current.push({ id: nextId(), type: 'player', pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: player.radius, color: '#a855f7', hp: 0, maxHp: 0, duration: 12, alpha: 0.4, facing: player.facing });
 
-                        // NEW: Void Walker (Dash leaves Black Hole)
-                        if (player.modifiers?.voidWalker) {
-                            // Rate limit black hole spawn to once per dash effectively (or throttle)
-                            if (Math.random() < 0.2) { // Only 1-2 per dash
-                                projectilesRef.current.push({
-                                    id: `VOID_STEP_${nextId()}`, type: 'projectile', projectileType: 'GRAVITY_VORTEX', // Reuse vortex
-                                    pos: { ...player.pos }, velocity: { x: 0, y: 0 },
-                                    radius: 80, color: '#1e293b',
-                                    hp: 1, maxHp: 1, damage: statsRef.current.currentDamage * 0.5,
-                                    duration: 60 // 1s Duration
-                                });
-                            }
-                        }
                     }
                     else { particlesRef.current.push({ id: nextId(), type: 'particle', pos: { ...player.pos }, velocity: { x: 0, y: 0 }, radius: 20, color: '#fff', hp: 0, maxHp: 0, duration: 15, alpha: 0.5, particleType: 'SLASH' }); }
                 }

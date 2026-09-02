@@ -30,7 +30,11 @@ export const updateTaoistS4Array = (ctx: CombatContext, arrayEntity: any, now: n
         zoom = 1,
     } = ctx;
 
-    const lifeTime = now - (arrayEntity.creationTime || arrayEntity.createdAt || now);
+    // Advance on simulation time, not wall clock. Pausing the game or losing
+    // focus must not skip the authored rite and dump the player into its finale.
+    const simulationTicks = Math.max(0, ctx.timeScale ?? 1);
+    arrayEntity.s4Timer = Math.max(0, arrayEntity.s4Timer || 0) + simulationTicks;
+    const lifeTime = arrayEntity.s4Timer * (1000 / 60);
     const phaseDurations = MAGE_COMBAT_TUNING.ultimate.phaseDurationsMs;
     const DURATION_RISING = phaseDurations.rising;
     const DURATION_ACTIVE = phaseDurations.active;
@@ -102,29 +106,37 @@ export const updateTaoistS4Array = (ctx: CombatContext, arrayEntity: any, now: n
         const activeTime = lifeTime - DURATION_RISING;
 
         // A. 主雷敕持续伤害：总预算约为基础大招伤害的 48%。
-        if (!arrayEntity.lastBeamTick) arrayEntity.lastBeamTick = 0;
-        if (now - arrayEntity.lastBeamTick > 600) {
-            arrayEntity.lastBeamTick = now;
+        const lastBeamAtMs = arrayEntity.lastBeamAtMs ?? Number.NEGATIVE_INFINITY;
+        if (lifeTime - lastBeamAtMs >= MAGE_COMBAT_TUNING.ultimate.coreDamageCadenceMs) {
+            arrayEntity.lastBeamAtMs = lifeTime;
             const beamWidth = 60; // Core impact width
+            let coreHitCount = 0;
 
             // Main beam damage to core targets
             enemies.forEach(e => {
                 const dist = Math.hypot(center.x - e.pos.x, center.y - e.pos.y);
                 if (dist < beamWidth) {
-                    const dmg = arrayEntity.damage * 0.08;
-                    const dealtDamage = applyDamageToEnemy(e, dmg);
+                    const dmg = arrayEntity.damage * MAGE_COMBAT_TUNING.ultimate.coreDamageRatio;
+                    applyDamageToEnemy(e, dmg);
                     e.hitFlash = 5;
-                    addFloatingText(dealtDamage.toFixed(0), e.pos.x, e.pos.y - 40, '#ffffff', 1.5);
-                    triggerShake(5, 5);
+                    // Sustained ticks stay subordinate to the twelve orders and
+                    // the finale. Per-target numbers and shakes made dense packs
+                    // visually louder than the actual high-importance event.
+                    coreHitCount += 1;
                 }
             });
+            const corePulseIndex = arrayEntity.corePulseIndex || 0;
+            arrayEntity.corePulseIndex = corePulseIndex + 1;
+            if (coreHitCount > 0 && corePulseIndex % 2 === 0) {
+                triggerShake(3, 3);
+            }
         }
 
         // B. 万符环行：以较低单发倍率补足外围目标，不重复制造剑类投射物。
         // Auto-target enemies inside the array radius
-        if (!arrayEntity.lastBarrageTick) arrayEntity.lastBarrageTick = 0;
-        if (now - arrayEntity.lastBarrageTick > 600) {
-            arrayEntity.lastBarrageTick = now;
+        const lastBarrageAtMs = arrayEntity.lastBarrageAtMs ?? Number.NEGATIVE_INFINITY;
+        if (lifeTime - lastBarrageAtMs >= MAGE_COMBAT_TUNING.ultimate.commandCadenceMs) {
+            arrayEntity.lastBarrageAtMs = lifeTime;
 
             // The cursor biases the automatic order but does not require a
             // precision click. This gives the locked ritual a real player
@@ -155,6 +167,7 @@ export const updateTaoistS4Array = (ctx: CombatContext, arrayEntity: any, now: n
 
                 const params = (arrayEntity.params || (arrayEntity.params = {})) as any;
                 const shotIndex = params.mageS4CommandIndex || 0;
+                if (shotIndex >= MAGE_COMBAT_TUNING.ultimate.commandCount) return;
                 const commandSeat = WANFU_COMMAND_ORDER[shotIndex % WANFU_COMMAND_ORDER.length];
                 params.mageS4CommandIndex = shotIndex + 1;
                 params.mageS4CommandSeat = commandSeat;
@@ -182,7 +195,7 @@ export const updateTaoistS4Array = (ctx: CombatContext, arrayEntity: any, now: n
                     velocity: { x: Math.cos(angle) * 18, y: Math.sin(angle) * 18 },
                     radius: 12, color: '#fbbf24',
                     hp: 1, maxHp: 1,
-                    damage: arrayEntity.damage * 0.08,
+                    damage: arrayEntity.damage * MAGE_COMBAT_TUNING.ultimate.commandDamageRatio,
                     duration: 60,
                     homing: true,
                     turnRate: 0.15,
@@ -193,8 +206,9 @@ export const updateTaoistS4Array = (ctx: CombatContext, arrayEntity: any, now: n
                 player.facing = target.pos.x >= player.pos.x ? 1 : -1;
                 player.attackAnim = Math.max(player.attackAnim || 0, 10);
 
-                // Sound
-                if (Math.random() > 0.5) (audioManager as any).playPaperThrow?.();
+                // Six deterministic paper beats support twelve visual orders.
+                // Randomly missing sounds made identical casts feel inconsistent.
+                if (shotIndex % 2 === 0) (audioManager as any).playPaperThrow?.();
             }
         }
     }

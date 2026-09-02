@@ -217,6 +217,9 @@ export interface PureEntity {
   mantraStacks?: number;
   mageBlockVfxTimer?: number;
   mageBlockVfxSource?: 'void_armor' | 'paper_clone';
+  mageCastAction?: 'x1-channel' | 'x1-release' | 'x2-aim' | 'x2-release' | 'x3-place' | 'basic-release';
+  mageCastActionTimer?: number;
+  mageCastActionDuration?: number;
   mageSoulCollectBodies?: Array<{
     id: string;
     pos: Vector2;
@@ -225,6 +228,8 @@ export interface PureEntity {
     duration: number;
   }>;
   chaosBarrierGuardTimer?: number;
+  mageS4PreviewMarks?: number;
+  mageS4PreviewTargets?: number;
   mageRewritten?: boolean;
   mageRewriteState?: 'REWRITTEN_FRIENDLY';
   mageRewriteTime?: number;

@@ -476,6 +476,14 @@ export interface SkillState {
     lastFireTime?: number; // For S1 interval firing
 }
 
+export type MageCombatBodyAction =
+    | 'x1-channel'
+    | 'x1-release'
+    | 'x2-aim'
+    | 'x2-release'
+    | 'x3-place'
+    | 'basic-release';
+
 
 export interface Entity {
     id: string;
@@ -581,6 +589,9 @@ export interface Entity {
     fiveElementsPhase?: number; // 0=Metal, 1=Wood, 2=Water, 3=Fire, 4=Earth
     mageBlockVfxTimer?: number;
     mageBlockVfxSource?: 'void_armor' | 'paper_clone';
+    mageCastAction?: MageCombatBodyAction;
+    mageCastActionTimer?: number;
+    mageCastActionDuration?: number;
     mageSoulCollectBodies?: MageSoulCollectBody[];
     chaosBarrierGuardTimer?: number;
 
@@ -616,6 +627,8 @@ export interface Entity {
 
     // Taoist Skill Props
     s4TargetPos?: Vector2; // Used for Wan Fu Chao Zong confirmation targeting
+    mageS4PreviewMarks?: number;
+    mageS4PreviewTargets?: number;
     s4State?: string;
     creationTime?: number;
     mageBasicVolleyStep?: number;

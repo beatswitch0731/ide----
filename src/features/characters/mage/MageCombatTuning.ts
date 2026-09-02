@@ -18,13 +18,45 @@ export const MAGE_COMBAT_TUNING = {
     },
     soulEdict: {
         markCap: 9,
+        minChannelMs: 150,
+        maxChannelMs: 5000,
+        projectileIntervalMs: 160,
+        quickDetonateCooldownMs: 3000,
+        regularCooldownMs: 6000,
+        maximumChannelCooldownMs: 8000,
+        // 镇魂符本体只负责落印；该倍率是“追魂散符”分支的伤害基准，
+        // 不应再被技能合同误读为主符的直接伤害。
+        echoDamageBasisRatio: 0.62,
         firstMarkDamageRatio: 1,
         extraMarkDamageRatio: 0.5,
         bossDamageMultiplier: 1.25,
     },
+    liangyi: {
+        castRangePx: 620,
+        fieldRadiusPx: 150,
+        durationTicks: 150,
+        selfRepelRadiusPx: 200,
+        selfRepelForce: 35,
+        selfRepelStunTicks: 30,
+    },
+    formation: {
+        castRangePx: 720,
+        maxLinkDistancePx: 360,
+        minimumNodeSpacingPx: 64,
+        placementCadenceMs: 360,
+        placementDurationExtensionTicks: 30,
+        maxNodes: 5,
+    },
     ultimate: {
         baseDamageRatio: 10,
         fieldRadiusPx: 300,
+        castRangePx: 700,
+        ritualDamageTakenMultiplier: 0.5,
+        commandCount: 12,
+        commandCadenceMs: 300,
+        commandDamageRatio: 0.04,
+        coreDamageCadenceMs: 600,
+        coreDamageRatio: 0.08,
         phaseDurationsMs: {
             // The twelve-seat rite needs enough time for a readable causal
             // chain: kindle at the bowl, singe the paper foot, lift into the
@@ -131,4 +163,28 @@ export const getMageVolleyDamage = (
         totalRatio,
         perProjectileRatio: totalRatio / count,
     };
+};
+
+/**
+ * Clamp a world-space target without changing its direction from the caster.
+ * Target previews and committed casts share this helper, so the telegraph is
+ * always an honest promise of the final gameplay position.
+ */
+export const clampMageCastTarget = <T extends { x: number; y: number }>(
+    origin: T,
+    target: T,
+    maximumDistance: number,
+): T => {
+    const deltaX = target.x - origin.x;
+    const deltaY = target.y - origin.y;
+    const distance = Math.hypot(deltaX, deltaY);
+    const safeMaximum = Math.max(0, maximumDistance);
+    if (distance <= safeMaximum || distance <= 0.0001) {
+        return { x: target.x, y: target.y } as T;
+    }
+    const scale = safeMaximum / distance;
+    return {
+        x: origin.x + deltaX * scale,
+        y: origin.y + deltaY * scale,
+    } as T;
 };

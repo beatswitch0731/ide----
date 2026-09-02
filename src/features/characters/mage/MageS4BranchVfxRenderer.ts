@@ -130,6 +130,26 @@ export const renderMageWanfuTargetPreview = (
 
         ctx.globalAlpha = 1;
         drawMageVfxMotionBodies(ctx, talismanImage, S4_TALISMAN_8D, frontBodies);
+
+        const previewMarks = Math.max(0, player.mageS4PreviewMarks || 0);
+        const previewTargets = Math.max(0, player.mageS4PreviewTargets || 0);
+        const readout = previewMarks > 0
+            ? `共鸣 ${previewMarks} 印 · ${previewTargets} 敌`
+            : '无符印 · 基础雷敕';
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.font = '600 13px "Noto Serif SC", "Microsoft YaHei", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const readoutWidth = Math.ceil(ctx.measureText(readout).width) + 18;
+        const readoutY = -fieldRadius * 0.5 - 21;
+        ctx.globalAlpha = 0.78;
+        ctx.fillStyle = '#15212a';
+        ctx.fillRect(-readoutWidth / 2, readoutY - 11, readoutWidth, 22);
+        ctx.globalAlpha = 0.96;
+        ctx.fillStyle = previewMarks > 0 ? '#F1D58A' : '#C3BBA8';
+        ctx.fillText(readout, 0, readoutY + 0.5);
+        ctx.restore();
     } finally {
         ctx.restore();
         ctx.imageSmoothingEnabled = previousSmoothing;

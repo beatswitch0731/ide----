@@ -2,6 +2,12 @@ import type { CharacterLocomotionAsset } from '../shared/locomotion/CharacterLoc
 
 export type MageUltimateBodyPhase = 'opening' | 'hold' | 'closing';
 
+export const MAGE_SPRITE_BODY_ACTION_IDS = [
+    'mage_cast_ultimate_open',
+    'mage_cast_ultimate_hold',
+    'mage_cast_ultimate_close',
+] as const;
+
 export interface MageBodyActionDefinition {
     readonly asset: CharacterLocomotionAsset;
     readonly frameDurationsMs: readonly number[];

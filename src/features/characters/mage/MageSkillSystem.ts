@@ -7,6 +7,8 @@
  */
 
 import { MAGE_COMBAT_TUNING } from './MageCombatTuning';
+import { MAGE_RUNTIME_MOTION_BODY_ACTION_IDS } from './MageCombatBodyMotion';
+import { MAGE_SPRITE_BODY_ACTION_IDS } from './MageBodyActionManifest';
 
 export type MageSkillId = 'x1' | 'x2' | 'x3' | 'x4';
 export type MageSkillSlot = 0 | 1 | 2 | 3;
@@ -75,6 +77,7 @@ export interface MageBodyActionContract {
     anchor: 'feet';
     directions: readonly ('down' | 'side' | 'up')[];
     bodyOnly: true;
+    implementation: 'SPRITE_SHEET' | 'RUNTIME_MOTION' | 'PLANNED';
 }
 
 export interface MageFxAssetContract {
@@ -124,6 +127,7 @@ export const MAGE_BODY_ACTION_CONTRACTS: readonly MageBodyActionContract[] = [
         anchor: 'feet',
         directions: ['down', 'side', 'up'],
         bodyOnly: true,
+        implementation: 'SPRITE_SHEET',
     },
     {
         id: 'mage_walk',
@@ -134,36 +138,40 @@ export const MAGE_BODY_ACTION_CONTRACTS: readonly MageBodyActionContract[] = [
         anchor: 'feet',
         directions: ['down', 'side', 'up'],
         bodyOnly: true,
+        implementation: 'SPRITE_SHEET',
     },
     {
         id: 'mage_channel_talisman',
         action: 'cast',
-        frames: 8,
-        grid: '2x4',
+        frames: 1,
+        grid: '1x1',
         loop: true,
         anchor: 'feet',
         directions: ['down', 'side', 'up'],
         bodyOnly: true,
+        implementation: 'RUNTIME_MOTION',
     },
     {
         id: 'mage_cast_release',
         action: 'attack',
-        frames: 6,
-        grid: '2x3',
+        frames: 1,
+        grid: '1x1',
         loop: false,
         anchor: 'feet',
         directions: ['down', 'side', 'up'],
         bodyOnly: true,
+        implementation: 'RUNTIME_MOTION',
     },
     {
         id: 'mage_cast_array',
         action: 'cast',
-        frames: 6,
-        grid: '2x3',
+        frames: 1,
+        grid: '1x1',
         loop: false,
         anchor: 'feet',
         directions: ['down', 'side', 'up'],
         bodyOnly: true,
+        implementation: 'RUNTIME_MOTION',
     },
     {
         id: 'mage_cast_ultimate_open',
@@ -174,6 +182,7 @@ export const MAGE_BODY_ACTION_CONTRACTS: readonly MageBodyActionContract[] = [
         anchor: 'feet',
         directions: ['down'],
         bodyOnly: true,
+        implementation: 'SPRITE_SHEET',
     },
     {
         id: 'mage_cast_ultimate_hold',
@@ -184,6 +193,7 @@ export const MAGE_BODY_ACTION_CONTRACTS: readonly MageBodyActionContract[] = [
         anchor: 'feet',
         directions: ['down'],
         bodyOnly: true,
+        implementation: 'SPRITE_SHEET',
     },
     {
         id: 'mage_cast_ultimate_close',
@@ -194,6 +204,7 @@ export const MAGE_BODY_ACTION_CONTRACTS: readonly MageBodyActionContract[] = [
         anchor: 'feet',
         directions: ['down'],
         bodyOnly: true,
+        implementation: 'SPRITE_SHEET',
     },
     {
         id: 'mage_hurt',
@@ -204,6 +215,7 @@ export const MAGE_BODY_ACTION_CONTRACTS: readonly MageBodyActionContract[] = [
         anchor: 'feet',
         directions: ['down', 'side', 'up'],
         bodyOnly: true,
+        implementation: 'PLANNED',
     },
     {
         id: 'mage_qimen_dash',
@@ -214,6 +226,7 @@ export const MAGE_BODY_ACTION_CONTRACTS: readonly MageBodyActionContract[] = [
         anchor: 'feet',
         directions: ['down', 'side', 'up'],
         bodyOnly: true,
+        implementation: 'PLANNED',
     },
 ] as const;
 
@@ -391,7 +404,7 @@ export const MAGE_SKILL_SYSTEM: readonly MageSkillDefinition[] = [
         slot: 0,
         name: '御符·镇魂敕',
         shortName: '镇魂敕',
-        description: '按住连续发出镇魂符建立符印，松开引爆所有已标记目标。',
+        description: '短按引爆已有符印；按住连续书符，松开后引爆所有已标记目标。空符短按不进入冷却。',
         inputMode: 'HOLD_RELEASE',
         combatRole: 'MARK_DETONATE',
         unlockLevel: 1,
@@ -403,11 +416,12 @@ export const MAGE_SKILL_SYSTEM: readonly MageSkillDefinition[] = [
             { id: 'detonate', name: '敕爆', purpose: '松开后按层数结算标记。' },
         ],
         balance: {
-            fireIntervalMs: 160,
-            projectileDamageRatio: 0.62,
+            fireIntervalMs: MAGE_COMBAT_TUNING.soulEdict.projectileIntervalMs,
+            quickDetonateThresholdMs: MAGE_COMBAT_TUNING.soulEdict.minChannelMs,
+            echoDamageBasisRatio: MAGE_COMBAT_TUNING.soulEdict.echoDamageBasisRatio,
             firstMarkDamageRatio: 1,
             extraMarkDamageRatio: 0.5,
-            maximumChannelCooldownMs: 8000,
+            maximumChannelCooldownMs: MAGE_COMBAT_TUNING.soulEdict.maximumChannelCooldownMs,
         },
         bodyActionIds: ['mage_channel_talisman', 'mage_cast_release'],
         baseAssetIds: ['mage_spirit_talisman_projectile', 'mage_talisman_mark', 'mage_talisman_detonation'],
@@ -459,6 +473,7 @@ export const MAGE_SKILL_SYSTEM: readonly MageSkillDefinition[] = [
             selfRepelRadiusPx: 200,
             selfRepelForce: 35,
             selfRepelStunMs: 500,
+            castRangePx: MAGE_COMBAT_TUNING.liangyi.castRangePx,
         },
         bodyActionIds: ['mage_cast_array', 'mage_cast_release'],
         baseAssetIds: ['mage_liangyi_target', 'mage_liangyi_vortex', 'mage_liangyi_repulse'],
@@ -492,7 +507,7 @@ export const MAGE_SKILL_SYSTEM: readonly MageSkillDefinition[] = [
         slot: 2,
         name: '五方·天敕镇阵',
         shortName: '天敕镇阵',
-        description: '重复按下依次敕降雷、火、寒、水、木令简；一简镇点、二简成廊、三简以上封阵，按驻扎次序轮转伤害与控制。',
+        description: '按节拍依次敕降雷、火、寒、水、木五令；相邻令简受连阵距离约束，一简镇点、二简成廊、三简以上封阵。',
         inputMode: 'TARGET_INSTANT',
         combatRole: 'ZONE_SUMMON',
         unlockLevel: 4,
@@ -509,6 +524,9 @@ export const MAGE_SKILL_SYSTEM: readonly MageSkillDefinition[] = [
             durationMs: 12000,
             maximumNodes: 5,
             elementCycleCount: 5,
+            placementCadenceMs: MAGE_COMBAT_TUNING.formation.placementCadenceMs,
+            maximumLinkDistancePx: MAGE_COMBAT_TUNING.formation.maxLinkDistancePx,
+            castRangePx: MAGE_COMBAT_TUNING.formation.castRangePx,
         },
         bodyActionIds: ['mage_cast_array'],
         baseAssetIds: ['mage_five_element_formation'],
@@ -542,7 +560,7 @@ export const MAGE_SKILL_SYSTEM: readonly MageSkillDefinition[] = [
         slot: 3,
         name: '天罡·万符朝宗',
         shortName: '万符朝宗',
-        description: '按住选择落阵点，松开移宫入阵；裸放完成基础雷敕，阵内符印会触发万符共鸣。',
+        description: '按住查看落阵范围与可共鸣符印，松开移宫入阵；定坛期间受伤减半，以光标偏转十二道万符敕令。',
         inputMode: 'AIM_RELEASE',
         combatRole: 'ULTIMATE_DOMAIN',
         unlockLevel: 7,
@@ -583,6 +601,10 @@ export const MAGE_SKILL_SYSTEM: readonly MageSkillDefinition[] = [
             maxConsumedMarks: 12,
             markedTargetDamagePerStackRatio: 0.65,
             fieldDamagePerConsumedStackRatio: 0.45,
+            castRangePx: MAGE_COMBAT_TUNING.ultimate.castRangePx,
+            ritualDamageTakenMultiplier: MAGE_COMBAT_TUNING.ultimate.ritualDamageTakenMultiplier,
+            commandCount: MAGE_COMBAT_TUNING.ultimate.commandCount,
+            commandCadenceMs: MAGE_COMBAT_TUNING.ultimate.commandCadenceMs,
         },
         bodyActionIds: [
             'mage_cast_ultimate_open',
@@ -635,6 +657,10 @@ export const validateMageSkillSystem = (): string[] => {
     const modifierIds = new Set<string>();
     const fxIds = new Set(MAGE_FX_ASSET_CONTRACTS.map(asset => asset.id));
     const bodyIds = new Set(MAGE_BODY_ACTION_CONTRACTS.map(asset => asset.id));
+    const runtimeBodyIds = new Set<string>([
+        ...MAGE_RUNTIME_MOTION_BODY_ACTION_IDS,
+        ...MAGE_SPRITE_BODY_ACTION_IDS,
+    ]);
 
     for (const skill of MAGE_SKILL_SYSTEM) {
         expectedSlots.delete(skill.slot);
@@ -645,6 +671,7 @@ export const validateMageSkillSystem = (): string[] => {
 
         for (const bodyId of skill.bodyActionIds) {
             if (!bodyIds.has(bodyId)) issues.push(`技能 ${skill.id} 缺少动作资产合同: ${bodyId}`);
+            if (!runtimeBodyIds.has(bodyId)) issues.push(`技能 ${skill.id} 动作未接入运行时: ${bodyId}`);
         }
         for (const assetId of skill.baseAssetIds) {
             if (!fxIds.has(assetId)) issues.push(`技能 ${skill.id} 缺少特效资产合同: ${assetId}`);

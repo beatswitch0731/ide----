@@ -17,6 +17,7 @@ import {
     normalizeSoulHarvestCount,
     SOUL_HARVEST_MAX_SOULS,
 } from '@/src/features/combat/DamageLogic';
+import { MAGE_COMBAT_TUNING } from '@/src/features/characters/mage/MageCombatTuning';
 
 const isTileBlocking = (tile: TileType) => {
     return tile === TileType.WATER || tile === TileType.MOUNTAIN;
@@ -1006,6 +1007,10 @@ export const updateEnemies = (
                 // If Explicit Damage is set (from CampManager), use it scaled down for tick rate
                 if (e.damage) {
                     hitDmg = (e.damage / 60) * timeScale;
+                }
+
+                if (player.mageS4Casting) {
+                    hitDmg *= MAGE_COMBAT_TUNING.ultimate.ritualDamageTakenMultiplier;
                 }
 
                 if (e.enemyType === 'THUNDER_DRUMMER') {
